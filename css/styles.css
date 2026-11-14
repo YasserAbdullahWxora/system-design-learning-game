@@ -290,7 +290,16 @@ input[type=range] { accent-color: hsl(var(--primary)); width: 160px; }
   background-size: 22px 22px; direction: ltr; overflow: hidden; touch-action: none; user-select: none;
 }
 .board.mini { height: 250px; width: 700px; margin: 0 auto; }
+.board .world { position: absolute; inset: 0; z-index: 1; will-change: transform; }
+.board.hand, .board.hand .node { cursor: grab; }
+.board.panning, .board.panning .node { cursor: grabbing; }
+.btools { position: absolute; top: 8px; left: 8px; z-index: 10; display: flex; gap: 0; border: 2px solid #000; background: hsl(var(--card)); box-shadow: var(--shadow-sm); }
+.btools .bt { width: 32px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-inline-end: 2px solid #000; background: transparent; color: hsl(var(--card-foreground)); cursor: pointer; }
+.btools .bt:last-child { border-inline-end: 0; }
+.btools .bt:hover { background: hsl(var(--muted)); }
+.btools .bt.on { background: hsl(var(--accent)); color: #0d0d0d; }
 .board svg.edges, .board canvas.dots { position: absolute; inset: 0; width: 100%; height: 100%; }
+.board.linking.hand, .board.linking.hand .node { cursor: grab; }
 .board canvas.dots { pointer-events: none; z-index: 5; }
 .board svg.edges { z-index: 1; overflow: visible; }
 .edge-line { stroke: hsl(var(--foreground)); stroke-width: 3; fill: none; }

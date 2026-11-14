@@ -36,13 +36,22 @@
       this.host = host;
       host.innerHTML =
         '<div class="hud"></div><div class="board ' + (this.mode === 'mini' ? 'mini' : '') + '">' +
-        '<svg class="edges"><defs><marker id="ah' + this.id + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
+        '<div class="world"><svg class="edges"><defs><marker id="ah' + this.id + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
         '<path d="M0 0L10 5L0 10z" style="fill:hsl(var(--foreground))"/></marker></defs><g class="eg"></g>' +
         '<path class="edge-line temp" style="display:none" marker-end="url(#ah' + this.id + ')"/></svg>' +
+        '<div class="layer"></div></div>' +
         '<div class="empty-hint"><div>' + this.emptyText + '</div></div>' +
-        '<div class="layer"></div><canvas class="dots"></canvas>' +
+        '<canvas class="dots"></canvas>' +
+        (this.mode === 'edit'
+          ? '<div class="btools"><button class="bt on" data-tool="select" title="تحديد (V)">' + SD.icon('pointer', 16) + '</button>' +
+            '<button class="bt" data-tool="hand" title="Hand — اسحب الكانفا (H) أو اضغط ماوس الوسط / Space">' + SD.icon('hand', 16) + '</button>' +
+            '<button class="bt" data-tool="home" title="ارجع لمكان البداية">' + SD.icon('center', 16) + '</button></div>'
+          : '') +
         '</div>';
+      this.pan = { x: 0, y: 0 };
+      this.tool = 'select';
       this.el = host.querySelector('.board');
+      this.world = this.el.querySelector('.world');
       this.svg = this.el.querySelector('svg.edges');
       this.eg = this.el.querySelector('.eg');
       this.temp = this.el.querySelector('.edge-line.temp');
@@ -61,6 +70,8 @@
       this.destroyed = true;
       if (this.ro) this.ro.disconnect();
       window.removeEventListener('keydown', this._key);
+      window.removeEventListener('keydown', this._keyPan);
+      window.removeEventListener('keyup', this._keyPan);
     }
 
     sizeCanvas() {
@@ -77,6 +88,7 @@
       this.nodes = (g.nodes || []).map((n) => Object.assign({}, n));
       this.edges = (g.edges || []).map((e) => Object.assign({}, e));
       this.notes = g.notes || [];
+      this.setPan(0, 0);
       this.nextNode = this.nodes.reduce((m, n) => Math.max(m, parseInt(String(n.id).replace(/\D/g, '') || 0, 10)), 0) + 1;
       if (!this.nodes.some((n) => n.type === 'client'))
         this.nodes.unshift({ id: 'client', type: 'client', x: 24, y: this.mode === 'mini' ? 90 : 225 });
@@ -93,22 +105,55 @@
     nodeById(id) { return this.nodes.find((n) => n.id === id); }
     center(n) { return { x: n.x + NW / 2, y: n.y + NH / 2 }; }
 
+    /* pan: world is translated by (pan.x, pan.y); world coords = view coords - pan */
+    setPan(x, y) {
+      this.pan = { x: Math.round(x), y: Math.round(y) };
+      if (!this.world) return;
+      this.world.style.transform = 'translate(' + this.pan.x + 'px,' + this.pan.y + 'px)';
+      this.el.style.backgroundPosition = this.pan.x + 'px ' + this.pan.y + 'px';
+      this.kick();
+    }
+    setTool(t) {
+      this.tool = t;
+      this.el.classList.toggle('hand', t === 'hand');
+      this.el.querySelectorAll('.bt[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === t));
+    }
+    beginPan(e) {
+      e.preventDefault();
+      const sx = e.clientX, sy = e.clientY, p0 = { x: this.pan.x, y: this.pan.y };
+      this.el.classList.add('panning');
+      const mv = (ev) => this.setPan(p0.x + ev.clientX - sx, p0.y + ev.clientY - sy);
+      const up = () => {
+        window.removeEventListener('pointermove', mv);
+        window.removeEventListener('pointerup', up);
+        this.el.classList.remove('panning');
+      };
+      window.addEventListener('pointermove', mv);
+      window.addEventListener('pointerup', up);
+    }
+
     freeSpot() {
       const W = this.el.clientWidth || 700, H = this.el.clientHeight || 500;
+      const px = this.pan.x, py = this.pan.y;
       for (let col = 0; col < 8; col++) {
         for (let row = 0; row < 5; row++) {
-          const x = 170 + col * 125, y = 30 + row * 95;
-          if (x + NW > W - 10 || y + NH > H - 10) continue;
+          const vx = 170 + col * 125, vy = 30 + row * 95;
+          if (vx + NW > W - 10 || vy + NH > H - 10) continue;
+          const x = vx - px, y = vy - py;
           if (!this.nodes.some((n) => Math.abs(n.x - x) < NW + 8 && Math.abs(n.y - y) < NH + 8)) return { x, y };
         }
       }
-      return { x: 150 + Math.random() * 100, y: 30 + Math.random() * 100 };
+      return { x: 150 + Math.random() * 100 - px, y: 30 + Math.random() * 100 - py };
     }
 
     addNode(type, x, y, silent) {
-      const p = x == null ? this.freeSpot() : { x: snap(x - NW / 2), y: snap(y - NH / 2) };
-      const W = this.el.clientWidth || 700, H = this.el.clientHeight || 500;
-      const n = { id: 'n' + this.nextNode++, type, x: clamp(p.x, 4, W - NW - 4), y: clamp(p.y, 4, H - NH - 4) };
+      // x,y (if given) are view-local; convert to world coords
+      const p = x == null ? this.freeSpot() : { x: snap(x - this.pan.x - NW / 2), y: snap(y - this.pan.y - NH / 2) };
+      const n = { id: 'n' + this.nextNode++, type, x: p.x, y: p.y };
+      if (this.mode !== 'edit') {
+        const W = this.el.clientWidth || 700, H = this.el.clientHeight || 500;
+        n.x = clamp(p.x, 4, W - NW - 4); n.y = clamp(p.y, 4, H - NH - 4);
+      }
       this.nodes.push(n);
       this.render();
       const el = this.layer.querySelector('[data-id="' + n.id + '"]');
@@ -263,7 +308,27 @@
       };
       window.addEventListener('keydown', this._key);
 
+      this.el.addEventListener('pointerenter', () => { this._hover = true; });
+      this.el.addEventListener('pointerleave', () => { this._hover = false; });
+      this._keyPan = (e) => {
+        if (this.destroyed || !this._hover || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;
+        if (e.code === 'Space') { if (e.type === 'keydown') e.preventDefault(); this._space = e.type === 'keydown'; this.el.classList.toggle('hand', this._space || this.tool === 'hand'); }
+        else if (e.type === 'keydown' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (e.key === 'h' || e.key === 'H') this.setTool('hand');
+          else if (e.key === 'v' || e.key === 'V') this.setTool('select');
+        }
+      };
+      window.addEventListener('keydown', this._keyPan);
+      window.addEventListener('keyup', this._keyPan);
+      this.el.querySelectorAll('.bt').forEach((b) => b.addEventListener('click', () => {
+        if (b.dataset.tool === 'home') this.setPan(0, 0); else this.setTool(b.dataset.tool);
+      }));
+      this.el.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
+
       this.el.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.btools')) return;
+        if (e.button === 1 || (e.button === 0 && (this.tool === 'hand' || this._space))) { this.beginPan(e); return; }
+        if (e.button !== 0) return;
         if (this.running) return;
         const hit = e.target.closest('.edge-hit');
         if (hit) { this.removeEdge(parseInt(hit.dataset.i, 10)); return; }
@@ -284,7 +349,7 @@
     }
     local(e) {
       const r = this.el.getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top };
+      return { x: e.clientX - r.left - this.pan.x, y: e.clientY - r.top - this.pan.y };
     }
     beginDrag(el, e) {
       const n = this.nodeById(el.dataset.id);
@@ -293,10 +358,9 @@
       const p0 = this.local(e);
       const off = { x: p0.x - n.x, y: p0.y - n.y };
       let moved = false;
-      const W = this.el.clientWidth, H = this.el.clientHeight;
       const mv = (ev) => {
         const p = this.local(ev);
-        const nx = clamp(snap(p.x - off.x), 2, W - NW - 2), ny = clamp(snap(p.y - off.y), 2, H - NH - 2);
+        const nx = snap(p.x - off.x), ny = snap(p.y - off.y);
         if (nx !== n.x || ny !== n.y) { moved = true; n.x = nx; n.y = ny; el.style.left = nx + 'px'; el.style.top = ny + 'px'; this.renderEdges(); }
       };
       const up = () => {
@@ -447,6 +511,7 @@
       const dpr = this.dpr || 1;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, this.cv.width, this.cv.height);
+      ctx.setTransform(dpr, 0, 0, dpr, this.pan.x * dpr, this.pan.y * dpr);
       if (this.scn) {
         const an = this.scn.an;
         const tr = an.traffic;
