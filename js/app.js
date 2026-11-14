@@ -17,7 +17,9 @@
   SD.levelOpen = (i) => SD.dev || i === 0 || (SD.progress.stars[SD.LEVELS[i - 1].id] || 0) >= 1;
   SD.doneCount = () => SD.LESSONS.filter((l) => SD.progress.done[l.id]).length;
   SD.totalStars = () => SD.LEVELS.reduce((s, l) => s + (SD.progress.stars[l.id] || 0), 0);
-  SD.compUnlocked = (t) => !SD.COMP[t].unlock || !!SD.progress.done[SD.COMP[t].unlock] || SD.dev;
+  // (replica used to unlock from the old Replication lesson: keep honoring that progress)
+  SD.compUnlocked = (t) => !SD.COMP[t].unlock || !!SD.progress.done[SD.COMP[t].unlock] || SD.dev || (t === 'replica' && !!SD.progress.done.replication);
+  SD.nextLesson = () => SD.LESSONS.find((l, i) => !SD.progress.done[l.id] && SD.lessonOpen(i));
   SD.completeLesson = function (id, correct, total) {
     const first = !SD.progress.done[id];
     const xp = first ? 50 + correct * 10 : 0;
@@ -93,7 +95,7 @@
         '<button class="yt-btn primary lg" id="go-start">' + SD.icon('play', 20) + (ld ? 'كمل اللعب' : 'ابدأ') + '</button></div>' +
         '<div class="figure">' + SD.robot('happy', 150) + '</div></div>' +
         '<div class="tracks"><div class="yt-card yt-card-strong track learn" data-go="learn"><div class="big-ic">' + SD.icon('book', 34) + '</div><h2>تعلّم</h2>' +
-        '<p style="margin:0">دروس قصيرة بمحاكاة تفاعلية: Load Balancer، Cache، CDN، Queue، Replication، Sharding، CQRS، CAP وغيرهم. كل درس يفتحلك component جديد.</p>' +
+        '<p style="margin:0">تبدأ بالأساسيات (DNS، الشبكات، Containers)، وبعدين تبني الموقع خطوة خطوة: MVP، Load Balancer، Cache، CDN، وتتعلم تحمي نقط الضعف. كل درس فيه تطبيق بإيدك.</p>' +
         '<div class="meta"><span>' + ld + ' من ' + lt + ' درس</span><span class="latin">' + Math.round((100 * ld) / lt) + '%</span></div><div class="progress"><i style="width:' + (100 * ld) / lt + '%"></i></div>' +
         '<button class="yt-btn accent" style="align-self:flex-start">' + SD.icon('book', 16) + 'افتح المسار</button></div>' +
         '<div class="yt-card yt-card-strong track build" data-go="build"><div class="big-ic">' + SD.icon('hammer', 34) + '</div><h2>ابني</h2>' +
@@ -105,7 +107,11 @@
         '<div class="rule"><b>' + SD.icon('flag', 18) + 'Over-engineering</b><p>التعقيد الزيادة بيخسّرك نقط في المشاريع البسيطة.</p></div>' +
         '<div class="rule"><b>' + SD.icon('bolt', 18) + 'Chaos</b><p>في الآخر حاجة بتقع. تصميمك هيعدّي؟</p></div></div></div>';
       root.querySelectorAll('[data-go]').forEach((el) => (el.onclick = () => { SD.sfx('click'); SD.go(el.dataset.go); }));
-      $('#go-start').onclick = () => { SD.sfx('click'); SD.go(ld ? (SD.doneCount() >= 2 ? 'build' : 'learn') : 'learn'); };
+      $('#go-start').onclick = () => {
+        SD.sfx('click');
+        const nl = SD.nextLesson();
+        SD.go(nl ? 'lesson/' + nl.id : 'build');
+      };
     },
     destroy() {},
   };

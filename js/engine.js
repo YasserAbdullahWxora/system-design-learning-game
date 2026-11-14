@@ -207,10 +207,11 @@
   }
 
   /** Pick the busiest alive non-client node (Chaos Monkey victim). */
-  function chaosVictim(G, base) {
+  function chaosVictim(G, base, onlyType) {
     let best = null, bu = -1;
     G.nodes.forEach((n) => {
       if (n.type === 'client') return;
+      if (onlyType && n.type !== onlyType) return; // early levels: chaos only hits a layer the player has learned to protect
       const u = base.util[n.id] || 0;
       if (base.units[n.id] > 0 && u > bu) { bu = u; best = n.id; }
     });
@@ -298,6 +299,11 @@
       base, peak,
     };
     metrics.success = base.success;
+    // component counts (only nodes that actually carry traffic) + data-tier pressure at peak, used by level goals
+    metrics.counts = {};
+    G.nodes.forEach((n) => { if (n.type === 'client' || base.units[n.id] > 0) metrics.counts[n.type] = (metrics.counts[n.type] || 0) + 1; });
+    metrics.dbUtil = G.nodes.filter((n) => n.type === 'db' || n.type === 'replica').reduce((mx, n) => Math.max(mx, peak.util[n.id] || 0), 0);
+    metrics.staticOffload = base.traffic.static > 0 ? 1 - base.stats.staticAtApp / base.traffic.static : 1;
     const works = base.success > 0.01;
     if (!works) { metrics.soc = 0; metrics.maintainability = 0; }
     metrics.goals = (level.goals || []).map((g) => ({ id: g.id, label: g.label, ok: works && !!g.test(metrics), value: g.show(metrics) }));
@@ -308,7 +314,7 @@
   /** Full run summary including the chaos phase. */
   function fullRun(G, level) {
     const m = evaluate(G, level);
-    const victim = level.chaos ? chaosVictim(G, m.peak) : null;
+    const victim = level.chaos ? chaosVictim(G, m.peak, level.chaosType) : null;
     m.victim = victim;
     m.chaos = victim ? analyze(G, { dead: new Set([victim]), mult: 1 }) : null;
     m.stars = level.stars.map((s) => !!s.test(m));
@@ -324,6 +330,30 @@
     return m;
   }
 
+  /**
+   * Context handed to a lesson practice step's test(X): live analysis of the learner's graph + small graph queries.
+   * G = { nodes:[{id,type}], edges:[{from,to}], traffic, farMs }
+   */
+  function practiceCtx(G) {
+    const an = analyze(G, { mult: 1 });
+    const ev = evaluate(G, { goals: [], stars: [], spike: 1 });
+    const type = {};
+    G.nodes.forEach((n) => (type[n.id] = n.type));
+    const of = (t) => G.nodes.filter((n) => n.type === t);
+    const has = (from, to) => G.edges.some((e) => e.from === from && e.to === to);
+    return {
+      G, an, ev,
+      n: (t) => of(t).length,
+      link: (a, b) => G.edges.some((e) => type[e.from] === a && type[e.to] === b),
+      feeds: (a, b) => of(a).length > 0 && of(a).every((x) => G.edges.some((e) => e.from === x.id && type[e.to] === b)),
+      fed: (a, b) => of(b).length > 0 && of(b).every((x) => G.edges.some((e) => e.to === x.id && type[e.from] === a)),
+      mesh: (a, b) => of(a).length > 0 && of(b).length > 0 && of(a).every((x) => of(b).every((y) => has(x.id, y.id))),
+      maxUtil: (types) => G.nodes.filter((n) => types.includes(n.type)).reduce((m, n) => Math.max(m, an.util[n.id] || 0), 0),
+      staticOffload: () => (an.traffic.static > 0 ? 1 - an.stats.staticAtApp / an.traffic.static : 1),
+    };
+  }
+
+  SD.practiceCtx = practiceCtx;
   SD.analyze = analyze;
   SD.evaluate = evaluate;
   SD.fullRun = fullRun;

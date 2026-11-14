@@ -585,5 +585,42 @@
     abort() { if (this.running && this.hud.querySelector('[data-r="stop"]')) this.hud.querySelector('[data-r="stop"]').click(); }
   }
 
+  /**
+   * Start dragging a component out of a palette/tray onto `board` (click without moving = add at a free spot).
+   * Shared by the Build palette and the lesson practice tray.
+   */
+  SD.paletteDrag = function (e, type, board, opts) {
+    opts = opts || {};
+    if (board.running) return;
+    e.preventDefault();
+    const sx = e.clientX, sy = e.clientY;
+    let ghost = null, moved = false;
+    const c = SD.COMP[type];
+    SD.sfx('pick');
+    const mv = (ev) => {
+      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+      moved = true;
+      if (!ghost) {
+        ghost = document.createElement('div');
+        ghost.className = 'ghost node cat-' + c.cat;
+        ghost.style.position = 'fixed';
+        ghost.innerHTML = SD.icon(c.icon, 22) + '<span class="nl">' + c.label + '</span>';
+        document.body.appendChild(ghost);
+      }
+      ghost.style.left = ev.clientX + 'px';
+      ghost.style.top = ev.clientY + 'px';
+    };
+    const up = (ev) => {
+      window.removeEventListener('pointermove', mv);
+      window.removeEventListener('pointerup', up);
+      if (ghost) ghost.remove();
+      if (!moved) { board.addNode(type); return; }
+      const r = board.el.getBoundingClientRect();
+      if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) board.addNode(type, ev.clientX - r.left, ev.clientY - r.top);
+    };
+    window.addEventListener('pointermove', mv);
+    window.addEventListener('pointerup', up);
+  };
+
   SD.Board = Board;
 })();

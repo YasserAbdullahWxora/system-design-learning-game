@@ -1,15 +1,16 @@
-/* Learn track: lesson player with interactive mini-simulations, CAP demo, Monolith/Micro widget and quizzes. */
+/* Learn track: lesson player with interactive mini-simulations, hands-on practice board, custom widgets and quizzes. */
 (function () {
   const SD = (globalThis.SD = globalThis.SD || {});
   SD.views = SD.views || {};
   const $ = (s, r) => (r || document).querySelector(s);
-  const STEPS = ['المشكلة', 'الحل', 'المقايضة', 'اختبار'];
   const NOGOALS = { goals: [], stars: [], spike: 1 };
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const chip = (cls, txt) => '<span class="chip ' + cls + '">' + txt + '</span>';
 
   /* ---------- Mini simulation demo ---------- */
   function mountDemo(host, demo, opts) {
     opts = opts || {};
-    const toggle = !!opts.toggle;
+    const toggle = !!opts.toggle || !!demo.toggleAlways;
     const st = { vi: opts.start || 0, mult: demo.mult ? demo.mult.val : 1, dead: new Set() };
     host.innerHTML =
       '<div class="demo"><div class="demo-head"><b>' + SD.icon('play', 14) + ' ' + demo.title + '</b>' +
@@ -29,7 +30,6 @@
       const v = variant();
       return { nodes: v.nodes.map((n) => ({ id: n.id, type: n.type })), edges: v.edges, traffic: v.traffic, farMs: v.farMs || 0 };
     }
-    function chip(cls, txt) { return '<span class="chip ' + cls + '">' + txt + '</span>'; }
     function refresh() {
       const G = graph();
       const an = SD.analyze(G, { mult: st.mult, dead: st.dead });
@@ -37,7 +37,7 @@
       const sc = an.success;
       let h = chip(sc >= 0.97 ? 'good' : sc >= 0.8 ? 'mid' : 'bad', 'نجاح <b class="latin">' + Math.round(sc * 100) + '%</b>');
       h += chip(an.latency <= 150 ? 'good' : an.latency <= 350 ? 'mid' : 'bad', 'latency <b class="latin">' + (an.latency > 9000 ? '--' : Math.round(an.latency) + 'ms') + '</b>');
-      if (demo.spofChip) h += chip(spof === 0 ? 'good' : 'mid', 'SPOF <b class="latin">' + spof + '</b>');
+      if (demo.spofChip) h += chip(spof === 0 ? 'good' : 'bad', 'SPOF <b class="latin">' + spof + '</b>');
       const b = an.bottleneck;
       if (b && an.util[b] > 1.02) {
         const n = variant().nodes.find((x) => x.id === b);
@@ -51,9 +51,11 @@
       st.dead.clear();
       const v = variant();
       board.setGraph({ nodes: v.nodes, edges: v.edges, notes: v.notes });
-      spof = demo.spofChip ? SD.evaluate(graph(), NOGOALS).spof : 0;
+      let m = null;
+      if (demo.spofChip) { m = SD.evaluate(graph(), NOGOALS); spof = m.spof; }
       const an = SD.analyze(graph(), { mult: st.mult, dead: st.dead });
       board.startLive(an);
+      if (m) board.paint(m); // red SPOF tags on the weak components
       host.querySelectorAll('.seg button').forEach((b) => b.classList.toggle('on', +b.dataset.v === i));
       refresh();
     }
@@ -74,6 +76,227 @@
     });
     setVariant(st.vi);
     return { destroy() { board.destroy(); } };
+  }
+
+  /* ---------- Hands-on practice: real editable board + tray that slides up with the new component(s) ---------- */
+  function mountPractice(host, P, onDone) {
+    let done = false, destroyed = false;
+    host.innerHTML =
+      '<div class="prac"><div class="prac-task">' + SD.icon('flag', 20) + '<span>' + P.task + '</span></div>' +
+      '<div class="prac-frame"><div class="bhost"></div><div class="chips prac-chips"></div>' +
+      '<div class="tray"><div class="tray-title">' + SD.icon('hammer', 16) + ' اسحب من هنا وسيبه على الـ board</div><div class="tray-items"></div></div></div>' +
+      '<div class="prac-steps"></div><div class="prac-win"></div></div>';
+    const tray = $('.tray-items', host);
+    const board = new SD.Board($('.bhost', host), {
+      mode: 'edit', traffic: P.traffic, farMs: P.farMs || 0,
+      emptyText: 'اسحب الـ components من تحت<br><span style="font-size:.85rem">وسيبهم هنا ووصّلهم ببعض</span>',
+      onChange: () => check(),
+      onToast: (t, k) => SD.toast(t, k),
+    });
+    board.el.classList.add('practice');
+    board.setGraph(clone(P.start));
+    P.tools.forEach((t) => {
+      const c = SD.COMP[t];
+      const b = document.createElement('div');
+      b.className = 'pitem cat-' + c.cat;
+      b.title = c.desc;
+      b.innerHTML = '<span class="pi">' + SD.icon(c.icon, 20) + '</span><span><b>' + c.label + '</b><small>$' + c.cost + '</small></span>';
+      b.addEventListener('pointerdown', (e) => SD.paletteDrag(e, t, board));
+      tray.appendChild(b);
+    });
+    let live = false;
+    function check() {
+      if (destroyed) return;
+      const G = board.getGraph();
+      const X = SD.practiceCtx(G);
+      const res = P.steps.map((s) => !!s.test(X));
+      $('.prac-steps', host).innerHTML = P.steps.map((s, i) =>
+        '<div class="pstep ' + (res[i] ? 'ok' : '') + (s.optional ? ' opt' : '') + '"><span class="box">' + (res[i] ? SD.icon('check', 14) : '') + '</span><span>' + s.label + '</span></div>').join('');
+      const an = X.an;
+      let h = chip(an.success >= 0.97 ? 'good' : an.success >= 0.8 ? 'mid' : 'bad', 'نجاح <b class="latin">' + Math.round(an.success * 100) + '%</b>');
+      h += chip(an.latency <= 150 ? 'good' : an.latency <= 350 ? 'mid' : 'bad', 'latency <b class="latin">' + (an.latency > 9000 ? '--' : Math.round(an.latency) + 'ms') + '</b>');
+      if (P.spof) h += chip(X.ev.spof <= 1 ? 'good' : 'bad', 'SPOF <b class="latin">' + X.ev.spof + '</b>');
+      const b = an.bottleneck;
+      h += b && an.util[b] > 1.02 ? chip('bad', 'اختناق: ' + SD.COMP[G.nodes.find((n) => n.id === b).type].label + ' <b class="latin">' + Math.round(an.util[b] * 100) + '%</b>') : chip('good', 'مفيش اختناق');
+      $('.prac-chips', host).innerHTML = h;
+      if (live) board.setScenario(an); else { board.startLive(an); live = true; }
+      board.paint(P.spof ? X.ev : Object.assign({}, X.ev, { spofIds: [] })); // SPOF tags only where the lesson is about SPOF
+      const allOk = P.steps.every((s, i) => s.optional || res[i]);
+      if (allOk && !done) {
+        done = true;
+        SD.sfx('win');
+        board.burst(60, 60, 'hsl(var(--success))', 30);
+        $('.prac-win', host).innerHTML = '<div class="prac-ok">' + SD.robot('happy', 54) + '<b>تمام! بنيتها صح. كمّل للمقايضة.</b></div>';
+        onDone && onDone();
+      } else if (!allOk && !done) $('.prac-win', host).innerHTML = '';
+    }
+    check();
+    return { destroy() { destroyed = true; board.destroy(); } };
+  }
+
+  /* ---------- generic step-by-step actors widget (request flow, DNS) ---------- */
+  function mountStepper(host, cfg) {
+    const st = { sc: 0, i: -1 };
+    host.innerHTML =
+      '<div class="demo"><div class="demo-head"><b>' + SD.icon(cfg.icon || 'play', 14) + ' ' + cfg.title + '</b><div class="seg" style="margin-inline-start:auto">' +
+      cfg.scenarios.map((s, i) => '<button data-s="' + i + '">' + s.label + '</button>').join('') + '</div></div>' +
+      '<div class="stp"><div class="stp-actors">' +
+      cfg.actors.map((a, i) => (i ? '<div class="stp-arrow">' + SD.icon('back', 18) + '</div>' : '') + '<div class="stp-actor" data-id="' + a.id + '">' + SD.icon(a.icon, 26) + '<b>' + a.label + '</b></div>').join('') +
+      '</div><div class="stp-say"></div><div class="stp-dots"></div><div class="stp-ctrl"><button class="yt-btn primary" id="sn"></button><button class="yt-btn" id="sr">ابدأ من الأول</button></div></div></div>';
+    const say = $('.stp-say', host), dots = $('.stp-dots', host), nx = $('#sn', host);
+    function draw() {
+      const sc = cfg.scenarios[st.sc];
+      host.querySelectorAll('.seg button').forEach((b) => b.classList.toggle('on', +b.dataset.s === st.sc));
+      host.querySelectorAll('.stp-actor').forEach((a) => a.classList.remove('from', 'to'));
+      const s = sc.steps[st.i];
+      if (s) {
+        const f = $('.stp-actor[data-id="' + s.from + '"]', host), t = $('.stp-actor[data-id="' + s.to + '"]', host);
+        f.classList.add('from'); t.classList.add('to');
+        say.innerHTML = '<span class="badge latin">' + (st.i + 1) + '/' + sc.steps.length + '</span> ' + s.say;
+      } else say.textContent = st.i < 0 ? sc.intro : sc.outro;
+      dots.innerHTML = sc.steps.map((_, i) => '<i class="' + (i <= st.i ? 'on' : '') + '"></i>').join('');
+      const finished = st.i >= sc.steps.length - 1;
+      nx.innerHTML = finished ? SD.icon('check', 16) + ' خلصت' : (st.i < 0 ? cfg.startLabel || 'ابدأ' : 'الخطوة التالية') + ' ' + SD.icon('next', 16);
+      nx.disabled = finished;
+    }
+    nx.onclick = () => { st.i++; SD.sfx(st.i >= cfg.scenarios[st.sc].steps.length - 1 ? 'ok' : 'tick'); draw(); };
+    $('#sr', host).onclick = () => { SD.sfx('click'); st.i = -1; draw(); };
+    host.querySelectorAll('.seg button').forEach((b) => (b.onclick = () => { SD.sfx('click'); st.sc = +b.dataset.s; st.i = -1; draw(); }));
+    draw();
+    return { destroy() {} };
+  }
+
+  function mountFlow(host) {
+    const A = [{ id: 'c', label: 'المستخدم (Client)', icon: 'user' }, { id: 's', label: 'API Server', icon: 'app' }, { id: 'd', label: 'Database', icon: 'db' }];
+    return mountStepper(host, {
+      title: 'اتبع الطلب خطوة بخطوة', icon: 'play', actors: A, startLabel: 'ابعت Request',
+      scenarios: [
+        { label: 'GET: قراءة', intro: 'المستخدم فتح صفحة المنتجات. دوس "ابعت Request" وشوف اللي بيحصل.', outro: '',
+          steps: [
+            { from: 'c', to: 's', say: 'المتصفح بعت HTTP request: <b class="latin">GET /products</b>.' },
+            { from: 's', to: 'd', say: 'السيرفر فهم الطلب وسأل الـ Database: هات قايمة المنتجات.' },
+            { from: 'd', to: 's', say: 'الـ Database رجعت البيانات للسيرفر.' },
+            { from: 's', to: 'c', say: 'السيرفر حوّلها لـ JSON ورد بـ status <b class="latin">200 OK</b>. المتصفح عرض الصفحة.' },
+          ] },
+        { label: 'POST: كتابة', intro: 'المستخدم هيحجز تذكرة. دوس "ابعت Request".', outro: '',
+          steps: [
+            { from: 'c', to: 's', say: 'المستخدم ضغط "احجز". المتصفح بعت <b class="latin">POST /bookings</b> ومعاه بيانات الحجز.' },
+            { from: 's', to: 's', say: 'السيرفر اتأكد: المستخدم مسجل؟ التاريخ صح؟ لسه في تذاكر؟' },
+            { from: 's', to: 'd', say: 'السيرفر كتب الحجز في الـ Database.' },
+            { from: 'd', to: 's', say: 'الـ Database أكدت إن الحجز اتحفظ.' },
+            { from: 's', to: 'c', say: 'السيرفر رد <b class="latin">201 Created</b>. دلوقتي لو السيرفر اتقفل، الحجز لسه محفوظ في الـ Database.' },
+          ] },
+        { label: 'طلب غلط', intro: 'المستخدم كتب لينك غلط. دوس "ابعت Request".', outro: '',
+          steps: [
+            { from: 'c', to: 's', say: 'المتصفح بعت <b class="latin">GET /nothing-here</b>.' },
+            { from: 's', to: 'c', say: 'السيرفر مالقاش الصفحة، فرد <b class="latin">404 Not Found</b> من غير ما يروح للـ Database أصلا. أي 4xx يعني الطلب غلط، وأي 5xx يعني السيرفر هو اللي فيه مشكلة.' },
+          ] },
+      ],
+    });
+  }
+
+  function mountDns(host) {
+    const A = [
+      { id: 'b', label: 'المتصفح', icon: 'user' }, { id: 'r', label: 'Resolver (ISP)', icon: 'link' }, { id: 'root', label: 'Root Server', icon: 'globe' },
+      { id: 'tld', label: 'TLD (.com)', icon: 'globe' }, { id: 'auth', label: 'Authoritative', icon: 'db' },
+    ];
+    return mountStepper(host, {
+      title: 'example.com ← عنوان IP', icon: 'globe', actors: A, startLabel: 'ابحث',
+      scenarios: [
+        { label: 'أول زيارة', intro: 'اكتبت example.com في المتصفح. دوس "ابحث".', outro: '',
+          steps: [
+            { from: 'b', to: 'r', say: 'المتصفح: "عنوان <b class="latin">example.com</b> ايه؟" ومفيش في الـ cache بتاعه.' },
+            { from: 'r', to: 'root', say: 'الـ Resolver مش عارف، فسأل الـ Root Server: مين مسؤول عن <b class="latin">.com</b>؟' },
+            { from: 'root', to: 'r', say: 'الـ Root رد: اسأل TLD Server بتاع <b class="latin">.com</b>.' },
+            { from: 'r', to: 'tld', say: 'الـ Resolver سأل TLD Server: مين مسؤول عن <b class="latin">example.com</b>؟' },
+            { from: 'tld', to: 'r', say: 'رد: اسأل الـ Authoritative Server بتاع example.com.' },
+            { from: 'r', to: 'auth', say: 'سأل الـ Authoritative Server: عنوان example.com ايه؟' },
+            { from: 'auth', to: 'r', say: 'الرد النهائي: <b class="latin">93.184.216.34</b>.' },
+            { from: 'r', to: 'b', say: 'الـ Resolver رجّع الـ IP للمتصفح وخزّنه في الـ cache لمدة <b class="latin">TTL</b>. دلوقتي المتصفح يقدر يكلم السيرفر.' },
+          ] },
+        { label: 'زيارة تانية', intro: 'فتحت نفس الموقع تاني. دوس "ابحث".', outro: '',
+          steps: [
+            { from: 'b', to: 'r', say: 'المتصفح: "عنوان <b class="latin">example.com</b> ايه؟"' },
+            { from: 'r', to: 'b', say: 'الـ Resolver لقاه في الـ cache، فرد فورا من غير ما يسأل حد. أسرع بكتير. وده سبب إن تغيير الـ IP مش فوري: الكل شايل النسخة القديمة لحد ما الـ TTL يخلص.' },
+          ] },
+      ],
+    });
+  }
+
+  /* ---------- OSI widget ---------- */
+  function mountOsi(host) {
+    const LAY = [
+      { n: 7, name: 'Application', ar: 'التطبيق', ex: 'HTTP, HTTPS, DNS', job: 'الشكل اللي التطبيق بيفهمه: طلب HTTP أو سؤال DNS.', hdr: 'HTTP' },
+      { n: 6, name: 'Presentation', ar: 'العرض', ex: 'TLS, JSON, ضغط', job: 'ترجمة الداتا وتشفيرها (HTTPS) وضغطها.', hdr: 'TLS' },
+      { n: 5, name: 'Session', ar: 'الجلسة', ex: 'Sessions', job: 'فتح الاتصال وإدارته وقفله.', hdr: 'Session' },
+      { n: 4, name: 'Transport', ar: 'النقل', ex: 'TCP, UDP, Ports', job: 'TCP بيضمن وصول الداتا مرتبة، وUDP أسرع من غير ضمان. وبيحدد الـ port (زي 443).', hdr: 'TCP' },
+      { n: 3, name: 'Network', ar: 'الشبكة', ex: 'IP, Routers', job: 'تحديد العنوان (IP) واختيار الطريق للجهاز التاني.', hdr: 'IP' },
+      { n: 2, name: 'Data Link', ar: 'الربط', ex: 'Ethernet, Wi-Fi, MAC', job: 'نقل الداتا بين جهازين متجاورين على نفس الشبكة.', hdr: 'MAC' },
+      { n: 1, name: 'Physical', ar: 'الفيزيائية', ex: 'كابلات، إشارات', job: 'نقل البتات (0 و1) فعليا كإشارة كهربا أو ضوء أو راديو.', hdr: 'Bits' },
+    ];
+    const st = { sel: 3, anim: -1, timer: 0 };
+    host.innerHTML =
+      '<div class="demo"><div class="demo-head"><b>' + SD.icon('link', 14) + ' طبقات الـ OSI</b><button class="yt-btn sm accent" id="osend" style="margin-inline-start:auto">' + SD.icon('play', 14) + 'ابعت رسالة</button></div>' +
+      '<div class="osi"><div class="osi-layers"></div><div class="osi-side"><div class="osi-info"></div><div class="osi-pkt"></div></div></div></div>';
+    const lay = $('.osi-layers', host), info = $('.osi-info', host), pkt = $('.osi-pkt', host);
+    function draw() {
+      lay.innerHTML = LAY.map((l, i) => '<button class="osi-l ' + (st.sel === i ? 'sel' : '') + (st.anim === i ? ' act' : '') + '" data-i="' + i + '"><span class="badge latin">' + l.n + '</span><b class="latin">' + l.name + '</b><small>' + l.ar + '</small></button>').join('');
+      const l = LAY[st.sel];
+      info.innerHTML = '<h4><span class="latin">' + l.name + '</span> (طبقة ' + l.n + ')</h4><p>' + l.job + '</p><p class="muted">أمثلة: <b class="latin">' + l.ex + '</b></p>';
+      const shown = st.anim < 0 ? [] : LAY.slice(0, st.anim + 1);
+      pkt.innerHTML = '<div class="pkt-title">الرسالة وهي نازلة (كل طبقة بتحط غلاف):</div><div class="pkt-row">' +
+        shown.slice().reverse().map((l2) => '<span class="pkt-h latin">' + l2.hdr + '</span>').join('') + '<span class="pkt-data">' + (st.anim < 0 ? 'GET /index.html' : 'GET /index.html') + '</span></div>' +
+        (st.anim >= LAY.length - 1 ? '<div class="muted" style="font-weight:700;margin-top:.4rem">وصلت كبتات للسيرفر، وهناك الطبقات بتتفك من 1 لـ 7.</div>' : '');
+      lay.querySelectorAll('.osi-l').forEach((b) => (b.onclick = () => { st.sel = +b.dataset.i; SD.sfx('click'); draw(); }));
+    }
+    $('#osend', host).onclick = () => {
+      clearInterval(st.timer);
+      st.anim = 0; st.sel = 0; SD.sfx('whoosh'); draw();
+      st.timer = setInterval(() => {
+        if (st.anim >= LAY.length - 1) { clearInterval(st.timer); SD.sfx('ok'); return; }
+        st.anim++; st.sel = st.anim; SD.sfx('tick'); draw();
+      }, 650);
+    };
+    draw();
+    return { destroy() { clearInterval(st.timer); } };
+  }
+
+  /* ---------- Containers widget ---------- */
+  function mountContainer(host) {
+    const CAP = 120;
+    const st = { list: [{ id: 1, dead: false }], next: 2, traffic: 100 };
+    host.innerHTML =
+      '<div class="demo"><div class="demo-head"><b>' + SD.icon('storage', 14) + ' Image واحد، Containers كتير</b><span class="badge yellow latin" style="margin-inline-start:auto">image: shop-api:1.0</span></div>' +
+      '<div class="ctn"><div class="ctn-host"></div></div><div class="chips"></div>' +
+      '<div class="demo-ctrl"><button class="yt-btn sm primary" id="cadd">' + SD.icon('play', 14) + 'شغّل Container جديد</button>' +
+      '<label>الـ traffic <input type="range" id="ctr" min="40" max="480" step="20" value="100"><b class="latin" id="ctv">100</b>/s</label>' +
+      '<span class="muted" style="font-size:.88rem;font-weight:700">اضغط على container علشان تقتله</span></div></div>';
+    const box = $('.ctn-host', host), chips = $('.chips', host);
+    function draw(popId) {
+      const alive = st.list.filter((c) => !c.dead);
+      const share = alive.length ? st.traffic / alive.length : 0;
+      box.innerHTML = st.list.map((c) => {
+        const u = c.dead ? 0 : share / CAP;
+        return '<div class="ctn-box ' + (c.dead ? 'dead' : '') + (c.id === popId ? ' pop' : '') + '" data-id="' + c.id + '">' + SD.icon('app', 22) + '<b class="latin">container-' + c.id + '</b>' +
+          '<div class="ubar2"><i style="width:' + Math.min(100, u * 100) + '%;background:' + (u > 1 ? 'hsl(var(--destructive))' : u > 0.75 ? 'hsl(var(--accent))' : 'hsl(var(--success))') + '"></i></div>' +
+          '<small class="latin">' + (c.dead ? 'DEAD' : Math.round(share) + '/' + CAP + ' req/s') + '</small></div>';
+      }).join('');
+      const cap = alive.length * CAP, ok = Math.min(st.traffic, cap), pct = st.traffic ? Math.round((ok / st.traffic) * 100) : 100;
+      chips.innerHTML = chip(pct >= 97 ? 'good' : pct >= 70 ? 'mid' : 'bad', 'نجاح <b class="latin">' + pct + '%</b>') +
+        chip('', 'السعة الكلية <b class="latin">' + alive.length + ' × ' + CAP + ' = ' + cap + '</b>') +
+        (alive.length === 0 ? chip('bad', 'مفيش container شغال') : chip(pct >= 97 ? 'good' : 'bad', pct >= 97 ? 'السعة كفاية' : 'زوّد containers'));
+      box.querySelectorAll('.ctn-box').forEach((b) => (b.onclick = () => {
+        const c = st.list.find((x) => x.id === +b.dataset.id);
+        c.dead = !c.dead; SD.sfx(c.dead ? 'boom' : 'ok'); draw();
+      }));
+    }
+    $('#cadd', host).onclick = () => {
+      if (st.list.length >= 6) { SD.toast('6 كفاية للتجربة.', 'bad'); return; }
+      st.list.push({ id: st.next++, dead: false }); SD.sfx('drop'); draw(st.next - 1);
+    };
+    $('#ctr', host).oninput = (e) => { st.traffic = +e.target.value; $('#ctv', host).textContent = st.traffic; SD.sfx('tick'); draw(); };
+    draw();
+    return { destroy() {} };
   }
 
   /* ---------- CAP demo ---------- */
@@ -155,6 +378,8 @@
     return { destroy() {} };
   }
 
+  const CUSTOM = { cap: mountCap, micro: mountMicro, flow: mountFlow, dns: mountDns, osi: mountOsi, container: mountContainer };
+
   /* ---------- Lesson view ---------- */
   SD.views.lesson = {
     render(root, id) {
@@ -162,48 +387,69 @@
       const L = SD.LESSONS[idx];
       if (!L) return SD.go('learn');
       if (!SD.lessonOpen(idx)) { SD.sfx('locked'); SD.toast('خلص الدرس اللي قبله الأول.', 'bad'); return SD.go('learn'); }
-      const S = { step: 0, q: 0, correct: 0 };
+      // steps of this lesson: problem, solution, [practice], tradeoff, quiz
+      const KEYS = ['problem', 'solution'].concat(L.practice ? ['practice'] : [], ['tradeoff', 'quiz']);
+      const LABELS = { problem: 'المشكلة', solution: 'الحل', practice: 'جرّب بنفسك', tradeoff: 'المقايضة', quiz: 'اختبار' };
+      const S = { step: 0, q: 0, correct: 0, practiceDone: false };
       let demoH = null;
-      const self = this;
       this.destroy = () => { if (demoH) demoH.destroy(); demoH = null; };
 
       function say(mood, text) {
         return '<div class="say"><div>' + SD.robot(mood, 76) + '</div><div class="bubble"><p>' + text + '</p></div></div>';
       }
-      function mount(sel, toggle) {
+      function mountDemoHost(sel, toggle) {
         if (demoH) demoH.destroy();
         const host = $(sel);
-        if (L.custom === 'cap') demoH = mountCap(host);
-        else if (L.custom === 'micro') demoH = mountMicro(host);
-        else demoH = mountDemo(host, L.demo, { toggle, start: toggle ? L.demo.variants.length - 1 : 0 });
+        if (L.custom) demoH = CUSTOM[L.custom](host);
+        else if (L.demo) demoH = mountDemo(host, L.demo, { toggle, start: toggle && !L.demo.toggleAlways ? L.demo.variants.length - 1 : 0 });
       }
       function top() {
         return '<div class="lesson-top"><button class="yt-btn sm" id="bk">' + SD.icon('home', 16) + 'المسار</button>' +
-          '<div class="steps">' + STEPS.map((_, i) => '<i class="' + (i < S.step ? 'done' : i === S.step ? 'cur' : '') + '"></i>').join('') + '</div>' +
-          '<span class="badge yellow">' + (S.step + 1) + '/4</span></div>';
+          '<div class="steps">' + KEYS.map((_, i) => '<i class="' + (i < S.step ? 'done' : i === S.step ? 'cur' : '') + '"></i>').join('') + '</div>' +
+          '<span class="badge yellow latin">' + (S.step + 1) + '/' + KEYS.length + '</span></div>';
       }
       function draw() {
         if (demoH) { demoH.destroy(); demoH = null; }
+        const key = KEYS[S.step];
+        const num = '<span class="num latin">' + (S.step + 1) + '</span>';
         let body = '';
-        if (S.step === 0) {
-          body = '<div class="yt-card lesson-card"><h2><span class="num latin">1</span>المشكلة: ' + L.title + '</h2>' + say('worry', L.problem) + '<div id="demo"></div></div>';
-        } else if (S.step === 1) {
-          body = '<div class="yt-card lesson-card"><h2><span class="num latin">2</span>الحل</h2>' + say('happy', L.solution) + '<div id="demo"></div></div>';
-        } else if (S.step === 2) {
-          body = '<div class="yt-card lesson-card"><h2><span class="num latin">3</span>المقايضة</h2>' + say('think', 'مفيش حل ببلاش. كل حاجة بتكسبها بتدفع تمنها في حاجة تانية.') +
+        if (key === 'problem') {
+          body = '<div class="yt-card lesson-card"><h2>' + num + 'المشكلة: ' + L.title + '</h2>' + say('worry', L.problem) + '<div id="demo"></div></div>';
+        } else if (key === 'solution') {
+          body = '<div class="yt-card lesson-card"><h2>' + num + 'الحل</h2>' + say('happy', L.solution) + '<div id="demo"></div></div>';
+        } else if (key === 'practice') {
+          body = '<div class="yt-card lesson-card"><h2>' + num + 'جرّب بنفسك: ' + L.practice.title + '</h2><div id="prac"></div></div>';
+        } else if (key === 'tradeoff') {
+          body = '<div class="yt-card lesson-card"><h2>' + num + 'المقايضة</h2>' + say('think', 'مفيش حل ببلاش. كل حاجة بتكسبها بتدفع تمنها في حاجة تانية.') +
             '<div class="tradeoff" style="margin-top:1rem"><div class="gain"><h4>' + SD.icon('check', 18) + 'بتكسب</h4><ul>' + L.tradeoff.gain.map((x) => '<li>' + x + '</li>').join('') + '</ul></div>' +
             '<div class="lose"><h4>' + SD.icon('warn', 18) + 'بتدفع</h4><ul>' + L.tradeoff.lose.map((x) => '<li>' + x + '</li>').join('') + '</ul></div></div></div>';
-        } else if (S.step === 3) {
+        } else if (key === 'quiz') {
           body = '<div class="yt-card lesson-card" id="quiz"></div>';
         }
         let nav = '';
-        if (S.step < 3) nav = '<div class="lesson-nav"><button class="yt-btn" id="pv"' + (S.step === 0 ? ' disabled' : '') + '>السابق</button><button class="yt-btn primary" id="nx">التالي ' + SD.icon('next', 16) + '</button></div>';
+        if (key !== 'quiz') {
+          const lock = key === 'practice' && !S.practiceDone;
+          nav = '<div class="lesson-nav"><button class="yt-btn" id="pv"' + (S.step === 0 ? ' disabled' : '') + '>السابق</button>' +
+            (lock ? '<button class="yt-btn sm" id="skip">تخطي التمرين</button>' : '') +
+            '<button class="yt-btn primary' + (key === 'practice' && S.practiceDone ? ' pulse-btn' : '') + '" id="nx"' + (lock ? ' disabled' : '') + '>التالي ' + SD.icon('next', 16) + '</button></div>';
+        }
         root.innerHTML = '<div class="view lesson">' + top() + body + nav + '</div>';
         $('#bk').onclick = () => { SD.sfx('click'); SD.go('learn'); };
-        if ($('#pv')) $('#pv').onclick = () => { SD.sfx('click'); S.step--; draw(); };
-        if ($('#nx')) $('#nx').onclick = () => { SD.sfx('ok'); S.step++; if (S.step === 3) S.q = 0, S.correct = 0; draw(); };
-        if (S.step === 0 || S.step === 1) mount('#demo', S.step === 1);
-        if (S.step === 3) quiz();
+        const go = (d) => { S.step += d; if (KEYS[S.step] === 'quiz') { S.q = 0; S.correct = 0; } draw(); };
+        if ($('#pv')) $('#pv').onclick = () => { SD.sfx('click'); go(-1); };
+        if ($('#nx')) $('#nx').onclick = () => { SD.sfx('ok'); go(1); };
+        if ($('#skip')) $('#skip').onclick = () => { SD.sfx('click'); S.practiceDone = true; go(1); };
+        if (key === 'problem' || key === 'solution') mountDemoHost('#demo', key === 'solution');
+        if (key === 'practice') {
+          demoH = mountPractice($('#prac'), L.practice, () => {
+            S.practiceDone = true;
+            const nx = $('#nx'), sk = $('#skip');
+            if (nx) { nx.disabled = false; nx.classList.add('pulse-btn'); }
+            if (sk) sk.remove();
+          });
+          if (S.practiceDone) { const nx = $('#nx'); if (nx) nx.disabled = false; }
+        }
+        if (key === 'quiz') quiz();
       }
       function quiz() {
         const box = $('#quiz');
@@ -228,6 +474,7 @@
         const box = $('#quiz');
         const next = SD.LESSONS[idx + 1];
         const unl = L.unlocks.map((u) => SD.COMP[u]);
+        const lv = SD.LEVELS.find((x) => x.requires.length && x.requires.every((r) => SD.compUnlocked(r)) && !SD.progress.stars[x.id]);
         SD.sfx('win');
         SD.confetti();
         box.innerHTML = '<div class="complete"><div>' + SD.robot('happy', 110) + '</div><h2>' + SD.icon('trophy', 32) + 'خلصت الدرس</h2>' +
@@ -235,10 +482,10 @@
           (unl.length && res.first ? '<p><b>اتفتح في Build:</b></p>' + unl.map((c) => '<span class="unlock-card">' + SD.icon(c.icon, 22) + c.label + '</span>').join('') : '') +
           '<div class="modal-actions">' +
           (next ? '<button class="yt-btn primary lg" id="gn">الدرس التالي ' + SD.icon('next', 18) + '</button>' : '') +
-          '<button class="yt-btn lg" id="gb">' + SD.icon('hammer', 18) + 'جرب في Build</button><button class="yt-btn" id="gl">المسار</button></div></div>';
+          '<button class="yt-btn lg" id="gb">' + SD.icon('hammer', 18) + (lv ? 'جرب مستوى: ' + lv.title : 'جرب في Build') + '</button><button class="yt-btn" id="gl">المسار</button></div></div>';
         if (unl.length && res.first) setTimeout(() => SD.sfx('unlock'), 700);
         if ($('#gn')) $('#gn').onclick = () => { SD.sfx('click'); SD.go('lesson/' + next.id); };
-        $('#gb').onclick = () => { SD.sfx('click'); SD.go('build'); };
+        $('#gb').onclick = () => { SD.sfx('click'); SD.go(lv ? 'build/' + lv.id : 'build'); };
         $('#gl').onclick = () => { SD.sfx('click'); SD.go('learn'); };
         document.querySelectorAll('.steps i').forEach((i) => i.classList.add('done'));
       }
@@ -261,7 +508,7 @@
           const cls = done ? 'done' : open ? 'open' : 'locked';
           h += '<div class="lnode ' + cls + (i === current ? ' pulse' : '') + '" data-id="' + L.id + '"><div class="dot">' + SD.icon(done ? 'check' : open ? L.icon : 'lock', 30) + '</div>' +
             '<div class="txt yt-card"><h3>' + L.title + '</h3><p>' + L.sub + '</p>' +
-            (L.unlocks.length ? '<div class="unlocks">' + L.unlocks.map((u) => '<span class="badge ' + (done ? 'green' : '') + '">' + SD.icon(SD.COMP[u].icon, 12) + SD.COMP[u].label + '</span>').join('') + '</div>' : '') + '</div></div>';
+            ((L.unlocks.length || L.practice) ? '<div class="unlocks">' + (L.practice ? '<span class="badge yellow">' + SD.icon('hammer', 12) + 'تطبيق عملي</span>' : '') + L.unlocks.map((u) => '<span class="badge ' + (done ? 'green' : '') + '">' + SD.icon(SD.COMP[u].icon, 12) + SD.COMP[u].label + '</span>').join('') + '</div>' : '') + '</div></div>';
         });
         h += '</div>';
       });

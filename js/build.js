@@ -53,22 +53,31 @@
       const key = 'sd:graph:' + level.id;
       let board = null, hintsUsed = 0, lastMet = 0, last = null;
       const self = this;
-      this.destroy = () => { if (board) board.destroy(); board = null; };
+      let onKey = null, closeTour = null;
+      this.destroy = () => {
+        if (board) board.destroy();
+        board = null;
+        if (onKey) window.removeEventListener('keydown', onKey);
+        if (closeTour) closeTour(true);
+      };
 
-      const tr = Object.keys(TR_LABELS).filter((k) => level.traffic[k] > 0).map((k) => '<span class="chip">' + TR_LABELS[k] + ' <b class="latin">' + level.traffic[k] + '/s</b></span>').join('');
+      const tr =Object.keys(TR_LABELS).filter((k) => level.traffic[k] > 0).map((k) => '<span class="chip">' + TR_LABELS[k] + ' <b class="latin">' + level.traffic[k] + '/s</b></span>').join('');
       root.innerHTML =
         '<div class="view"><div class="ws-top"><button class="yt-btn sm" id="bk">' + SD.icon('home', 16) + 'المستويات</button><h1>المستوى ' + level.n + ': ' + level.title + '</h1>' +
         '<span class="badge yellow latin">$' + level.budget + '</span>' + (level.spike > 1 ? '<span class="badge">ذروة x' + level.spike + '</span>' : '') + (level.chaos ? '<span class="badge red">Chaos</span>' : '') + (level.farMs ? '<span class="badge">مستخدمين بعيد</span>' : '') +
-        '<span style="margin-inline-start:auto;display:flex;gap:.4rem;flex-wrap:wrap">' + tr + '</span></div>' +
-        '<div class="yt-card story">' + SD.robot('think', 56) + '<p>' + level.story + '</p></div>' +
+        '<span style="margin-inline-start:auto;display:flex;gap:.4rem;flex-wrap:wrap;align-items:center">' + tr +
+        '<button class="yt-btn sm" id="tour">' + SD.icon('help', 14) + 'جولة سريعة</button></span></div>' +
+        '<div class="yt-card story" id="storyBox">' + SD.robot('think', 56) + '<div><b class="story-k">السيناريو</b><p>' + level.story + '</p></div></div>' +
         '<div class="ws" id="ws">' +
-        '<div class="col-metrics"><div class="yt-card panel"><h3>' + SD.icon('flag', 18) + 'الأهداف</h3><div id="goals"></div></div>' +
-        '<div class="yt-card panel"><h3>' + SD.icon('spark', 18) + 'المقاييس</h3><div id="spof"></div><div id="mets"></div></div>' +
+        '<div class="col-metrics"><div class="yt-card panel goals-panel" id="goalsPanel"><h3>' + SD.icon('flag', 18) + 'هدفك في المستوى ده</h3><p class="panel-sub">لما كل المربعات تبقى خضرا، دوس Run.</p><div id="goals"></div></div>' +
+        '<div class="yt-card panel" id="metsPanel"><h3>' + SD.icon('spark', 18) + 'المقاييس (بتتحدث لايف)</h3><p class="panel-sub">كل رقم بيقولك حاجة عن تصميمك.</p><div id="spof"></div><div id="mets"></div></div>' +
         '<div class="yt-card panel"><h3>' + SD.icon('warn', 18) + 'ملاحظات</h3><div class="warns" id="warns"></div></div></div>' +
-        '<div class="col-board yt-card board-wrap"><div class="board-bar"><b>' + SD.icon('hammer', 16) + ' Board</b><span class="spacer"></span>' +
+        '<div class="col-board yt-card board-wrap" id="boardWrap"><div class="board-bar"><b>' + SD.icon('hammer', 16) + ' Board</b><button class="gprog" id="gprog" title="روح للأهداف"></button><span class="spacer"></span>' +
+        '<button class="yt-btn sm" id="zoom">' + SD.icon('expand', 14) + '<span>تكبير</span></button>' +
         '<button class="yt-btn sm" id="clr">' + SD.icon('reset', 14) + 'مسح الكل</button><button class="yt-btn sm accent" id="run">' + SD.icon('play', 14) + 'شغّل Run</button></div><div id="bhost"></div></div>' +
-        '<div class="col-pal"><div class="yt-card panel"><h3>' + SD.icon('app', 18) + 'Components</h3><div class="palette" id="pal"></div><div class="tip" id="tip"></div></div>' +
-        '<div class="yt-card panel"><h3>' + SD.icon('bulb', 18) + 'تلميحات</h3><div class="hint-box" id="hintbox"></div><button class="yt-btn sm" id="hint" style="margin-top:.6rem">' + SD.icon('bulb', 14) + 'تلميح <span class="latin" id="hc">(0/3)</span></button></div></div></div></div>';
+        '<div class="col-pal"><div class="yt-card panel" id="palPanel"><h3>' + SD.icon('app', 18) + 'Components</h3><div class="palette" id="pal"></div><div class="tip" id="tip"></div></div>' +
+        '<div class="yt-card panel"><h3>' + SD.icon('bulb', 18) + 'تلميحات</h3><div class="hint-box" id="hintbox"></div><div class="hint-btns"><button class="yt-btn sm" id="hint">' + SD.icon('bulb', 14) + 'تلميح <span class="latin" id="hc">(0/3)</span></button>' +
+        '<button class="yt-btn sm accent" id="sol" style="display:none">' + SD.icon('book', 14) + 'اعرض حل مقترح</button></div></div></div></div></div>';
 
       const tip = $('#tip');
       const DEFAULT_TIP = 'اسحب component على الـ board أو اضغط عليه علشان يتضاف. علشان توصّل: اسحب الدايرة الزرقا اللي بتظهر على الـ component ناحية التاني. اضغط على الخط علشان تمسحه.';
@@ -113,39 +122,21 @@
       function palDown(e, t, ok) {
         if (board.running) return;
         if (!ok) { SD.sfx('locked'); showTip(t); return; }
-        e.preventDefault();
-        const sx = e.clientX, sy = e.clientY;
-        let ghost = null, moved = false;
-        const c = SD.COMP[t];
-        SD.sfx('pick');
-        const mv = (ev) => {
-          if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
-          moved = true;
-          if (!ghost) {
-            ghost = document.createElement('div');
-            ghost.className = 'ghost node cat-' + c.cat;
-            ghost.style.position = 'fixed';
-            ghost.innerHTML = SD.icon(c.icon, 22) + '<span class="nl">' + c.label + '</span>';
-            document.body.appendChild(ghost);
-          }
-          ghost.style.left = ev.clientX + 'px';
-          ghost.style.top = ev.clientY + 'px';
-        };
-        const up = (ev) => {
-          window.removeEventListener('pointermove', mv);
-          window.removeEventListener('pointerup', up);
-          if (ghost) ghost.remove();
-          if (!moved) { board.addNode(t); return; }
-          const r = board.el.getBoundingClientRect();
-          if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) board.addNode(t, ev.clientX - r.left, ev.clientY - r.top);
-        };
-        window.addEventListener('pointermove', mv);
-        window.addEventListener('pointerup', up);
+        SD.paletteDrag(e, t, board);
       }
 
       /* metrics panel */
+      const MET_HELP = {
+        Performance: 'سرعة الرد ونسبة نجاح الطلبات',
+        Scalability: 'لسه عندك مساحة تستحمل حمل أكبر؟',
+        Availability: 'هل الموقع يفضل شغال لو حاجة وقعت؟',
+        'Separation of concerns': 'كل نوع شغل في مكانه (ملفات، رفع، قراءة)',
+        Maintainability: 'سهولة فهم التصميم وصيانته',
+        Complexity: 'كل ما قل كان أحسن: عدد الأجزاء والوصلات',
+        Cost: 'إجمالي التكلفة مقابل الميزانية',
+      };
       function metricRow(label, val, cls, txt) {
-        return '<div class="metric m-' + cls + '"><div class="row"><span>' + label + '</span><span class="latin">' + (txt == null ? val : txt) + '</span></div><div class="progress"><i style="width:' + clamp(val, 0, 100) + '%"></i></div></div>';
+        return '<div class="metric m-' + cls + '" title="' + (MET_HELP[label] || '') + '"><div class="row"><span>' + label + '</span><span class="latin">' + (txt == null ? val : txt) + '</span></div><div class="progress"><i style="width:' + clamp(val, 0, 100) + '%"></i></div><small class="mhelp">' + (MET_HELP[label] || '') + '</small></div>';
       }
       const hi = (v) => (v >= 70 ? 'good' : v >= 40 ? 'warn' : 'bad');
       function update() {
@@ -164,6 +155,11 @@
           metricRow('Complexity', cx, cx <= 35 ? 'good' : cx <= 60 ? 'warn' : 'bad') +
           metricRow('Cost', Math.min(100, (m.cost / level.budget) * 100), m.cost <= level.budget ? 'good' : 'bad', '$' + m.cost + ' / $' + level.budget);
         $('#goals').innerHTML = m.goals.map((g) => '<div class="goal ' + (g.ok ? 'ok' : '') + '"><span class="box">' + (g.ok ? SD.icon('check', 14) : '') + '</span><span>' + g.label + '</span><span class="v">' + g.value + '</span></div>').join('');
+        const gm = m.goals.filter((g) => g.ok).length;
+        const gp = $('#gprog');
+        gp.innerHTML = SD.icon(m.goalsMet ? 'check' : 'flag', 14) + 'الأهداف <b class="latin">' + gm + '/' + m.goals.length + '</b>';
+        gp.classList.toggle('all', !!m.goalsMet);
+        $('#run').classList.toggle('ready', !!m.goalsMet);
         const w = m.warnings;
         $('#warns').innerHTML = w.length ? w.map((x, i) => '<div class="warn ' + x.sev + '" data-i="' + i + '">' + SD.icon(x.sev === 'info' ? 'bulb' : 'warn', 16) + '<span>' + x.text + '</span></div>').join('') : '<div class="muted" style="font-size:.85rem;font-weight:700">مفيش ملاحظات. ابدأ ابني.</div>';
         root.querySelectorAll('.warn[data-i]').forEach((el) => {
@@ -185,11 +181,92 @@
         box.innerHTML = hintsUsed ? SD.robot('think', 44) + '<div class="bubble">' + level.hints[hintsUsed - 1] + '</div>' : '<div class="muted" style="font-size:.85rem;font-weight:700">محتاج مساعدة؟ دوس تلميح.</div>';
         $('#hint').disabled = hintsUsed >= 3;
       }
-      $('#hint').onclick = () => { if (hintsUsed < 3) { hintsUsed++; SD.sfx('hint'); drawHint(); } };
+      let failedRuns = 0;
+      function maybeOfferSolution() { if (level.solution && (hintsUsed >= 3 || failedRuns >= 1)) $('#sol').style.display = ''; }
+      $('#hint').onclick = () => { if (hintsUsed < 3) { hintsUsed++; SD.sfx('hint'); drawHint(); maybeOfferSolution(); } };
+      $('#sol').onclick = () => {
+        if (board.running) return;
+        if (board.getGraph().nodes.length > 1 && !window.confirm('ده هيستبدل تصميمك الحالي بحل مقترح. تكمل؟')) return;
+        board.setGraph({ nodes: level.solution.nodes, edges: level.solution.edges });
+        board.changed();
+        SD.sfx('unlock');
+        SD.toast('ده حل مقترح. اتفرج عليه وافهم ليه شغال، وبعدين دوس Run.', 'good');
+      };
       drawHint();
 
       $('#bk').onclick = () => { SD.sfx('click'); SD.go('build'); };
       $('#clr').onclick = () => { if (!board.running) board.clear(); };
+      $('#gprog').onclick = () => {
+        const gp = $('#goalsPanel');
+        gp.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        gp.classList.remove('flash'); void gp.offsetWidth; gp.classList.add('flash');
+      };
+
+      /* zoom the board: palette moves on top, board takes the full width and more height */
+      const ws = $('#ws');
+      function setZoom(on) {
+        ws.classList.toggle('max', on);
+        $('#zoom').innerHTML = SD.icon(on ? 'shrink' : 'expand', 14) + '<span>' + (on ? 'تصغير' : 'تكبير') + '</span>';
+        board.sizeCanvas();
+        if (on) $('#boardWrap').scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }
+      $('#zoom').onclick = () => { SD.sfx('click'); setZoom(!ws.classList.contains('max')); };
+      onKey = (e) => { if (e.key === 'Escape' && ws.classList.contains('max')) setZoom(false); };
+      window.addEventListener('keydown', onKey);
+
+      /* onboarding tour: highlights each area and explains it */
+      const TOUR_KEY = 'sd:tour:v1';
+      function startTour() {
+        if (closeTour) closeTour(true);
+        const steps = [
+          { sel: '#storyBox', mood: 'think', title: 'السيناريو', text: 'ده بيحكيلك الموقف: حجم المستخدمين، المشكلة، والميزانية. اقراه الأول علشان تعرف بتحل ايه.' },
+          { sel: '#goalsPanel', mood: 'happy', title: 'الأهداف: ده المطلوب منك', text: 'كل مربع هدف. لما كلهم يبقوا أخضر تبقى كسبت المستوى. بيتحدثوا لايف وإنت بتبني، وفي الآخر بتاخد نجوم على اللي زيادة.' },
+          { sel: '#metsPanel', mood: 'think', title: 'المقاييس', text: 'دي لوحة العدادات لتصميمك: السرعة، الاعتمادية، التعقيد، التكلفة. و SPOF هو عدد نقط الضعف: أي حاجة لو وقعت الموقع يقف. حاول تنزلها.' },
+          { sel: '#palPanel', mood: 'happy', title: 'الـ Components', text: 'اسحب أي component من هنا وسيبه على الـ board (أو دوس عليه مرة). لو واحد مقفول، هتلاقي زرار يوديك للدرس اللي بيفتحه.' },
+          { sel: '#boardWrap', mood: 'think', title: 'الـ Board: ابني هنا', text: 'وصّل المكونات: اسحب المربع الأزرق اللي بيظهر على الـ component ناحية التاني. دوس على أي خط علشان تمسحه. وزرار "تكبير" بيوسّع الـ board لو الشغل ضاق.' },
+          { sel: '#run', mood: 'happy', title: 'شغّل Run', text: 'لما تخلص دوس Run: هتشوف الـ traffic بيمشي في تصميمك، وبعدين ذروة ضغط، وممكن Chaos Monkey يضرب component. لو علقت، التلميحات تحت وفيها حل مقترح.' },
+        ];
+        let i = 0;
+        const block = document.createElement('div');
+        block.className = 'tour-block';
+        const card = document.createElement('div');
+        card.className = 'tour-card';
+        document.body.appendChild(block);
+        document.body.appendChild(card);
+        function unhl() { document.querySelectorAll('.tour-hl').forEach((x) => x.classList.remove('tour-hl')); }
+        function show() {
+          unhl();
+          const s = steps[i], el = $(s.sel);
+          if (el) {
+            el.classList.add('tour-hl');
+            el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            // once the scroll settles, keep the card on the side with more free room so it never hides the highlighted area
+            setTimeout(() => {
+              if (!card.isConnected) return;
+              const r = el.getBoundingClientRect();
+              card.classList.toggle('top', r.top > window.innerHeight - r.bottom);
+            }, 600);
+          }
+          card.innerHTML = '<div class="tour-in">' + SD.robot(s.mood, 56) + '<div class="tour-txt"><b>' + s.title + '</b><p>' + s.text + '</p></div></div>' +
+            '<div class="tour-nav"><span class="tour-dots">' + steps.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join('') + '</span>' +
+            '<button class="yt-btn sm" id="t-skip">' + (i === steps.length - 1 ? 'إغلاق' : 'تخطي') + '</button>' +
+            (i > 0 ? '<button class="yt-btn sm" id="t-prev">السابق</button>' : '') +
+            '<button class="yt-btn sm primary" id="t-next">' + (i === steps.length - 1 ? 'يلا نبني!' : 'التالي') + '</button></div>';
+          $('#t-skip', card).onclick = () => end();
+          if ($('#t-prev', card)) $('#t-prev', card).onclick = () => { SD.sfx('click'); i--; show(); };
+          $('#t-next', card).onclick = () => { SD.sfx('click'); if (i === steps.length - 1) end(); else { i++; show(); } };
+        }
+        function end(silent) {
+          unhl(); block.remove(); card.remove(); closeTour = null;
+          if (!silent) { try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {} window.scrollTo({ top: 0, behavior: 'smooth' }); }
+        }
+        closeTour = end;
+        show();
+      }
+      $('#tour').onclick = () => { SD.sfx('click'); startTour(); };
+      let seen = false;
+      try { seen = !!localStorage.getItem(TOUR_KEY); } catch (e) {}
+      if (!seen) setTimeout(() => { if (board && !closeTour) startTour(); }, 500);
 
       /* run */
       $('#run').onclick = () => {
@@ -214,6 +291,7 @@
       function result(m) {
         const prev = SD.progress.stars[level.id] || 0;
         const gain = SD.saveLevel(level.id, m.starCount);
+        if (!m.goalsMet) { failedRuns++; maybeOfferSolution(); }
         const next = SD.LEVELS[li + 1];
         const fail = !m.goalsMet;
         const failing = m.goals.filter((g) => !g.ok);
