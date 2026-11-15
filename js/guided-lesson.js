@@ -110,7 +110,7 @@
             '<div class="sl-tile"><span class="sl-glyph"><i class="xl"></i></span><b>Excel sheet</b><small>جدول في ملف</small></div></div>' +
             '<p class="sl-p">الـ Database في الرسمة هي ببساطة <b>أي مكان بيحفظ البيانات حتى بعد ما السيرفر يقفل</b>. ممكن تبدأ بملف JSON أو Excel، وبتروح لـ database engine لما تحتاج: ناس كتير بتكتب مع بعض، وبحث سريع، وأمان للبيانات.</p>' },
         { mood: 'surprised', title: 'ولما المستخدمين يزيدوا؟', live: true,
-          body: () => '<div class="sl-seg" id="slSeg"><button data-i="0" class="on">100 مستخدم</button><button data-i="1">10 آلاف</button><button data-i="2">مليون</button></div>' +
+          body: () => '<div class="sl-cue" id="slCue">' + SD.icon('hand', 18) + 'دوس هنا وزوّد الـ traffic <span class="sl-cue-ar">↓</span></div><div class="sl-seg" id="slSeg"><button data-i="0" class="on">100 مستخدم</button><button data-i="1">10 آلاف</button><button data-i="2">مليون</button></div>' +
             '<div class="sl-stage" dir="ltr"><div class="sl-crowd" id="slCrowd"></div>' + arrow + '<div id="slServer"></div></div><p class="sl-p" id="slMsg"></p>' },
         { mood: 'laptop', title: 'يحيى تك: بدأ كده وكبر', inner: YT.length,
           body: (k) => '<div class="yt-map" id="ytMap" dir="ltr">' + ytMap(k) + '</div><div class="yt-cap" id="ytCap">' + ytCap(k) + '</div>' },
@@ -172,7 +172,9 @@
           $('#slFig', root).innerHTML = SD.robot(st.mood, 110);
           root.querySelectorAll('#slSeg button').forEach((b) => b.classList.toggle('on', +b.dataset.i === i));
         };
-        root.querySelectorAll('#slSeg button').forEach((b) => (b.onclick = () => { SD.sfx(+b.dataset.i === 2 ? 'boom' : 'tick'); draw(+b.dataset.i); }));
+        const dismissCue = () => { const c = $('#slCue', root); if (c) c.remove(); root.querySelectorAll('#slSeg button.hint').forEach((x) => x.classList.remove('hint')); };
+        root.querySelectorAll('#slSeg button').forEach((b) => (b.onclick = () => { SD.sfx(+b.dataset.i === 2 ? 'boom' : 'tick'); if (+b.dataset.i > 0) dismissCue(); draw(+b.dataset.i); }));
+        root.querySelectorAll('#slSeg button:not([data-i="0"])').forEach((b) => b.classList.add('hint'));
         draw(0);
       }
 

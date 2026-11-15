@@ -196,5 +196,34 @@
         edges: [ge('client', 'l'), ge('l', 'a1'), ge('l', 'a2'), ge('l', 'a3'), ...['a1', 'a2', 'a3'].flatMap((a) => [ge(a, 'c'), ge(a, 'd'), ge(a, 'q')]), ge('c', 'd'), ge('q', 'w1'), ge('q', 'w2'), ge('w1', 's'), ge('w2', 's')] },
       lesson: 'الشغل التقيل مكانه في الخلفية. الـ Queue بتخلي الـ API يرد فورا، والـ Workers بيشتغلوا بسرعتهم، والفيديوهات مكانها Object Storage مش الـ Database.',
     },
+    {
+      id: 'capstone', n: 7, title: 'منصة تعليمية زي يحيى تك', sub: 'المشروع الختامي: كل اللي اتعلمته مع بعض',
+      story: 'منصة كورسات: المستخدمين بيتفرجوا على فيديوهات وبيقروا المحتوى وبيدفعوا. الأدمن بيرفع فيديوهات جديدة، وبعد كل أوردر بيتبعت إيميل. في حملة إعلانية الأسبوع الجاي هيزيد الـ traffic، ولازم الموقع يستحمل ويكمل لو component وقع. وعندك ميزانية وdeadline.',
+      traffic: { static: 200, read: 150, write: 30, upload: 10 },
+      spike: 1.4, chaos: true, farMs: 60, budget: 800, deadlineDays: 45, overAt: 99,
+      requires: ['lb', 'cache', 'cdn', 'replica', 'queue'],
+      goals: [
+        { id: 'ok', label: 'الطلبات تنجح 97% أو أكتر وقت الذروة', test: (m) => m.peak.success >= 0.97, show: (m) => pct(m.peak.success) },
+        { id: 'lat', label: 'متوسط الـ latency 120ms أو أقل', test: (m) => m.peak.latency <= 120, show: (m) => Math.round(m.peak.latency) + 'ms' },
+        { id: 'static', label: 'CDN شايل 70% من الملفات الثابتة (فيديو وصور)', test: (m) => m.staticOffload >= 0.7, show: (m) => Math.round(m.staticOffload * 100) + '%' },
+        { id: 'db', label: 'الـ Database على 90% أو أقل', test: (m) => m.dbUtil <= 0.9, show: (m) => Math.round(m.dbUtil * 100) + '%' },
+        { id: 'spof', label: 'نقطتين ضعف (SPOF) على الأكتر', test: (m) => m.spof <= 2, show: (m) => m.spof },
+        { id: 'async', label: 'الـ Workers لاحقين على الرفع والإيميلات', test: (m) => m.peak.asyncOk, show: (m) => (m.peak.asyncOk ? 'تمام' : 'متراكم') },
+        { id: 'time', label: 'يخلص في 45 يوم أو أقل', test: (m) => m.buildDays <= 45, show: (m) => m.buildDays + ' يوم' },
+      ],
+      stars: [
+        { label: 'حقق كل الأهداف', test: (m) => m.goalsMet },
+        { label: 'التكلفة داخل الميزانية (800 دولار)', test: (m) => m.cost <= 800 },
+        { label: 'نجا من الـ Chaos (نجاح 95% بعد ما component يقع)', test: (m) => m.chaos && m.chaos.success >= 0.95 },
+      ],
+      hints: [
+        'اسأل الأول: إيه اللي هيتخنق؟ فيديو وملفات ثابتة كتير، وقراءة كتيرة، ورفع تقيل، وذروة.',
+        'CDN للملفات الثابتة، وLoad Balancer وسيرفرات للذروة، وCache وReplica يحموا الـ Database، وQueue وWorkers وStorage للرفع والإيميلات.',
+        'المستخدم ← CDN ← LB ← 3 سيرفرات. السيرفرات ← Cache وDatabase وReplica وQueue. Queue ← Workers ← Storage. ووصّل المستخدم بالـ LB كمان.',
+      ],
+      solution: { nodes: [CL, gn('cdn', 'cdn', 100, 40), gn('l', 'lb', 100, 330), ...appCol(3, 250, 30, 120), gn('c', 'cache', 430, 20), gn('d', 'db', 560, 140), gn('r', 'replica', 560, 270), gn('q', 'queue', 430, 360), gn('w1', 'worker', 540, 380), gn('w2', 'worker', 540, 450), gn('s', 'storage', 650, 410)],
+        edges: [ge('client', 'cdn'), ge('client', 'l'), ge('cdn', 'l'), ...[1, 2, 3].flatMap((i) => [ge('l', 'a' + i), ge('a' + i, 'c'), ge('a' + i, 'd'), ge('a' + i, 'r'), ge('a' + i, 'q')]), ge('c', 'd'), ge('c', 'r'), ge('q', 'w1'), ge('q', 'w2'), ge('w1', 's'), ge('w2', 's')] },
+      lesson: 'مفيش حاجة واحدة بتحل المشكلة. كل طلب اتخنق في مكان مختلف: الملفات الثابتة (CDN)، القراءة (Cache وReplica)، الذروة (Load Balancer وسيرفرات)، الشغل التقيل (Queue وWorkers). وكل component زيادة بيكلف فلوس ووقت، فالتصميم الكويس هو اللي بيحقق المتطلبات بأقل تضحية.',
+    },
   ];
 })();

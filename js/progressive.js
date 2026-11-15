@@ -17,7 +17,7 @@
   ];
 
   /* lesson -> the Build level that is its mission (the next lesson stays locked for students until it has 1 star) */
-  SD.LESSON_MISSION = { mvp: 'mvp', lb: 'lb', cache: 'cache', cdn: 'cdn', replication: 'scale', queue: 'upload' };
+  SD.LESSON_MISSION = { mvp: 'mvp', lb: 'lb', cache: 'cache', cdn: 'cdn', replication: 'scale', queue: 'upload', capstone: 'capstone' };
   SD.SKIP_AFTER_FAILS = 2;
 
   /* one explanation per UI piece: used by the NEW mini-tour and by every "explain again" (?) button */

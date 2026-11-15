@@ -44,9 +44,9 @@
   /* ---------- progress ---------- */
   const KEY = 'sd2:progress';
   // seenUnlock: UI pieces/components the learner has already seen (drives the NEW badges); fails/skipped: mission attempts (progressive.js)
-  SD.progress = { done: {}, stars: {}, xp: 0, seenUnlock: {}, fails: {}, skipped: {} };
+  SD.progress = { done: {}, stars: {}, xp: 0, seenUnlock: {}, fails: {}, skipped: {}, duels: {} };
   try { Object.assign(SD.progress, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
-  ['seenUnlock', 'fails', 'skipped'].forEach((k) => { if (!SD.progress[k] || typeof SD.progress[k] !== 'object') SD.progress[k] = {}; });
+  ['seenUnlock', 'fails', 'skipped', 'duels'].forEach((k) => { if (!SD.progress[k] || typeof SD.progress[k] !== 'object') SD.progress[k] = {}; });
   SD.save = function () {
     try { localStorage.setItem(KEY, JSON.stringify(SD.progress)); } catch (e) {}
     header();
@@ -73,6 +73,12 @@
     SD.progress.xp += xp;
     SD.save();
     return { first, xp };
+  };
+  SD.solveDuel = function (id) { // a decision duel solved: +20 XP the first time (not recorded in Test Mode)
+    const first = !SD.progress.duels[id];
+    if (SD.dev) return { first, xp: 0 };
+    if (first) { SD.progress.duels[id] = true; SD.progress.xp += 20; SD.save(); }
+    return { first, xp: first ? 20 : 0 };
   };
   SD.saveLevel = function (id, stars) {
     if (SD.dev) return 0; // test mode: don't record

@@ -504,7 +504,9 @@
       if (!SD.lessonOpen(idx)) { SD.sfx('locked'); SD.toast('خلص الدرس اللي قبله الأول.', 'bad'); return SD.go('learn'); }
       // steps of this lesson: problem, solution, [practice], tradeoff, quiz
       // `quick` lessons (the basics) skip the trade-off step; `extra` adds a section (e.g. SPOF inside the Load Balancer lesson)
-      const KEYS = ['problem'].concat(L.containers ? ['containers'] : [], ['solution'], L.practice ? ['practice'] : [], L.extra ? ['extra'] : [], L.quick ? [] : ['tradeoff'], ['quiz']);
+      const hasDuel = SD.DUELS.some((d) => d.lesson === L.id);
+      const duelOf = SD.DUELS.find((d) => d.lesson === L.id);
+      const KEYS = L.slides ? ['slides'].concat(hasDuel ? ['duel'] : [], ['quiz']) : ['problem'].concat(L.containers ? ['containers'] : [], ['solution'], L.practice ? ['practice'] : [], L.extra ? ['extra'] : [], L.quick ? [] : ['tradeoff'], hasDuel ? ['duel'] : [], ['quiz']);
       const S = { step: 0, q: 0, correct: 0, practiceDone: false, ctnDone: false };
       let demoH = null;
       this.destroy = () => { if (demoH) demoH.destroy(); demoH = null; };
@@ -530,7 +532,11 @@
         const key = KEYS[S.step];
         const num = '<span class="num latin">' + (S.step + 1) + '</span>';
         let body = '';
-        if (key === 'problem') {
+        if (key === 'duel') {
+          body = '<div class="yt-card lesson-card"><h2>' + num + 'تحدي القرار</h2><div id="duelhost"></div></div>';
+        } else if (key === 'slides') {
+          body = '<div id="slhost"></div>';
+        } else if (key === 'problem') {
           body = '<div class="yt-card lesson-card"><h2>' + num + 'المشكلة: ' + L.title + '</h2>' + say('worry', L.problem) + '<div id="demo"></div></div>';
         } else if (key === 'solution') {
           body = '<div class="yt-card lesson-card"><h2>' + num + 'الحل</h2>' + say('happy', L.solution) + '<div id="demo"></div></div>';
@@ -548,7 +554,7 @@
           body = '<div class="yt-card lesson-card" id="quiz"></div>';
         }
         let nav = '';
-        if (key !== 'quiz') {
+        if (key !== 'quiz' && key !== 'slides') {
           const lock = (key === 'practice' && !S.practiceDone) || (key === 'containers' && !S.ctnDone);
           nav = '<div class="lesson-nav"><button class="yt-btn" id="pv"' + (S.step === 0 ? ' disabled' : '') + '>السابق</button>' +
             (lock ? '<button class="yt-btn sm" id="skip">تخطي التمرين</button>' : '') +
@@ -560,6 +566,8 @@
         if ($('#pv')) $('#pv').onclick = () => { SD.sfx('click'); go(-1); };
         if ($('#nx')) $('#nx').onclick = () => { SD.sfx('ok'); go(1); };
         if ($('#skip')) $('#skip').onclick = () => { SD.sfx('click'); if (key === 'containers') S.ctnDone = true; else S.practiceDone = true; go(1); };
+        if (key === 'duel') demoH = SD.duel.mount($('#duelhost'), duelOf, {});
+        if (key === 'slides') demoH = SD.slides.mount($('#slhost'), SD.SLIDE_DECKS[L.slides], { onDone: () => go(1) });
         if (key === 'problem' || key === 'solution') mountDemoHost('#demo', key === 'solution');
         if (key === 'extra') mountDemoHost('#xdemo', true);
         if (key === 'containers') {
@@ -615,8 +623,9 @@
         SD.confetti();
         box.innerHTML = '<div class="complete"><div>' + SD.robot('happy', 110) + '</div><h2>' + SD.icon('trophy', 32) + 'خلصت الدرس</h2>' +
           '<p>جاوبت صح على <b class="latin">' + S.correct + '/' + L.quiz.length + '</b>' + (res.first ? ' وكسبت <b class="latin">+' + res.xp + ' XP</b>' : '') + '.</p>' +
+          SD.cardsBlock(L.id) +
           (unl.length && res.first ? '<p><b>اتفتح في Build:</b></p>' + unl.map((c) => '<span class="unlock-card">' + SD.icon(c.icon, 22) + c.label + '</span>').join('') : '') +
-          (gated ? '<p class="mission-note">' + SD.icon('lock', 16) + 'الدرس الجاي بيتفتح لما تخلص مهمة «' + mission.title + '» في Build (نجمة واحدة) وتشوف اللي اتعلمته شغال.</p>' : '') +
+          (gated && next ? '<p class="mission-note">' + SD.icon('lock', 16) + 'الدرس الجاي بيتفتح لما تخلص مهمة «' + mission.title + '» في Build (نجمة واحدة) وتشوف اللي اتعلمته شغال.</p>' : '') +
           '<div class="modal-actions">' +
           (next && !gated ? '<button class="yt-btn primary lg" id="gn">الدرس التالي ' + SD.icon('next', 18) + '</button>' : '') +
           '<button class="yt-btn lg' + (gated ? ' primary pulse-btn' : '') + '" id="gb">' + SD.icon('hammer', 18) + (mission ? 'جرّب المهمة في Build: ' + mission.title : lv ? 'جرب مستوى: ' + lv.title : 'جرب في Build') + '</button><button class="yt-btn" id="gl">المسار</button></div></div>';

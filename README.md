@@ -22,8 +22,8 @@ Static project (HTML + CSS + JavaScript, no build step). Open `index.html` in a 
 Each lesson starts from a requirement ("reads are heavy", "users are far") and teaches the pattern that satisfies it.
 
 - **Basics**: *الصورة الكبيرة* (guided, on an empty page), *رحلة الطلب* (DNS + network layers, OSI as a term).
-- **Student profile: one ordered path, MVP to Scale**: MVP → Cache → CDN → Containers + Load Balancer (SPOF inside) → Replication → Queue & Worker → Sharding. Each lesson ends with a Build mission (1 star) before the next one opens.
-- **Backend / free profiles: tracks by where the solution lives, all open**: Database (Cache, Replication, Sharding), Server (Containers + Load Balancer), Edge and network (رحلة الطلب, CDN), Async (Queue & Worker).
+- **Student profile: one ordered path, MVP to Scale**: MVP → API design → Cache → CDN → Containers + Load Balancer (SPOF inside) → API security → Replication → Queue & Worker → Sharding. Each lesson ends with a Build mission (1 star) before the next one opens.
+- **Backend / free profiles: tracks by where the solution lives, all open**: Database (Cache, Replication, Sharding), Server (Containers + Load Balancer), API (design and security), Edge and network (رحلة الطلب, CDN), Async (Queue & Worker).
 - **Architecture**: CQRS, CAP, Monolith vs Microservices.
 
 Build levels follow the student order: MVP, Cache, CDN, Load Balancer, Scale x100, Video upload (Cache and CDN levels use a single app server, no load balancer).
