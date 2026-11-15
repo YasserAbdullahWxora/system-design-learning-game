@@ -7,6 +7,30 @@
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const chip = (cls, txt) => '<span class="chip ' + cls + '">' + txt + '</span>';
 
+  /* Idle nudge: if the learner hasn't touched the demo for a few seconds, a small robot suggests what to try. */
+  function addNudge(host, getHint, delay) {
+    const el = document.createElement('div');
+    el.className = 'nudge';
+    host.appendChild(el);
+    let t = 0, shown = 0, off = false;
+    const hide = () => el.classList.remove('on');
+    const arm = () => {
+      clearTimeout(t);
+      if (off || shown >= 4) return;
+      t = setTimeout(() => {
+        const h = getHint();
+        if (!h) return arm();
+        el.innerHTML = SD.robot('think', 34) + '<span>' + h + '</span>';
+        el.classList.add('on');
+        shown++;
+        SD.sfx('hint');
+      }, delay || 6000);
+    };
+    host.addEventListener('pointerdown', () => { hide(); arm(); });
+    arm();
+    return { destroy() { off = true; clearTimeout(t); } };
+  }
+
   /* ---------- Mini simulation demo ---------- */
   function mountDemo(host, demo, opts) {
     opts = opts || {};
@@ -75,7 +99,20 @@
       refresh();
     });
     setVariant(st.vi);
-    return { destroy() { board.destroy(); } };
+    // what has the learner tried yet? drives the idle nudge
+    const tried = { mult: false, variant: false, kill: false };
+    host.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('input[type=range]')) tried.mult = true;
+      if (e.target.closest('.seg button')) tried.variant = true;
+      if (e.target.closest('.node') && demo.kill) tried.kill = true;
+    });
+    const nudge = addNudge($('.demo', host), () => {
+      if (demo.mult && !tried.mult) return 'جرّب تحرّك سلايدر الـ traffic وشوف إيه أول حاجة هتقع.';
+      if (toggle && demo.variants.length > 1 && !tried.variant) return 'بدّل بين الأشكال من فوق وقارن النتيجة.';
+      if (demo.kill && !tried.kill) return 'اضغط على أي component علشان تقتله وشوف الموقع هيعمل ايه.';
+      return null;
+    });
+    return { destroy() { nudge.destroy(); board.destroy(); } };
   }
 
   /* ---------- Hands-on practice: real editable board + tray that slides up with the new component(s) ---------- */
@@ -136,9 +173,9 @@
 
   /* ---------- generic step-by-step actors widget (request flow, DNS) ---------- */
   function mountStepper(host, cfg) {
-    const st = { sc: 0, i: -1 };
+    const st = { sc: 0, i: -1, vis: new Set([0]) };
     host.innerHTML =
-      '<div class="demo"><div class="demo-head"><b>' + SD.icon(cfg.icon || 'play', 14) + ' ' + cfg.title + '</b><div class="seg" style="margin-inline-start:auto">' +
+      '<div class="demo"><div class="demo-head"><b>' + SD.icon(cfg.icon || 'play', 14) + ' ' + cfg.title + '</b><span class="seg-l" style="margin-inline-start:auto">اختار السيناريو:</span><div class="seg">' +
       cfg.scenarios.map((s, i) => '<button data-s="' + i + '">' + s.label + '</button>').join('') + '</div></div>' +
       '<div class="stp"><div class="stp-actors">' +
       cfg.actors.map((a, i) => (i ? '<div class="stp-arrow">' + SD.icon('back', 18) + '</div>' : '') + '<div class="stp-actor" data-id="' + a.id + '">' + SD.icon(a.icon, 26) + '<b>' + a.label + '</b></div>').join('') +
@@ -146,7 +183,7 @@
     const say = $('.stp-say', host), dots = $('.stp-dots', host), nx = $('#sn', host);
     function draw() {
       const sc = cfg.scenarios[st.sc];
-      host.querySelectorAll('.seg button').forEach((b) => b.classList.toggle('on', +b.dataset.s === st.sc));
+      host.querySelectorAll('.seg button').forEach((b) => { b.classList.toggle('on', +b.dataset.s === st.sc); b.classList.toggle('new', !st.vis.has(+b.dataset.s)); });
       host.querySelectorAll('.stp-actor').forEach((a) => a.classList.remove('from', 'to'));
       const s = sc.steps[st.i];
       if (s) {
@@ -161,9 +198,16 @@
     }
     nx.onclick = () => { st.i++; SD.sfx(st.i >= cfg.scenarios[st.sc].steps.length - 1 ? 'ok' : 'tick'); draw(); };
     $('#sr', host).onclick = () => { SD.sfx('click'); st.i = -1; draw(); };
-    host.querySelectorAll('.seg button').forEach((b) => (b.onclick = () => { SD.sfx('click'); st.sc = +b.dataset.s; st.i = -1; draw(); }));
+    host.querySelectorAll('.seg button').forEach((b) => (b.onclick = () => { SD.sfx('click'); st.sc = +b.dataset.s; st.vis.add(st.sc); st.i = -1; draw(); }));
     draw();
-    return { destroy() {} };
+    const nudge = addNudge($('.demo', host), () => {
+      const sc = cfg.scenarios[st.sc];
+      if (st.i < 0) return 'دوس «' + (cfg.startLabel || 'ابدأ') + '» علشان الطلب يبدأ يتحرك بين الأطراف.';
+      if (st.i < sc.steps.length - 1) return 'كمّل بـ «الخطوة التالية» وتابع مين بيكلم مين.';
+      const rest = cfg.scenarios.find((_, k) => !st.vis.has(k));
+      return rest ? 'جرّب كمان سيناريو «' + rest.label + '» من الأزرار اللي فوق وقارن الفرق.' : null;
+    }, 5000);
+    return { destroy() { nudge.destroy(); } };
   }
 
   function mountFlow(host) {
@@ -195,29 +239,38 @@
     });
   }
 
-  function mountDns(host) {
+  /* "رحلة الطلب": DNS -> connection -> network layers -> API server -> database, and back */
+  function mountJourney(host) {
     const A = [
-      { id: 'b', label: 'المتصفح', icon: 'user' }, { id: 'r', label: 'Resolver (ISP)', icon: 'link' }, { id: 'root', label: 'Root Server', icon: 'globe' },
-      { id: 'tld', label: 'TLD (.com)', icon: 'globe' }, { id: 'auth', label: 'Authoritative', icon: 'db' },
+      { id: 'b', label: 'المتصفح', icon: 'user' }, { id: 'dns', label: 'DNS', icon: 'globe' }, { id: 'net', label: 'الشبكة (TCP/IP)', icon: 'link' },
+      { id: 'app', label: 'API Server', icon: 'app' }, { id: 'db', label: 'Database', icon: 'db' },
+    ];
+    const tail = [
+      { from: 'net', to: 'app', say: 'الطلب <b class="latin">GET /products</b> عدّى على الطبقات (OSI Model: التطبيق ثم Transport ثم Network) ووصل للـ API Server على الـ IP والـ port 443.' },
+      { from: 'app', to: 'db', say: 'السيرفر فهم الطلب وسأل الـ Database: هات المنتجات.' },
+      { from: 'db', to: 'app', say: 'الـ Database رجّعت البيانات.' },
+      { from: 'app', to: 'b', say: 'السيرفر رد بـ JSON و<b class="latin">200 OK</b>، والرد رجع بنفس الطريق والطبقات اتفكت. المتصفح عرض الصفحة.' },
     ];
     return mountStepper(host, {
-      title: 'example.com ← عنوان IP', icon: 'globe', actors: A, startLabel: 'ابحث',
+      title: 'example.com ← الصفحة', icon: 'globe', actors: A, startLabel: 'اكتب العنوان واضغط Enter',
       scenarios: [
-        { label: 'أول زيارة', intro: 'اكتبت example.com في المتصفح. دوس "ابحث".', outro: '',
+        { label: 'أول زيارة', intro: 'كتبت example.com وضغطت Enter. دوس الزرار وتابع الرحلة.', outro: '',
           steps: [
-            { from: 'b', to: 'r', say: 'المتصفح: "عنوان <b class="latin">example.com</b> ايه؟" ومفيش في الـ cache بتاعه.' },
-            { from: 'r', to: 'root', say: 'الـ Resolver مش عارف، فسأل الـ Root Server: مين مسؤول عن <b class="latin">.com</b>؟' },
-            { from: 'root', to: 'r', say: 'الـ Root رد: اسأل TLD Server بتاع <b class="latin">.com</b>.' },
-            { from: 'r', to: 'tld', say: 'الـ Resolver سأل TLD Server: مين مسؤول عن <b class="latin">example.com</b>؟' },
-            { from: 'tld', to: 'r', say: 'رد: اسأل الـ Authoritative Server بتاع example.com.' },
-            { from: 'r', to: 'auth', say: 'سأل الـ Authoritative Server: عنوان example.com ايه؟' },
-            { from: 'auth', to: 'r', say: 'الرد النهائي: <b class="latin">93.184.216.34</b>.' },
-            { from: 'r', to: 'b', say: 'الـ Resolver رجّع الـ IP للمتصفح وخزّنه في الـ cache لمدة <b class="latin">TTL</b>. دلوقتي المتصفح يقدر يكلم السيرفر.' },
-          ] },
-        { label: 'زيارة تانية', intro: 'فتحت نفس الموقع تاني. دوس "ابحث".', outro: '',
+            { from: 'b', to: 'dns', say: 'المتصفح مبيعرفش مكان <b class="latin">example.com</b> ومفيش في الـ cache بتاعه. بيسأل الـ DNS: "عنوان الـ IP ايه؟"' },
+            { from: 'dns', to: 'dns', say: 'الـ DNS مش عارف من أول مرة، فبيسأل Root Server ثم TLD Server (<b class="latin">.com</b>) ثم الـ Authoritative Server لحد ما يوصل للرد: <b class="latin">93.184.216.34</b>. وبيخزنه في cache لمدة <b class="latin">TTL</b>.' },
+            { from: 'dns', to: 'b', say: 'الـ DNS رجّع الـ IP للمتصفح. دلوقتي المتصفح عارف يروح فين.' },
+            { from: 'b', to: 'net', say: 'المتصفح بيفتح اتصال <b class="latin">TCP</b> (3-way handshake) وبعدين <b class="latin">TLS</b> لو HTTPS: يتفقوا على التشفير. ده كله قبل ما أي طلب يتبعت، وبياخد وقت.' },
+          ].concat(tail) },
+        { label: 'زيارة تانية', intro: 'فتحت نفس الموقع تاني. دوس الزرار وقارن بأول زيارة.', outro: '',
           steps: [
-            { from: 'b', to: 'r', say: 'المتصفح: "عنوان <b class="latin">example.com</b> ايه؟"' },
-            { from: 'r', to: 'b', say: 'الـ Resolver لقاه في الـ cache، فرد فورا من غير ما يسأل حد. أسرع بكتير. وده سبب إن تغيير الـ IP مش فوري: الكل شايل النسخة القديمة لحد ما الـ TTL يخلص.' },
+            { from: 'b', to: 'b', say: 'المتصفح لقى الـ IP في الـ cache، فمسألش الـ DNS خالص. وفّر رحلة DNS كاملة.' },
+            { from: 'b', to: 'net', say: 'اتصال TCP/TLS جديد (أو مستخدم تاني لسه مفتوح)، وبعدين الطلب.' },
+          ].concat(tail) },
+        { label: 'نقلت السيرفر', intro: 'نقلت الموقع لسيرفر بـ IP جديد. شوف ليه ناس لسه بتدخل على القديم.', outro: '',
+          steps: [
+            { from: 'dns', to: 'dns', say: 'غيّرت الـ IP عند الـ Authoritative Server. بس الـ Resolvers والمتصفحات في كل مكان شايلة الـ IP القديم في الـ cache.' },
+            { from: 'b', to: 'dns', say: 'مستخدم زار الموقع من ساعة، فالمتصفح لسه معاه الرد القديم ومبيسألش DNS.' },
+            { from: 'b', to: 'net', say: 'الطلب رايح للسيرفر القديم! التغيير مش فوري: لازم الـ <b class="latin">TTL</b> يخلص الأول. علشان كده قبل أي نقل بنقلل الـ TTL مسبقاً.' },
           ] },
       ],
     });
@@ -262,14 +315,15 @@
   }
 
   /* ---------- Containers widget ---------- */
-  function mountContainer(host) {
+  function mountContainer(host, opts) {
+    opts = opts || {};
     const CAP = 120;
-    const st = { list: [{ id: 1, dead: false }], next: 2, traffic: 100 };
+    const st = { list: [{ id: 1, dead: false }], next: 2, traffic: opts.traffic || 100 };
     host.innerHTML =
       '<div class="demo"><div class="demo-head"><b>' + SD.icon('storage', 14) + ' Image واحد، Containers كتير</b><span class="badge yellow latin" style="margin-inline-start:auto">image: shop-api:1.0</span></div>' +
       '<div class="ctn"><div class="ctn-host"></div></div><div class="chips"></div>' +
       '<div class="demo-ctrl"><button class="yt-btn sm primary" id="cadd">' + SD.icon('play', 14) + 'شغّل Container جديد</button>' +
-      '<label>الـ traffic <input type="range" id="ctr" min="40" max="480" step="20" value="100"><b class="latin" id="ctv">100</b>/s</label>' +
+      (opts.fixedTraffic ? '<span class="chip">الـ traffic <b class="latin">' + st.traffic + '/s</b></span>' : '<label>الـ traffic <input type="range" id="ctr" min="40" max="480" step="20" value="' + st.traffic + '"><b class="latin" id="ctv">' + st.traffic + '</b>/s</label>') +
       '<span class="muted" style="font-size:.88rem;font-weight:700">اضغط على container علشان تقتله</span></div></div>';
     const box = $('.ctn-host', host), chips = $('.chips', host);
     function draw(popId) {
@@ -285,6 +339,7 @@
       chips.innerHTML = chip(pct >= 97 ? 'good' : pct >= 70 ? 'mid' : 'bad', 'نجاح <b class="latin">' + pct + '%</b>') +
         chip('', 'السعة الكلية <b class="latin">' + alive.length + ' × ' + CAP + ' = ' + cap + '</b>') +
         (alive.length === 0 ? chip('bad', 'مفيش container شغال') : chip(pct >= 97 ? 'good' : 'bad', pct >= 97 ? 'السعة كفاية' : 'زوّد containers'));
+      if (opts.onState) opts.onState({ alive: alive.length, total: st.list.length, pct, anyDead: st.list.some((c) => c.dead) });
       box.querySelectorAll('.ctn-box').forEach((b) => (b.onclick = () => {
         const c = st.list.find((x) => x.id === +b.dataset.id);
         c.dead = !c.dead; SD.sfx(c.dead ? 'boom' : 'ok'); draw();
@@ -294,7 +349,7 @@
       if (st.list.length >= 6) { SD.toast('6 كفاية للتجربة.', 'bad'); return; }
       st.list.push({ id: st.next++, dead: false }); SD.sfx('drop'); draw(st.next - 1);
     };
-    $('#ctr', host).oninput = (e) => { st.traffic = +e.target.value; $('#ctv', host).textContent = st.traffic; SD.sfx('tick'); draw(); };
+    if ($('#ctr', host)) $('#ctr', host).oninput = (e) => { st.traffic = +e.target.value; $('#ctv', host).textContent = st.traffic; SD.sfx('tick'); draw(); };
     draw();
     return { destroy() {} };
   }
@@ -378,7 +433,67 @@
     return { destroy() {} };
   }
 
-  const CUSTOM = { cap: mountCap, micro: mountMicro, flow: mountFlow, dns: mountDns, osi: mountOsi, container: mountContainer };
+  /* ---------- practice: put the steps in the right order ---------- */
+  function mountOrder(host, P, onDone) {
+    const n = P.items.length;
+    let next = 0, done = false, mistakes = 0;
+    const order = P.items.map((t, i) => ({ t, i }));
+    const pool = order.slice().reverse();
+    pool.push(pool.shift()); // deterministic, never already sorted
+    host.innerHTML = '<div class="prac"><div class="prac-task">' + SD.icon('flag', 20) + '<span>' + P.task + '</span></div>' +
+      '<div class="ord"><div class="ord-pool"></div><ol class="ord-seq"></ol></div><div class="ord-msg"></div><div class="prac-win"></div></div>';
+    const poolEl = $('.ord-pool', host), seq = $('.ord-seq', host), msg = $('.ord-msg', host);
+    function draw() {
+      poolEl.innerHTML = pool.filter((x) => x.i >= next).map((x) => '<button class="q-opt ord-item" data-i="' + x.i + '">' + x.t + '</button>').join('');
+      seq.innerHTML = order.slice(0, next).map((x) => '<li data-i="' + x.i + '" class="ord-done"><span class="badge latin">' + (x.i + 1) + '</span>' + x.t + '</li>').join('');
+      poolEl.querySelectorAll('.ord-item').forEach((b) => (b.onclick = () => {
+        if (done) return;
+        if (+b.dataset.i === next) {
+          next++; SD.sfx('ok'); msg.textContent = '';
+          if (next === n) {
+            done = true; SD.sfx('win');
+            $('.prac-win', host).innerHTML = '<div class="prac-ok">' + SD.robot('happy', 54) + '<b>تمام! ده ترتيب الرحلة الصح. كمّل للمقايضة.</b></div>';
+            onDone && onDone();
+          }
+          draw();
+        } else {
+          mistakes++; SD.sfx('error'); b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 500);
+          msg.textContent = mistakes >= 2 ? 'تلميح: الخطوة اللي جاية هي «' + order[next].t + '».' : 'مش ده اللي بيحصل دلوقتي. إيه اللي لازم يحصل قبله؟';
+        }
+      }));
+    }
+    draw();
+    return { destroy() {} };
+  }
+
+  /* ---------- practice: run containers, kill one, the site must survive ---------- */
+  function mountContainerPractice(host, P, onDone) {
+    let done = false, killed = false, enough = false;
+    host.innerHTML = '<div class="prac"><div class="prac-task">' + SD.icon('flag', 20) + '<span>' + P.task + '</span></div><div class="ctnp"></div><div class="prac-steps"></div><div class="prac-win"></div></div>';
+    const STEPS = [
+      { label: 'شغّل 3 containers على الأقل', ok: (s) => s.total >= 3 },
+      { label: 'السعة تغطي الـ traffic (نجاح 97% أو أكتر)', ok: () => enough },
+      { label: 'اقتل container واحد (دوس عليه)', ok: () => killed },
+      { label: 'الموقع لسه شغال وواحد واقع (نجاح 97% أو أكتر)', ok: (s) => killed && s.anyDead && s.pct >= 97 },
+    ];
+    const w = mountContainer($('.ctnp', host), {
+      traffic: P.traffic, fixedTraffic: true,
+      onState: (s) => {
+        if (s.total >= 3 && s.pct >= 97) enough = true;
+        if (s.anyDead) killed = true;
+        const res = STEPS.map((x) => !!x.ok(s));
+        $('.prac-steps', host).innerHTML = STEPS.map((x, i) => '<div class="pstep ' + (res[i] ? 'ok' : '') + '"><span class="box">' + (res[i] ? SD.icon('check', 14) : '') + '</span><span>' + x.label + '</span></div>').join('');
+        if (res.every(Boolean) && !done) {
+          done = true; SD.sfx('win');
+          $('.prac-win', host).innerHTML = '<div class="prac-ok">' + SD.robot('happy', 54) + '<b>تمام! نسخ كتير من نفس الـ image، وواحدة وقعت والموقع كمّل. كمّل للمقايضة.</b></div>';
+          onDone && onDone();
+        }
+      },
+    });
+    return w;
+  }
+
+  const CUSTOM = { cap: mountCap, micro: mountMicro, flow: mountFlow, journey: mountJourney, osi: mountOsi, container: mountContainer };
 
   /* ---------- Lesson view ---------- */
   SD.views.lesson = {
@@ -388,9 +503,9 @@
       if (!L) return SD.go('learn');
       if (!SD.lessonOpen(idx)) { SD.sfx('locked'); SD.toast('خلص الدرس اللي قبله الأول.', 'bad'); return SD.go('learn'); }
       // steps of this lesson: problem, solution, [practice], tradeoff, quiz
-      const KEYS = ['problem', 'solution'].concat(L.practice ? ['practice'] : [], ['tradeoff', 'quiz']);
-      const LABELS = { problem: 'المشكلة', solution: 'الحل', practice: 'جرّب بنفسك', tradeoff: 'المقايضة', quiz: 'اختبار' };
-      const S = { step: 0, q: 0, correct: 0, practiceDone: false };
+      // `quick` lessons (the basics) skip the trade-off step; `extra` adds a section (e.g. SPOF inside the Load Balancer lesson)
+      const KEYS = ['problem'].concat(L.containers ? ['containers'] : [], ['solution'], L.practice ? ['practice'] : [], L.extra ? ['extra'] : [], L.quick ? [] : ['tradeoff'], ['quiz']);
+      const S = { step: 0, q: 0, correct: 0, practiceDone: false, ctnDone: false };
       let demoH = null;
       this.destroy = () => { if (demoH) demoH.destroy(); demoH = null; };
 
@@ -400,7 +515,9 @@
       function mountDemoHost(sel, toggle) {
         if (demoH) demoH.destroy();
         const host = $(sel);
-        if (L.custom) demoH = CUSTOM[L.custom](host);
+        if (sel === '#xdemo') demoH = mountDemo(host, L.extra.demo, { toggle: true });
+        else if (toggle && L.customSolution) demoH = CUSTOM[L.customSolution](host); // e.g. the journey lesson shows the layers widget in its second step
+        else if (L.custom) demoH = CUSTOM[L.custom](host);
         else if (L.demo) demoH = mountDemo(host, L.demo, { toggle, start: toggle && !L.demo.toggleAlways ? L.demo.variants.length - 1 : 0 });
       }
       function top() {
@@ -417,8 +534,12 @@
           body = '<div class="yt-card lesson-card"><h2>' + num + 'المشكلة: ' + L.title + '</h2>' + say('worry', L.problem) + '<div id="demo"></div></div>';
         } else if (key === 'solution') {
           body = '<div class="yt-card lesson-card"><h2>' + num + 'الحل</h2>' + say('happy', L.solution) + '<div id="demo"></div></div>';
+        } else if (key === 'containers') {
+          body = '<div class="yt-card lesson-card"><h2>' + num + L.containers.title + '</h2>' + say('think', L.containers.say) + '<div id="ctn"></div></div>';
         } else if (key === 'practice') {
           body = '<div class="yt-card lesson-card"><h2>' + num + 'جرّب بنفسك: ' + L.practice.title + '</h2><div id="prac"></div></div>';
+        } else if (key === 'extra') {
+          body = '<div class="yt-card lesson-card"><h2>' + num + L.extra.title + '</h2>' + say('worry', L.extra.say) + '<div id="xdemo"></div>' + say('happy', L.extra.after) + '</div>';
         } else if (key === 'tradeoff') {
           body = '<div class="yt-card lesson-card"><h2>' + num + 'المقايضة</h2>' + say('think', 'مفيش حل ببلاش. كل حاجة بتكسبها بتدفع تمنها في حاجة تانية.') +
             '<div class="tradeoff" style="margin-top:1rem"><div class="gain"><h4>' + SD.icon('check', 18) + 'بتكسب</h4><ul>' + L.tradeoff.gain.map((x) => '<li>' + x + '</li>').join('') + '</ul></div>' +
@@ -428,20 +549,31 @@
         }
         let nav = '';
         if (key !== 'quiz') {
-          const lock = key === 'practice' && !S.practiceDone;
+          const lock = (key === 'practice' && !S.practiceDone) || (key === 'containers' && !S.ctnDone);
           nav = '<div class="lesson-nav"><button class="yt-btn" id="pv"' + (S.step === 0 ? ' disabled' : '') + '>السابق</button>' +
             (lock ? '<button class="yt-btn sm" id="skip">تخطي التمرين</button>' : '') +
-            '<button class="yt-btn primary' + (key === 'practice' && S.practiceDone ? ' pulse-btn' : '') + '" id="nx"' + (lock ? ' disabled' : '') + '>التالي ' + SD.icon('next', 16) + '</button></div>';
+            '<button class="yt-btn primary' + ((key === 'practice' && S.practiceDone) || (key === 'containers' && S.ctnDone) ? ' pulse-btn' : '') + '" id="nx"' + (lock ? ' disabled' : '') + '>التالي ' + SD.icon('next', 16) + '</button></div>';
         }
         root.innerHTML = '<div class="view lesson">' + top() + body + nav + '</div>';
         $('#bk').onclick = () => { SD.sfx('click'); SD.go('learn'); };
         const go = (d) => { S.step += d; if (KEYS[S.step] === 'quiz') { S.q = 0; S.correct = 0; } draw(); };
         if ($('#pv')) $('#pv').onclick = () => { SD.sfx('click'); go(-1); };
         if ($('#nx')) $('#nx').onclick = () => { SD.sfx('ok'); go(1); };
-        if ($('#skip')) $('#skip').onclick = () => { SD.sfx('click'); S.practiceDone = true; go(1); };
+        if ($('#skip')) $('#skip').onclick = () => { SD.sfx('click'); if (key === 'containers') S.ctnDone = true; else S.practiceDone = true; go(1); };
         if (key === 'problem' || key === 'solution') mountDemoHost('#demo', key === 'solution');
+        if (key === 'extra') mountDemoHost('#xdemo', true);
+        if (key === 'containers') {
+          demoH = mountContainerPractice($('#ctn'), L.containers.practice, () => {
+            S.ctnDone = true;
+            const nx = $('#nx'), sk = $('#skip');
+            if (nx) { nx.disabled = false; nx.classList.add('pulse-btn'); }
+            if (sk) sk.remove();
+          });
+          if (S.ctnDone) { const nx = $('#nx'); if (nx) nx.disabled = false; }
+        }
         if (key === 'practice') {
-          demoH = mountPractice($('#prac'), L.practice, () => {
+          const mp = L.practice.kind === 'order' ? mountOrder : L.practice.kind === 'container' ? mountContainerPractice : mountPractice;
+          demoH = mp($('#prac'), L.practice, () => {
             S.practiceDone = true;
             const nx = $('#nx'), sk = $('#skip');
             if (nx) { nx.disabled = false; nx.classList.add('pulse-btn'); }
@@ -475,17 +607,22 @@
         const next = SD.LESSONS[idx + 1];
         const unl = L.unlocks.map((u) => SD.COMP[u]);
         const lv = SD.LEVELS.find((x) => x.requires.length && x.requires.every((r) => SD.compUnlocked(r)) && !SD.progress.stars[x.id]);
+        // students: the next lesson waits for this lesson's Build mission (1 star), so the mission is the main button
+        const mission = SD.missionLevel(L.id);
+        const gated = !!mission && !SD.openAll() && !SD.missionDone(L.id);
+        const goLevel = mission || lv;
         SD.sfx('win');
         SD.confetti();
         box.innerHTML = '<div class="complete"><div>' + SD.robot('happy', 110) + '</div><h2>' + SD.icon('trophy', 32) + 'خلصت الدرس</h2>' +
           '<p>جاوبت صح على <b class="latin">' + S.correct + '/' + L.quiz.length + '</b>' + (res.first ? ' وكسبت <b class="latin">+' + res.xp + ' XP</b>' : '') + '.</p>' +
           (unl.length && res.first ? '<p><b>اتفتح في Build:</b></p>' + unl.map((c) => '<span class="unlock-card">' + SD.icon(c.icon, 22) + c.label + '</span>').join('') : '') +
+          (gated ? '<p class="mission-note">' + SD.icon('lock', 16) + 'الدرس الجاي بيتفتح لما تخلص مهمة «' + mission.title + '» في Build (نجمة واحدة) وتشوف اللي اتعلمته شغال.</p>' : '') +
           '<div class="modal-actions">' +
-          (next ? '<button class="yt-btn primary lg" id="gn">الدرس التالي ' + SD.icon('next', 18) + '</button>' : '') +
-          '<button class="yt-btn lg" id="gb">' + SD.icon('hammer', 18) + (lv ? 'جرب مستوى: ' + lv.title : 'جرب في Build') + '</button><button class="yt-btn" id="gl">المسار</button></div></div>';
+          (next && !gated ? '<button class="yt-btn primary lg" id="gn">الدرس التالي ' + SD.icon('next', 18) + '</button>' : '') +
+          '<button class="yt-btn lg' + (gated ? ' primary pulse-btn' : '') + '" id="gb">' + SD.icon('hammer', 18) + (mission ? 'جرّب المهمة في Build: ' + mission.title : lv ? 'جرب مستوى: ' + lv.title : 'جرب في Build') + '</button><button class="yt-btn" id="gl">المسار</button></div></div>';
         if (unl.length && res.first) setTimeout(() => SD.sfx('unlock'), 700);
         if ($('#gn')) $('#gn').onclick = () => { SD.sfx('click'); SD.go('lesson/' + next.id); };
-        $('#gb').onclick = () => { SD.sfx('click'); SD.go(lv ? 'build/' + lv.id : 'build'); };
+        $('#gb').onclick = () => { SD.sfx('click'); SD.go(goLevel ? 'build/' + goLevel.id : 'build'); };
         $('#gl').onclick = () => { SD.sfx('click'); SD.go('learn'); };
         document.querySelectorAll('.steps i').forEach((i) => i.classList.add('done'));
       }
@@ -499,22 +636,41 @@
     render(root) {
       let h = '<div class="view"><div class="page-head"><h1>' + SD.icon('book', 30) + ' مسار التعلم</h1><span class="badge blue latin">' + SD.doneCount() + '/' + SD.LESSONS.length + '</span>' +
         '<div class="progress" style="flex:1;min-width:140px;max-width:300px"><i style="width:' + (100 * SD.doneCount() / SD.LESSONS.length) + '%"></i></div></div>';
-      let current = SD.LESSONS.findIndex((l, i) => !SD.progress.done[l.id] && SD.lessonOpen(i));
-      SD.GROUPS.forEach((g) => {
-        h += '<div class="group-title">' + SD.icon(g.icon, 22) + g.title + '</div><div class="path">';
-        SD.LESSONS.forEach((L, i) => {
-          if (L.group !== g.id) return;
+      const P = SD.PROFILES[SD.profile.level] || SD.PROFILES.student;
+      h += '<div class="yt-card profile-bar">' + SD.icon(P.icon, 20) + '<span>مسارك: <b>' + P.title + '</b>. ' + P.note + '</span>' +
+        (SD.profile.explore ? '<button class="yt-btn sm primary" id="unexplore">ارجع للمسار الموجّه</button>' : SD.profile.level === 'student' ? '<button class="yt-btn sm accent" id="explore" title="يفتح كل الدروس والمكونات من غير ترتيب">أنا عايز أستكشف</button>' : '') +
+        '<button class="yt-btn sm" id="chg">غيّر مستواك</button></div>';
+      const nl = SD.nextLesson();
+      const pm = SD.openAll() ? null : SD.pendingMission(); // a finished lesson whose Build mission is still pending
+      const pmLesson = pm ? SD.LESSONS.find((x) => SD.LESSON_MISSION[x.id] === pm.id) : null;
+      let current = nl ? SD.LESSONS.indexOf(nl) : pmLesson ? SD.LESSONS.indexOf(pmLesson) : -1;
+      SD.pathGroups(SD.profile.level).forEach((g) => {
+        if (!g.lessons.length) return;
+        const fold = g.optional && SD.profile.level !== 'student';
+        h += (fold ? '<details class="group-opt"><summary class="group-title">' : '<div class="group-title">') + SD.icon(g.icon, 22) + g.title +
+          (g.optional && SD.profile.level !== 'student' ? '<span class="badge">اختياري</span>' : '') + (fold ? '</summary>' : '</div>') +
+          (g.sub ? '<p class="group-sub">' + g.sub + '</p>' : '') + '<div class="path">';
+        g.lessons.forEach((L) => {
+          const i = SD.LESSONS.indexOf(L);
           const done = !!SD.progress.done[L.id], open = SD.lessonOpen(i);
           const cls = done ? 'done' : open ? 'open' : 'locked';
+          const why = open ? null : SD.lockReason(i), ms = SD.missionLevel(L.id), msDone = ms && SD.missionDone(L.id);
+          const extra = (L.need ? '<p class="need-line"><b>المتطلب:</b> ' + L.need + '</p>' : '') + (why ? '<p class="lock-why">' + SD.icon('lock', 14) + why.text + '</p>' : '') +
+            (ms ? '<div class="mission-row"><span class="badge ' + (msDone ? 'green' : 'yellow') + '">' + SD.icon(msDone ? 'check' : 'hammer', 12) + 'مهمة Build: ' + ms.title + '</span>' +
+              (done && !msDone && !SD.openAll() ? '<button class="yt-btn sm primary" data-mission="' + ms.id + '">روح للمهمة</button>' : '') + '</div>' : '');
           h += '<div class="lnode ' + cls + (i === current ? ' pulse' : '') + '" data-id="' + L.id + '"><div class="dot">' + SD.icon(done ? 'check' : open ? L.icon : 'lock', 30) + '</div>' +
-            '<div class="txt yt-card"><h3>' + L.title + '</h3><p>' + L.sub + '</p>' +
-            ((L.unlocks.length || L.practice) ? '<div class="unlocks">' + (L.practice ? '<span class="badge yellow">' + SD.icon('hammer', 12) + 'تطبيق عملي</span>' : '') + L.unlocks.map((u) => '<span class="badge ' + (done ? 'green' : '') + '">' + SD.icon(SD.COMP[u].icon, 12) + SD.COMP[u].label + '</span>').join('') + '</div>' : '') + '</div></div>';
+            '<div class="txt yt-card"><h3>' + L.title + '</h3><p>' + L.sub + '</p>' + extra +
+            ((L.unlocks.length || L.practice || L.containers) ? '<div class="unlocks">' + ((L.practice || L.containers) ? '<span class="badge yellow">' + SD.icon('hammer', 12) + 'تطبيق عملي</span>' : '') + L.unlocks.map((u) => '<span class="badge ' + (done ? 'green' : '') + '">' + SD.icon(SD.COMP[u].icon, 12) + SD.COMP[u].label + '</span>').join('') + '</div>' : '') + '</div></div>';
         });
-        h += '</div>';
+        h += '</div>' + (fold ? '</details>' : '');
       });
       root.innerHTML = h + '</div>';
+      $('#chg', root).onclick = () => { SD.sfx('click'); SD.wizard(true); };
+      if ($('#explore', root)) $('#explore', root).onclick = () => { SD.sfx('unlock'); SD.setExplore(true); };
+      if ($('#unexplore', root)) $('#unexplore', root).onclick = () => { SD.sfx('click'); SD.setExplore(false); };
+      root.querySelectorAll('[data-mission]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); SD.sfx('click'); SD.go('build/' + b.dataset.mission); }));
       root.querySelectorAll('.lnode').forEach((el) => (el.onclick = () => {
-        if (el.classList.contains('locked')) { SD.sfx('locked'); SD.toast('خلص الدرس اللي قبله الأول.', 'bad'); return; }
+        if (el.classList.contains('locked')) { SD.sfx('locked'); const r = SD.lockReason(SD.LESSONS.findIndex((x) => x.id === el.dataset.id)); SD.toast(r ? r.text : 'خلص الدرس اللي قبله الأول.', 'bad'); return; }
         SD.sfx('click');
         SD.go('lesson/' + el.dataset.id);
       }));

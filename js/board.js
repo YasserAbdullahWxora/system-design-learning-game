@@ -385,8 +385,10 @@
         window.removeEventListener('pointermove', mv);
         window.removeEventListener('pointerup', up);
         this._dragging = false;
-        const t = document.elementFromPoint(ev.clientX, ev.clientY);
-        const target = t && t.closest ? t.closest('.node') : null;
+        // look through overlays (guide blockers/card/hand): the first .node of THIS board under the pointer is the target
+        const stack = document.elementsFromPoint ? document.elementsFromPoint(ev.clientX, ev.clientY) : [document.elementFromPoint(ev.clientX, ev.clientY)];
+        let target = null;
+        for (const s of stack) { const nd = s && s.closest ? s.closest('.node') : null; if (nd && this.el.contains(nd)) { target = nd; break; } }
         if (moved && target && this.el.contains(target) && target.dataset.id !== id) {
           this.connect(id, target.dataset.id);
           this.cancelLink();
@@ -675,16 +677,53 @@
       ghost.style.left = ev.clientX + 'px';
       ghost.style.top = ev.clientY + 'px';
     };
-    const up = (ev) => {
+    const stop = () => {
       window.removeEventListener('pointermove', mv);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
       if (ghost) ghost.remove();
+    };
+    const cancel = () => stop();
+    const up = (ev) => {
+      stop();
       if (!moved) { board.addNode(type); return; }
-      const r = board.el.getBoundingClientRect();
-      if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) board.addNode(type, ev.clientX - r.left, ev.clientY - r.top);
+      const r = board.el.getBoundingClientRect(), m = 8; // forgiving: a few px outside the board still counts
+      if (ev.clientX >= r.left - m && ev.clientX <= r.right + m && ev.clientY >= r.top - m && ev.clientY <= r.bottom + m) {
+        board.addNode(type, Math.max(0, Math.min(r.width, ev.clientX - r.left)), Math.max(0, Math.min(r.height, ev.clientY - r.top)));
+      }
     };
     window.addEventListener('pointermove', mv);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+  };
+
+  /**
+   * Focus mode ("تكبير") for a workspace grid: fills the viewport with side panels docked next to the board.
+   * Esc exits. Returns { set(on), destroy() }.
+   */
+  SD.makeFocus = function (ws, btn) {
+    const setHH = () => {
+      const t = document.getElementById('topbar');
+      document.documentElement.style.setProperty('--hh', (t ? t.offsetHeight : 60) + 'px');
+    };
+    const set = (on) => {
+      ws.classList.toggle('max', on);
+      document.body.classList.toggle('ws-max', on);
+      btn.innerHTML = SD.icon(on ? 'shrink' : 'expand', 14) + '<span>' + (on ? 'تصغير (Esc)' : 'تكبير') + '</span>';
+      if (on) { window.scrollTo(0, 0); setHH(); }
+    };
+    const key = (e) => { if (e.key === 'Escape' && ws.classList.contains('max')) set(false); };
+    window.addEventListener('keydown', key);
+    window.addEventListener('resize', setHH);
+    btn.onclick = () => { SD.sfx('click'); set(!ws.classList.contains('max')); };
+    return {
+      set,
+      destroy() {
+        window.removeEventListener('keydown', key);
+        window.removeEventListener('resize', setHH);
+        document.body.classList.remove('ws-max');
+      },
+    };
   };
 
   SD.Board = Board;
