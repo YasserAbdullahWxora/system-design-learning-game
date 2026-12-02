@@ -70,7 +70,8 @@
       '<div class="topbar-in"><button class="brand" data-go="home"><span class="logo">' + SD.icon('lb', 20) + '</span><span class="latin">System Design</span><span class="badge yellow">Game</span></button>' +
       '<nav class="nav"><button class="' + on('home') + '" data-go="home">' + SD.icon('home', 16) + 'الرئيسية</button>' +
       '<button class="' + on('learn') + '" data-go="learn">' + SD.icon('book', 16) + 'تعلّم</button>' +
-      '<button class="' + on('build') + '" data-go="build">' + SD.icon('hammer', 16) + 'ابني</button></nav>' +
+      '<button class="' + on('build') + '" data-go="build">' + SD.icon('hammer', 16) + 'ابني</button>' +
+      '<button class="' + on('playground') + '" data-go="playground">' + SD.icon('grid', 16) + 'Playground</button></nav>' +
       '<div class="top-right"><span class="stat" title="XP">' + SD.icon('bolt', 16) + '<span class="latin">' + SD.progress.xp + ' XP</span></span>' +
       '<span class="stat" title="النجوم">' + SD.icon('star', 16) + '<span class="latin">' + SD.totalStars() + '/' + SD.LEVELS.length * 3 + '</span></span>' +
       '<button class="top-btn" id="snd" aria-label="الصوت">' + SD.icon(SD.isMuted() ? 'mute' : 'vol', 18) + '</button>' +
@@ -101,7 +102,11 @@
         '<div class="yt-card yt-card-strong track build" data-go="build"><div class="big-ic">' + SD.icon('hammer', 34) + '</div><h2>ابني</h2>' +
         '<p style="margin:0">سيناريوهات حقيقية بميزانية وأهداف. ابني التصميم، شغّله تحت ضغط، وشوف الـ Chaos Monkey بيعمل ايه.</p>' +
         '<div class="meta"><span>' + st + ' من ' + sm + ' نجمة</span><span class="latin">' + Math.round((100 * st) / sm) + '%</span></div><div class="progress yellow"><i style="width:' + (100 * st) / sm + '%"></i></div>' +
-        '<button class="yt-btn primary" style="align-self:flex-start">' + SD.icon('hammer', 16) + 'ابدأ البناء</button></div></div>' +
+        '<button class="yt-btn primary" style="align-self:flex-start">' + SD.icon('hammer', 16) + 'ابدأ البناء</button></div>' +
+        '<div class="yt-card yt-card-strong track" data-go="playground"><div class="big-ic">' + SD.icon('grid', 34) + '</div><h2>Playground</h2>' +
+        '<p style="margin:0">ساحة حرة: ابني أي تصميم من غير ميزانية ولا أهداف، افتح Use cases جاهزة (URL Shortener، منصة فيديو، متجر)، واعمل components بتاعتك.</p>' +
+        '<div class="meta"><span>' + SD.USECASES.length + ' use cases جاهزة</span></div>' +
+        '<button class="yt-btn" style="align-self:flex-start;margin-top:auto">' + SD.icon('grid', 16) + 'افتح الـ Playground</button></div></div>' +
         '<div class="yt-card rules"><div class="rule"><b>' + SD.icon('skull', 18) + 'SPOF</b><p>اللعبة بتعد نقاط الضعف في تصميمك لوحدها.</p></div>' +
         '<div class="rule"><b>' + SD.icon('warn', 18) + 'Anti-patterns</b><p>Load Balancer قدام سيرفر واحد؟ هتتنبه.</p></div>' +
         '<div class="rule"><b>' + SD.icon('flag', 18) + 'Over-engineering</b><p>التعقيد الزيادة بيخسّرك نقط في المشاريع البسيطة.</p></div>' +
@@ -124,6 +129,7 @@
     if (p[0] === 'lesson') return { name: 'learn', view: 'lesson', arg: p[1] };
     if (p[0] === 'build' && p[1]) return { name: 'build', view: 'workspace', arg: p[1] };
     if (p[0] === 'build') return { name: 'build', view: 'levels' };
+    if (p[0] === 'playground') return { name: 'playground', view: 'playground' };
     return { name: 'home', view: 'home' };
   }
   function render() {
