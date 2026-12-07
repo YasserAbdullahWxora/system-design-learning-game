@@ -114,11 +114,11 @@
       paintDetailsBtn();
 
       const tip = $('#tip');
-      const DEFAULT_TIP = 'اسحب component على الـ board أو اضغط عليه علشان يتضاف. علشان توصّل: اسحب الدايرة الزرقا اللي بتظهر على الـ component ناحية التاني. اضغط على الخط علشان تمسحه.';
+      const DEFAULT_TIP = 'اسحب component على الـ board أو اضغط عليه علشان يتضاف. علشان توصّل: اسحب الدايرة الزرقا اللي بتظهر على الـ component ناحية التاني. اضغط على الخط علشان تمسحه. الأدوات تحت الـ board (اضغط ? للاختصارات).';
       tip.textContent = DEFAULT_TIP;
 
       board = new SD.Board($('#bhost'), {
-        mode: 'edit', traffic: level.traffic, farMs: level.farMs,
+        mode: 'edit', tools: 'full', traffic: level.traffic, farMs: level.farMs,
         emptyText: 'اسحب الـ components هنا<br><span style="font-size:.85rem">ابدأ من المستخدم ووصّله</span>',
         onChange: (g) => { save(g); update(); },
         onToast: (t, k) => SD.toast(t, k),
@@ -129,7 +129,7 @@
       if (saved && saved.nodes && saved.nodes.every((n) => SD.COMP[n.type])) board.setGraph(saved);
       else board.setGraph({ nodes: [{ id: 'client', type: 'client', x: 20, y: 225 }], edges: [] });
       function save(g) {
-        try { localStorage.setItem(key, JSON.stringify({ nodes: g.nodes, edges: g.edges })); } catch (e) {}
+        try { localStorage.setItem(key, JSON.stringify({ nodes: g.nodes, edges: g.edges, stickies: g.stickies })); } catch (e) {}
       }
 
       /* palette: unlocked components first; the locked ones collapse into one line (tap to see which lesson opens each) */
@@ -260,7 +260,7 @@
       $('#sol').onclick = () => {
         if (board.running) return;
         if (board.getGraph().nodes.length > 1 && !window.confirm('ده هيستبدل تصميمك الحالي بحل مقترح. تكمل؟')) return;
-        board.setGraph({ nodes: level.solution.nodes, edges: level.solution.edges });
+        board.setGraph({ nodes: level.solution.nodes, edges: level.solution.edges }, true);
         board.changed();
         SD.sfx('unlock');
         SD.toast('ده حل مقترح. اتفرج عليه وافهم ليه شغال، وبعدين دوس Run.', 'good');

@@ -1,0 +1,66 @@
+/* System Design panels for the v3 comic (pages.js). Same language as book.css: ink outline, cqw sizes. */
+.bar .skip { font-weight: 900; color: var(--ink); text-decoration: none; border: 2.5px solid var(--ink); border-radius: 999px; padding: 2px 14px; background: #fff; box-shadow: 0 3px 0 var(--ink); margin-inline-end: 8px; }
+.bar .skip:hover { background: var(--yellow); }
+
+/* page 3: the «اطلب» button that goes nowhere */
+.pnl.livebtn { background: #ffe9d6; display: grid; grid-template-rows: auto 1fr auto; gap: 1.2cqw; padding: 1.4cqw 1.6cqw 1.8cqw; cursor: pointer; }
+.lb-row { display: grid; grid-template-columns: 1.3fr 1fr; align-items: center; gap: 1cqw; min-height: 0; }
+.lb-phone { position: relative; align-self: center; }
+.lb-p { font-weight: 800; font-size: 2.2cqw; margin: .4cqw 0 1cqw; }
+.lb-btn { display: block; text-align: center; font-weight: 900; font-size: 2.6cqw; background: var(--yellow); border: .36cqw solid var(--ink); border-radius: 999px; box-shadow: 0 .5cqw 0 var(--ink); padding: .3cqw 0; transition: transform .08s, box-shadow .08s; }
+.lb-tap { position: absolute; left: 50%; bottom: -2.2cqw; width: 3.6cqw; height: 3.6cqw; border-radius: 50%; background: rgba(23,19,31,.18); border: .3cqw solid var(--ink); opacity: 0; }
+.lb-void { position: relative; height: 100%; min-height: 12cqw; }
+.lb-tk { position: absolute; right: 0; bottom: 20%; background: #fffdf6; border: .3cqw solid var(--ink); border-radius: .6cqw; padding: .3cqw 1cqw; font-weight: 900; font-size: 1.9cqw; white-space: nowrap; box-shadow: 0 .4cqw 0 var(--ink); opacity: 0; }
+.lb-tk b { color: var(--red); font-size: 1.3em; }
+.lb-count { display: flex; justify-content: space-between; gap: 1cqw; font-weight: 900; font-size: 2cqw; }
+.lb-count span { background: #fff; border: .3cqw solid var(--ink); border-radius: 999px; padding: .2cqw 1.2cqw; }
+.lb-count b { font-family: "Mono", monospace; }
+.lb-count .no b { color: var(--red); }
+.livebtn.go .lb-tap { animation: lbtap .55s 3 .15s; }
+.livebtn.go .lb-btn { animation: lbpress .55s 3 .15s; }
+.livebtn.go .lb-tk { animation: lbfly 1.5s ease-in var(--d) forwards; }
+@keyframes lbtap { 0%, 100% { opacity: 0; transform: translate(-50%, 40%) scale(1.3); } 40% { opacity: 1; transform: translate(-50%, -60%) scale(.9); } }
+@keyframes lbpress { 40% { transform: translateY(.5cqw); box-shadow: 0 0 0 var(--ink); } }
+@keyframes lbfly { 0% { opacity: 0; transform: translate(-10%, 0) rotate(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(-180%, -260%) rotate(-28deg) scale(.7); } }
+
+/* page 6: Yehia's napkin — Client → Server → Database, and back */
+.pnl.napkin.sdnap { justify-content: space-between; cursor: pointer; transform: rotate(-1deg); padding: 2cqw 2.2cqw 2.4cqw; }
+.sn-hd { font-weight: 900; font-size: 2.4cqw; color: var(--violet); }
+.sn-track { position: relative; height: 14cqw; }
+.sn-line { position: absolute; top: 3cqw; left: 10%; right: 10%; border-top: .45cqw dashed var(--ink); }
+.sn-st { position: absolute; top: 0; transform: translateX(-50%); display: grid; justify-items: center; gap: .2cqw; text-align: center; }
+.sn-st.st-c { left: 88%; } .sn-st.st-s { left: 50%; } .sn-st.st-d { left: 12%; }
+.sn-dot { display: grid; place-items: center; width: 6cqw; height: 6cqw; border-radius: 50%; border: .4cqw solid var(--ink); background: #fff; box-shadow: 0 .5cqw 0 var(--ink); }
+.sn-dot.c { background: var(--sky-soft); } .sn-dot.s { background: #e0d6ff; border-radius: 1cqw; } .sn-dot.d { background: #c8f2e9; border-radius: 40% / 25%; }
+.sn-dot .ic { width: 3.8cqw; height: 3.8cqw; }
+.sn-st b { font-weight: 900; font-size: 2.2cqw; line-height: 1.2; }
+.sn-st code { font-family: "Mono", monospace; font-size: 1.6cqw; color: #6b6577; direction: ltr; }
+.sn-tk { position: absolute; top: -2.6cqw; left: 88%; transform: translateX(-50%) rotate(-4deg); background: #fffdf6; border: .3cqw solid var(--ink); border-radius: .6cqw; padding: .1cqw .9cqw; font-size: 1.7cqw; white-space: nowrap; box-shadow: 0 .35cqw 0 var(--ink); display: grid; justify-items: center; opacity: 0; }
+.sn-tk b { font-weight: 900; }
+.sn-tk i { font-style: normal; font-weight: 900; font-size: .9em; grid-area: 2 / 1; }
+.sn-tk .go { color: #6a4be0; } .sn-tk .back { color: #1a9b4b; opacity: 0; }
+.sn-lbls { display: flex; justify-content: space-around; font-family: "Mono", monospace; font-weight: 700; font-size: 2cqw; direction: ltr; }
+.sn-lbls span { opacity: .3; }
+.sdnap.go .sn-tk { animation: sntrip 4.2s ease-in-out forwards; }
+.sdnap.go .sn-tk .go { animation: snhide 4.2s steps(1) forwards; }
+.sdnap.go .sn-tk .back { animation: snshow 4.2s steps(1) forwards; }
+.sdnap.go .sn-lbls .req { animation: snlitA 4.2s forwards; color: #6a4be0; }
+.sdnap.go .sn-lbls .res { animation: snlitB 4.2s forwards; color: #1a9b4b; }
+.sdnap.go .st-s .sn-dot { animation: snbump .4s 1.4s; }
+.sdnap.go .st-d .sn-dot { animation: snbump .4s 2.5s; }
+@keyframes sntrip { 0% { left: 88%; opacity: 0; } 6% { opacity: 1; } 30%, 38% { left: 50%; } 60%, 68% { left: 12%; } 96% { left: 88%; opacity: 1; } 100% { left: 88%; opacity: 1; } }
+@keyframes snhide { 0% { opacity: 1; } 68% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes snshow { 0% { opacity: 0; } 68% { opacity: 1; } 100% { opacity: 1; } }
+@keyframes snlitA { 0%, 64% { opacity: 1; } 70%, 100% { opacity: .3; } }
+@keyframes snlitB { 0%, 66% { opacity: .3; } 72%, 100% { opacity: 1; } }
+@keyframes snbump { 50% { transform: scale(1.18); } }
+
+/* page 7: the line — every stop gets its story name */
+.sdmap .stop { font-size: 2cqw; font-family: "Mono", monospace; }
+.sdmap .stl { position: absolute; top: 100%; margin-top: 1cqw; left: 50%; transform: translateX(-50%); white-space: nowrap; font-weight: 900; font-size: 1.8cqw; background: #fff; border: .25cqw solid var(--ink); border-radius: 999px; padding: 0 .9cqw; line-height: 1.5; }
+.sdmap .stop.goal .stl { background: var(--red); color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .livebtn.go *, .sdnap.go * { animation: none !important; }
+  .sdnap .sn-tk { opacity: 1; }
+}

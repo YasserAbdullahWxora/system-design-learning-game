@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <!-- v3 runs the root code: every relative path (css, js, assets, version links) resolves from the repo root -->
+  <base href="../">
+  <meta name="sd-version" content="v3">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>System Design Game · ساعة الذروة</title>
+  <meta name="description" content="لعبة تفاعلية بتعلمك System Design: محل عم حسين من أول زبون لمليون.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=JetBrains+Mono:wght@700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="preload" as="image" href="assets/story/yehia/point.png">
+  <link rel="preload" as="image" href="assets/story/hussein/think.png">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/theme-sd.css">
+  <link rel="stylesheet" href="css/v3.css">
+  <link rel="stylesheet" href="css/v3-lesson.css">
+  <link rel="stylesheet" href="css/v3-build.css">
+</head>
+<body class="v3">
+  <header id="topbar" class="topbar"></header>
+  <main id="app"></main>
+  <div class="toast-wrap"></div>
+
+  <script src="js/icons.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/lessons-data.js"></script>
+  <script src="js/progressive.js"></script>
+  <script src="js/board.js"></script>
+  <script src="js/guide.js"></script>
+  <script src="js/slides.js"></script>
+  <script src="js/slide-content.js"></script>
+  <script src="js/decision-cards.js"></script>
+  <script src="js/duels.js"></script>
+  <script src="js/duel.js"></script>
+  <script src="js/lessons.js"></script>
+  <script src="js/guided-lesson.js"></script>
+  <script src="js/build.js"></script>
+  <script src="js/usecases.js"></script>
+  <script src="js/playground.js"></script>
+  <!-- v3 screens: registered on SD.v3 before app.js boots the router -->
+  <script src="js/v3/world.js"></script>
+  <script src="js/v3/home.js"></script>
+  <script src="js/v3/lesson.js"></script>
+  <script src="js/v3/companion.js"></script>
+  <script src="js/v3/build.js"></script>
+  <script src="js/v3/intro.js"></script>
+  <script>
+    /* first visit to v3: play the story intro (the comic in v3/comic) before anything else */
+    try { if (localStorage.getItem('sd3:intro') !== '1' && /^(#\/?(home)?)?$/.test(location.hash)) location.replace('v3/comic/index.html'); } catch (e) {}
+  </script>
+  <script src="js/app.js"></script>
+</body>
+</html>
