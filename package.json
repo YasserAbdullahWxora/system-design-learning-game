@@ -1,0 +1,16 @@
+{
+  "name": "system-design-learning-game",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "serve:legacy": "node e2e/support/serve.mjs 4173 .",
+    "test:e2e": "playwright test",
+    "test:e2e:legacy": "E2E_TARGET=legacy playwright test",
+    "test:e2e:react": "E2E_TARGET=react playwright test",
+    "test:e2e:ui": "playwright test --ui"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}

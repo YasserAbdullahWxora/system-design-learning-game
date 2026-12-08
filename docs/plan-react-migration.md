@@ -1,0 +1,68 @@
+# خطة نقل اللعبة لـ React (البداية: الـ Playground والـ Use cases)
+
+التاريخ: 2026-12-08 · branch: `claude/react-migration-e2e`
+
+## الهدف
+- اللعبة تبقى React components.
+- نقدر بعدين نحط نفس الـ components في منصة Yehia Tech (Next.js) من غير ما نعيد كتابتها.
+
+## الطريقة: نقل شاشة شاشة، والـ tests هي الحَكَم
+- **مفيش rewrite مرة واحدة.** النسخة الحالية (vanilla JS) فاضلة شغالة زي ما هي، ومشروع React في `web/` بيكبر جنبها.
+- **suite واحدة من الـ e2e tests بتشتغل على النسختين:**
+
+```bash
+npm run test:e2e:legacy   # النسخة الحالية: لازم تفضل خضرا دايماً
+npm run test:e2e:react    # نسخة React: كل شاشة بتتنقل بتخضّر الـ tests بتاعتها
+```
+
+- **الشاشة بتتحسب «اتنقلت»** لما الـ specs بتاعتها تعدي على الـ target التاني (`react`) **من غير ما نغيّر سطر في الـ specs**.
+- **الوضع النهارده:**
+  - `legacy`: الـ 28 test كلهم بيعدوا.
+  - `react`: 3 بيعدوا و25 لسه. الـ 25 دول هما الـ to-do list بتاعة النقل.
+
+## العقد (Contract) اللي نسخة React لازم تحافظ عليه
+
+| العقد | فين | ليه |
+|---|---|---|
+| **`data-testid`** على عناصر الـ Playground: `pg-shell`، و`pg-board`، و`board-node` (مع `data-type`)، و`board-edge`، و`pg-palette-item` (مع `data-t`)، و`pg-usecase` (مع `data-id`)، و`pg-live`، و`pg-chaos`، و`pg-metrics`... | `e2e/pages/playground.ts` | الـ specs مش بتعتمد على CSS classes ولا شكل الـ DOM |
+| **مفاتيح الـ localStorage:** `sd2:playground`، و`sd2:playground:ui`، و`sd2:profile`، و`sd:custom`، و`sd2:tour:pg:v2` | `e2e/support/fixtures.ts` → `STORAGE` | بورد الطالب وبروفايله ما يضيعوش لما نبدّل النسخة |
+| **الـ hash routes:** `#/playground`، و`#/build/...`، و`#/learn` | `e2e/support/targets.ts` | اللينكات القديمة تفضل شغالة |
+| **بيانات الـ use cases والـ components:** ٥ use cases بنفس عدد الـ nodes والـ edges، و٩ components | `e2e/support/usecases.ts` | نفس المحتوى بالظبط |
+
+> لو حد غيّر الـ use cases أو ضاف component في `js/`، يحدّث `e2e/support/usecases.ts` معاه.
+
+## خطوات نقل الـ Playground
+
+| # | الخطوة | الناتج | الـ specs اللي تخضّر |
+|---|---|---|---|
+| 1 | **`core/` بـ TypeScript من غير UI:** نقل `data.js` (COMP وCATS والـ custom)، و`engine.js` (`evaluate`، و`analyze`، و`chaosVictim`)، و`usecases.js` كـ modules نظيفة. نضيف عليهم unit tests (Vitest) بنفس أرقام النسخة الحالية | `web/src/core/*` | ولا حاجة لسه (أساس) |
+| 2 | **Board كـ adapter:** component اسمه `<Board>` بيلف `SD.Board` القديم جوه `useRef` و`useEffect`، علشان نحصل على البورد كاملة بسرعة (سحب، وتوصيل، وundo، وzoom، وsimulation) | `features/board/Board.tsx` | فتح البورد، والإضافة، والتوصيل، والمسح وundo |
+| 3 | **Library panel:** Components، وSearch، وUse cases tabs، و«بورد فاضية» | `features/playground/Library.tsx` | كل `usecases.spec` + search |
+| 4 | **Simulation panel:** الـ traffic sliders والـ mix، والمقاييس، والـ verdict، والتكلفة، والملاحظات، والـ live وChaos | `features/playground/SimPanel.tsx` | كل «Playground: simulation» |
+| 5 | **Custom components modal + الحفظ والاسترجاع** | `CustomComponentModal.tsx` و`usePlaygroundStore.ts` | custom + reload |
+| 6 | **Board بـ React حقيقي** (اختياري وبالتدريج): نستبدل الـ adapter بـ React (nodes كـ components، والـ edges بـ SVG، والـ pan والـ zoom). الـ specs بتضمن إن مفيش حاجة باظت | `features/board/*` | نفس الـ specs |
+
+بعد الـ Playground: Build levels، وبعدها Learn والدروس، وبعدها الـ v3 home والكوميك. كل شاشة تاخد page object وspecs الأول على `legacy`، وبعدين تتنقل.
+
+## قواعد علشان الـ components تتنقل لـ Next.js بسهولة
+- **`core/`** مفيهوش React ولا `window`: TypeScript خالص، ويشتغل على السيرفر أو في المتصفح.
+- **أي component بيلمس `window` أو `localStorage` أو الـ canvas** يبقى client component. أول سطر فيه `'use client'` لما نوصل للمنصة. والتخزين يتعمل من خلال hook واحد (`usePersistedState`) نقدر نبدّله بعدين بـ API المنصة.
+- **التنقل** من خلال `useHashRoute` بس. في Next.js بنبدّله بالـ router، والشاشات بتاخد `view` و`arg` كـ props.
+- **الـ CSS:** نبدأ بنقل `css/styles.css` زي ما هو (نفس الـ tokens). بعدين نقسمه CSS Modules لكل component، علشان ما يتعارضش مع CSS المنصة.
+- **الـ assets** بتفضل في `assets/`، وبتتخدم على نفس الـ URL `/assets/...`.
+
+## إزاي تشغّل
+
+```bash
+npm install && npx playwright install chromium   # مرة واحدة (في الـ root)
+npm --prefix web install                          # مرة واحدة
+npm run test:e2e                                  # الـ suite على النسخة الحالية
+npm run test:e2e:react                            # الـ suite على نسخة React (بيشغّل Vite لوحده)
+npm --prefix web run dev                          # نسخة React على http://localhost:5173/#/playground
+npm run serve:legacy                              # النسخة الحالية على http://localhost:4173
+```
+
+## اتعمل في الـ branch ده
+- `data-testid` اتضافت في `js/playground.js` و`js/board.js` (ومعاها `data-type` على الـ node). مفيش أي تغيير في السلوك.
+- Playwright: `playwright.config.ts`، و`e2e/support/*` (targets وfixtures وstatic server)، و`e2e/pages/playground.ts`، و3 spec files فيهم 28 test.
+- scaffold لـ React في `web/` (Vite وReact 19 وTypeScript)، فيه hash router وshell للـ Playground.
