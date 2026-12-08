@@ -1,9 +1,3 @@
-:root {
-  font-family: 'Cairo', 'Space Grotesk', system-ui, sans-serif;
-  color: #17131f;
-  background: #fffaf0;
-}
-body { margin: 0; }
+/* The legacy stylesheet (@legacy/css/styles.css) carries the design tokens and every component style for now;
+   it gets split into CSS Modules per component later (docs/plan-react-migration.md). Only React-only rules here. */
 .not-ported { max-width: 640px; margin: 4rem auto; padding: 0 1rem; line-height: 1.8; }
-.pg-shell { position: fixed; inset: 0; }
-.pg-canvas { position: absolute; inset: 0; }

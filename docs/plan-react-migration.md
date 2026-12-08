@@ -18,7 +18,7 @@ npm run test:e2e:react    # نسخة React: كل شاشة بتتنقل بتخض�
 - **الشاشة بتتحسب «اتنقلت»** لما الـ specs بتاعتها تعدي على الـ target التاني (`react`) **من غير ما نغيّر سطر في الـ specs**.
 - **الوضع النهارده:**
   - `legacy`: الـ 28 test كلهم بيعدوا.
-  - `react`: 3 بيعدوا و25 لسه. الـ 25 دول هما الـ to-do list بتاعة النقل.
+  - `react`: 10 بيعدوا و18 لسه (بعد الخطوة 2). الـ 18 دول هما الـ to-do list بتاعة النقل.
 
 ## العقد (Contract) اللي نسخة React لازم تحافظ عليه
 
@@ -36,10 +36,10 @@ npm run test:e2e:react    # نسخة React: كل شاشة بتتنقل بتخض�
 | # | الخطوة | الناتج | الـ specs اللي تخضّر |
 |---|---|---|---|
 | 1 | **`core/` بـ TypeScript من غير UI:** نقل `data.js` (COMP وCATS والـ custom)، و`engine.js` (`evaluate`، و`analyze`، و`chaosVictim`)، و`usecases.js` كـ modules نظيفة. نضيف عليهم unit tests (Vitest) بنفس أرقام النسخة الحالية | `web/src/core/*` | ولا حاجة لسه (أساس) |
-| 2 | **Board كـ adapter:** component اسمه `<Board>` بيلف `SD.Board` القديم جوه `useRef` و`useEffect`، علشان نحصل على البورد كاملة بسرعة (سحب، وتوصيل، وundo، وzoom، وsimulation) | `features/board/Board.tsx` | فتح البورد، والإضافة، والتوصيل، والمسح وundo |
-| 3 | **Library panel:** Components، وSearch، وUse cases tabs، و«بورد فاضية» | `features/playground/Library.tsx` | كل `usecases.spec` + search |
+| 2 ✅ | **Board كـ adapter:** component اسمه `<Board>` بيلف `SD.Board` القديم جوه `useRef` و`useEffect`، علشان نحصل على البورد كاملة بسرعة (سحب، وتوصيل، وundo، وzoom، وsimulation). ومعاه الـ rail وتاب الـ Components (بالـ search) | `features/board/*` و`features/playground/Library.tsx` | فتح البورد، وlist الـ components، والإضافة والسحب، والتوصيل، والمسح وundo، وقفل الدرج وفتحه |
+| 3 | **Library panel:** تاب الـ Use cases و«بورد فاضية»، وتاب المساعدة، وزرار Full screen | `features/playground/UseCases.tsx` | كل `usecases.spec` |
 | 4 | **Simulation panel:** الـ traffic sliders والـ mix، والمقاييس، والـ verdict، والتكلفة، والملاحظات، والـ live وChaos | `features/playground/SimPanel.tsx` | كل «Playground: simulation» |
-| 5 | **Custom components modal + الحفظ والاسترجاع** | `CustomComponentModal.tsx` و`usePlaygroundStore.ts` | custom + reload |
+| 5 | **Custom components modal + الحفظ والاسترجاع** (ومعاه زرار «اعمله؟» لما الـ search ما يلاقيش حاجة، وتعديل وحذف الـ custom) | `CustomComponentModal.tsx` و`usePlaygroundStore.ts` | custom + reload + search |
 | 6 | **Board بـ React حقيقي** (اختياري وبالتدريج): نستبدل الـ adapter بـ React (nodes كـ components، والـ edges بـ SVG، والـ pan والـ zoom). الـ specs بتضمن إن مفيش حاجة باظت | `features/board/*` | نفس الـ specs |
 
 بعد الـ Playground: Build levels، وبعدها Learn والدروس، وبعدها الـ v3 home والكوميك. كل شاشة تاخد page object وspecs الأول على `legacy`، وبعدين تتنقل.
@@ -72,3 +72,15 @@ npm run serve:legacy                              # النسخة الحالية 
 - **مفيش globals:** الـ engine بياخد الـ component catalog كـ parameter اختياري (الـ default هو الـ built-in). الـ custom components بقت `createCustomRegistry(storage)`، والـ storage أي حاجة فيها `getItem` و`setItem` (`window.localStorage` بتنفع زي ما هي). والمفتاح لسه `sd:custom`.
 - **الـ parity tests** (`npm --prefix web run test`): بتحمّل `legacy/js/data.js` و`legacy/js/engine.js` و`legacy/js/usecases.js` في Node VM، وبتقارن النتايج بالـ TS بالظبط (نفس الأرقام لآخر decimal، ونفس الـ warnings بالعربي حرف بحرف). بتغطي الـ 5 use cases (على الـ traffic والـ spike بتوعهم، ووقوع كل node، والـ chaos victim)، و18 graph متعملين باليد (فاضي، وclient بس، وسيرفر واحد متخنق، وcycles...)، والـ 7 Build levels بـ `fullRun`، والـ custom components. وكمان بتتأكد إن الـ use cases والـ components مطابقين لـ `e2e/support/usecases.ts`.
 - ملفات `legacy/js/` متغيرتش، والـ UI لسه مش بيستخدم الـ TS (ده في الخطوة 2).
+
+## الخطوة 2 خلصت: البورد القديمة جوه React
+- **`features/board/`:**
+  - `legacySD.ts` بيجهز `globalThis.SD` للبورد القديمة: الـ components (`SD.COMP`) والـ engine (`SD.analyze`) جايين من `@/core`، يعني نسخة واحدة من الداتا. والـ custom components بتتقري من `sd:custom` عن طريق `createCustomRegistry`.
+  - `legacyBoard.ts` بيحمّل `legacy/js/icons.js` و`sound.js` و`board.js` زي ما هما، ومعاهم interface بالـ TypeScript (`LegacyBoard`) فيه كل الـ methods اللي React بيستخدمها. الخطوة 6 لازم تبني نفس الـ interface ده.
+  - `Board.tsx`: الـ adapter. بيعمل البورد في `useEffect` وبيعمل لها `destroy` لما الـ component يتشال (وده شغال كويس مع `StrictMode`). والـ callbacks دايماً بتنادي آخر props. والـ parent بياخد البورد عن طريق `onReady`.
+  - `Icon.tsx`: الأيقونات من الـ icon set القديم.
+- **`features/playground/`:** الـ rail (Components، والمسح، وفتح الدرج وقفله)، والدرج وفيه تاب الـ Components: search، والـ components متقسمة على الـ categories، وسطر الـ tip. ونفس الـ `data-testid` بتاعة النسخة القديمة. والأسعار (`REAL` و`usdOf`) اتنقلت في `pricing.ts`.
+- **الـ CSS:** `legacy/css/styles.css` بيتعمله import زي ما هو.
+- **Vite بيقرا من `legacy/` بس الفولدرين دول:** `legacy/js` و`legacy/css`، عن طريق الـ alias `@legacy`. ده مؤقت لحد الخطوة 6، وميزته إن البورد ليها نسخة واحدة بس، فأي تعديل في `board.js` بيوصل للنسختين.
+- **لسه مش موجود:** الحفظ في `sd2:playground` (يعني الـ refresh بيرجّع بورد فاضية)، والـ toasts، والـ simulation panel، والـ use cases. كل واحدة فيهم ليها خطوتها في الجدول اللي فوق.
+- **الـ tests:** e2e `react` بقى 10/28 (كان 3)، و`legacy` لسه 28/28، والـ parity tests لسه خضرا.
