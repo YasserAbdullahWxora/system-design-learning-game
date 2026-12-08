@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playground UX variants</title>
+<style>
+@font-face { font-family: 'Cairo'; src: url(../../assets/story/fonts/Cairo-Medium.ttf); font-weight: 500; }
+@font-face { font-family: 'Cairo'; src: url(../../assets/story/fonts/Cairo-Bold.ttf); font-weight: 700; }
+@font-face { font-family: 'Cairo'; src: url(../../assets/story/fonts/Cairo-Black.ttf); font-weight: 900; }
+@font-face { font-family: 'JBM'; src: url(../../assets/story/fonts/jetbrains-mono-latin-700.woff2); font-weight: 700; }
+:root {
+  --ink: #0d0d0d; --paper: #fbf6e9; --card: #fffdf6; --muted: #6b6577; --line: #e4dccb;
+  --yellow: #fcd12a; --blue: #3554f0; --red: #e23b3b; --green: #1f9d55; --amber: #f2a20c;
+  --t-edge: #fcd12a; --t-compute: #c9bcff; --t-data: #93e2d6; --t-async: #c3ec6c;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: 'Cairo', system-ui, sans-serif; color: var(--ink); background: #ddd6c6; display: flex; flex-direction: column; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.latin { font-family: 'JBM', monospace; direction: ltr; unicode-bidi: isolate; }
+
+/* ---------- POC switcher (not part of the design) ---------- */
+.poc { display: flex; gap: 10px; align-items: center; padding: 6px 12px; background: #1b1830; color: #fff; font-size: 13px; flex-wrap: wrap; }
+.poc b { font-weight: 900; }
+.poc .seg { display: inline-flex; border: 1px solid #ffffff33; border-radius: 8px; overflow: hidden; }
+.poc .seg button { background: none; border: 0; color: #cfd3e6; padding: 4px 12px; font-weight: 700; }
+.poc .seg button.on { background: var(--yellow); color: var(--ink); }
+.poc .note { opacity: .65; margin-inline-start: auto; }
+
+/* ---------- app header (thin) ---------- */
+.app { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.apphead { height: 46px; flex: none; display: flex; align-items: center; gap: 14px; padding: 0 14px; background: var(--ink); color: #fff; }
+.apphead .brand { font-weight: 900; display: flex; gap: 8px; align-items: center; }
+.apphead .brand i { width: 26px; height: 26px; border-radius: 50%; background: url(../../assets/companion/face.webp) center/cover, var(--yellow); }
+.apphead nav { display: flex; gap: 4px; }
+.apphead nav span { padding: 4px 12px; border-radius: 7px; font-weight: 700; font-size: 14px; color: #ccc; }
+.apphead nav span.on { background: var(--yellow); color: var(--ink); }
+.apphead .xp { margin-inline-start: auto; font-size: 13px; color: #ccc; display: flex; gap: 12px; }
+
+/* ---------- variants ---------- */
+.v { display: none; flex: 1; min-height: 0; position: relative; }
+.v.on { display: flex; }
+.stage { position: absolute; inset: 0; overflow: hidden; direction: ltr; background: var(--paper); background-image: radial-gradient(#0d0d0d1f 1.2px, transparent 1.3px); background-size: 24px 24px; }
+.world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.world.anim { transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+.world > svg { position: absolute; left: 0; top: 0; width: 1800px; height: 900px; overflow: visible; pointer-events: none; }
+
+/* cards (Ink & Paper, same as the shipped Playground) */
+.node { position: absolute; width: 160px; height: 58px; direction: rtl; display: flex; align-items: center; gap: 9px; padding: 0 10px 0 8px; background: var(--card);
+  border: 2.5px solid var(--ink); border-radius: 10px; box-shadow: 0 4px 0 var(--ink); white-space: nowrap; cursor: pointer; transition: opacity .15s, transform .12s, box-shadow .12s; user-select: none; }
+.node:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--ink); }
+.node .tile { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 8px; background: var(--tile); }
+.node .nm { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.node .nm b { font-weight: 900; font-size: 14px; }
+.node .nm small { font: 700 9.5px 'JBM'; color: var(--muted); text-transform: uppercase; direction: ltr; text-align: end; }
+.node .ub { position: absolute; inset-inline: 10px; bottom: -11px; height: 7px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--card); overflow: hidden; }
+.node .ub i { display: block; height: 100%; background: var(--green); transition: width .4s; }
+.node.sel { outline: 3px solid var(--blue); outline-offset: 4px; }
+.node .badge { position: absolute; top: -12px; left: -8px; font: 700 10px 'JBM'; background: var(--red); color: #fff; border: 2px solid var(--ink); border-radius: 5px; padding: 0 5px; }
+.node .pin { position: absolute; top: -13px; right: -13px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; font: 700 12px 'JBM'; box-shadow: 0 2px 0 var(--ink); }
+.node .pin.warn { background: var(--amber); } .node .pin.bad { background: var(--red); color: #fff; } .node .pin.info { background: #fff; }
+.node .pin { animation: bob 1.6s ease-in-out infinite; }
+@keyframes bob { 50% { translate: 0 -3px; } }
+.edge { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; transition: opacity .15s, stroke .15s; }
+.ehead { fill: var(--ink); transition: opacity .15s; }
+.edge.hl { stroke: var(--blue); stroke-width: 2.5; } .ehead.hl { fill: var(--blue); }
+.stage.focus .edge:not(.hl), .stage.focus .ehead:not(.hl) { opacity: .13; }
+.stage.focus .node:not(.near) { opacity: .4; }
+.stage.running .edge { stroke-dasharray: 9 6; animation: flow .7s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -15; } }
+
+/* shared bits */
+.panel { background: var(--card); border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: 0 4px 0 var(--ink); }
+.btn { display: inline-flex; align-items: center; gap: 7px; border: 2.5px solid var(--ink); border-radius: 10px; background: var(--card); box-shadow: 0 3px 0 var(--ink); padding: 6px 12px; font-weight: 900; font-size: 14px; transition: transform .1s, box-shadow .1s; white-space: nowrap; }
+.btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 0 var(--ink); }
+.btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.btn.go { background: var(--yellow); }
+.btn.go.big { font-size: 17px; padding: 10px 20px; border-radius: 12px; }
+.btn.stop { background: var(--red); color: #fff; }
+.btn.ghost { box-shadow: none; border-color: transparent; background: none; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.chip { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; border: 2px solid var(--ink); border-radius: 20px; padding: 1px 10px; font-size: 13px; font-weight: 700; background: var(--card); cursor: pointer; }
+.chip.on { background: var(--ink); color: #fff; }
+.kpi { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; padding: 6px 10px; border-radius: 9px; border: 2px solid var(--ink); background: var(--card); min-width: 74px; }
+.kpi small { font-size: 11px; font-weight: 700; color: var(--muted); }
+.kpi b { font: 700 17px 'JBM'; }
+.kpi.good { background: #d8f5e3; } .kpi.warn { background: #ffecc2; } .kpi.bad { background: #ffd6d6; }
+.issue { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 9px; border: 2px solid var(--ink); background: var(--card); font-size: 13px; line-height: 1.5; cursor: pointer; text-align: start; width: 100%; }
+.issue .n { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; font: 700 11px 'JBM'; }
+.issue.warn .n { background: var(--amber); } .issue.bad .n { background: var(--red); color: #fff; } .issue.info .n { background: #fff; }
+.issue:hover { background: #fff7da; }
+.issue .fix { display: block; margin-top: 4px; font-weight: 900; color: var(--blue); }
+.slider { width: 100%; accent-color: var(--ink); }
+.tools { display: flex; gap: 2px; padding: 4px; }
+.tools button { width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; display: grid; place-items: center; position: relative; }
+.tools button:hover { background: #0000000d; }
+.tools button.on { background: var(--yellow); outline: 2px solid var(--ink); }
+.tools .sep { width: 2px; background: var(--line); margin: 6px 3px; }
+.tools button kbd { position: absolute; bottom: 1px; left: 3px; font: 700 8px 'JBM'; color: var(--muted); }
+.lbl { font-size: 12px; font-weight: 900; color: var(--muted); letter-spacing: .02em; }
+.verdict { padding: 8px 12px; border-radius: 9px; border: 2px solid var(--ink); font-weight: 900; font-size: 14px; }
+.verdict.good { background: #d8f5e3; } .verdict.warn { background: #ffecc2; }
+
+/* ============================================================
+   V1 · Canvas first: everything floats, the board gets the whole screen
+   ============================================================ */
+#v1 .rail { position: absolute; top: 14px; right: 14px; bottom: 14px; width: 58px; display: flex; flex-direction: column; gap: 6px; padding: 6px; z-index: 6; }
+#v1 .rail button { border: 0; background: none; border-radius: 9px; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10.5px; font-weight: 900; }
+#v1 .rail button.on { background: var(--yellow); outline: 2px solid var(--ink); }
+#v1 .rail .grow { flex: 1; }
+#v1 .drawer { position: absolute; top: 14px; right: 82px; bottom: 14px; width: 290px; z-index: 6; display: flex; flex-direction: column; overflow: hidden; transition: transform .25s, opacity .2s; }
+#v1 .drawer.hide { transform: translateX(30px); opacity: 0; pointer-events: none; }
+#v1 .drawer header { padding: 12px 14px 8px; display: flex; align-items: center; gap: 8px; }
+#v1 .drawer header b { font-weight: 900; font-size: 16px; flex: 1; }
+#v1 .search { margin: 0 12px 8px; display: flex; align-items: center; gap: 6px; border: 2px solid var(--ink); border-radius: 9px; padding: 4px 9px; background: #fff; }
+#v1 .search input { border: 0; outline: 0; font: inherit; flex: 1; background: none; }
+#v1 .list { overflow: auto; padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px; }
+.row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 9px; border: 2px solid transparent; cursor: grab; }
+.row:hover { border-color: var(--ink); background: #fff; }
+.row .tile { width: 34px; height: 34px; border: 2px solid var(--ink); border-radius: 8px; display: grid; place-items: center; background: var(--tile); flex: none; }
+.row .nm { flex: 1; line-height: 1.2; }
+.row .nm b { font-weight: 900; font-size: 14px; display: block; }
+.row .nm small { font-size: 11.5px; color: var(--muted); }
+.row .meta { font: 700 11px 'JBM'; color: var(--muted); text-align: left; line-height: 1.3; }
+.grp { font-size: 12px; font-weight: 900; color: var(--muted); margin-top: 6px; }
+.uc { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; cursor: pointer; }
+.uc b { font-weight: 900; display: block; }
+.uc small { color: var(--muted); font-size: 12px; }
+.uc .lv { margin-inline-start: auto; font-size: 11px; font-weight: 900; padding: 1px 8px; border-radius: 20px; border: 2px solid var(--ink); }
+.lv.e { background: #d8f5e3; } .lv.m { background: #ffecc2; } .lv.h { background: #ffd6d6; }
+#v1 .score { position: absolute; top: 14px; left: 14px; z-index: 8; width: 330px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+#v1 .score .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#v1 .score .kpi { min-width: 0; }
+#v1 .score .more { display: flex; flex-direction: column; gap: 6px; max-height: 0; overflow: hidden; transition: max-height .3s; }
+#v1 .score.open .more { max-height: calc(100vh - 330px); overflow: auto; }
+#v1 .score .toggle { display: flex; align-items: center; justify-content: space-between; border: 0; background: none; font-weight: 900; padding: 2px 2px; font-size: 13px; }
+#v1 .score .toggle .cnt { background: var(--amber); border: 2px solid var(--ink); border-radius: 20px; padding: 0 8px; font-size: 12px; }
+#v1 .dock { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 14px; padding: 8px 10px 8px 14px; }
+#v1 .dock .load { display: flex; flex-direction: column; gap: 2px; min-width: 210px; }
+#v1 .dock .load .top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; }
+#v1 .dock .mix { display: flex; gap: 4px; }
+#v1 .dock .vsep { width: 2px; align-self: stretch; background: var(--line); }
+#v1 .toolbar { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); z-index: 6; }
+#v1 .toolbar .tools { flex-direction: column; }
+#v1 .toolbar .tools .sep { width: auto; height: 2px; margin: 3px 6px; }
+#v1 .zoom { position: absolute; left: 14px; bottom: 14px; z-index: 6; display: flex; align-items: center; padding: 2px; font: 700 12px 'JBM'; }
+#v1 .zoom button { border: 0; background: none; width: 30px; height: 30px; font-size: 16px; }
+
+/* ============================================================
+   V2 · Mission mode: a goal, a hotbar, a coach
+   ============================================================ */
+#v2 .hud { position: absolute; top: 14px; left: 14px; right: 14px; z-index: 6; padding: 10px 14px; display: flex; align-items: center; gap: 18px; }
+#v2 .mi { width: 270px; flex: none; display: flex; flex-direction: column; gap: 2px; }
+#v2 .mi .top { display: flex; align-items: center; gap: 8px; }
+#v2 .tag { font-size: 11px; font-weight: 900; background: var(--ink); color: #fff; border-radius: 20px; padding: 1px 9px; }
+#v2 h3 { margin: 0; font-weight: 900; font-size: 17px; line-height: 1.3; }
+#v2 .mi p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+#v2 .goals { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+#v2 .goal { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; padding: 3px 8px; border-radius: 8px; border: 2px solid var(--ink); background: #fff; }
+#v2 .goal .ck { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; flex: none; font-size: 12px; font-weight: 900; }
+#v2 .goal.ok .ck { background: var(--green); color: #fff; } #v2 .goal.no .ck { background: var(--red); color: #fff; } #v2 .goal.wait .ck { background: #eee; }
+#v2 .goal .val { margin-inline-start: auto; font: 700 12px 'JBM'; }
+#v2 .stars { display: flex; gap: 3px; align-items: center; }
+#v2 .stars i { width: 18px; height: 18px; display: inline-block; background: var(--yellow); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+#v2 .stars i.off { background: #d8d2c4; }
+#v2 .ld { width: 230px; flex: none; display: flex; flex-direction: column; gap: 3px; }
+#v2 .phases { display: flex; gap: 4px; }
+#v2 .phases span { flex: 1; text-align: center; font-size: 11.5px; font-weight: 900; padding: 1px 0; border-radius: 7px; border: 2px solid var(--ink); background: #fff; }
+#v2 .phases span.on { background: var(--yellow); }
+#v2 .gauge { display: flex; align-items: baseline; gap: 6px; }
+#v2 .gauge b { font: 700 24px 'JBM'; }
+#v2 .gauge small { font-size: 12px; color: var(--muted); font-weight: 700; }
+#v2 .live { display: none; }
+#v2 .hotbar { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: stretch; gap: 6px; padding: 8px; }
+#v2 .slot { width: 78px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 4px; position: relative; cursor: grab; transition: transform .1s; }
+#v2 .slot:hover { transform: translateY(-4px); box-shadow: 0 4px 0 var(--ink); }
+#v2 .slot .tile { width: 34px; height: 34px; border: 2px solid var(--ink); border-radius: 8px; display: grid; place-items: center; background: var(--tile); }
+#v2 .slot b { font-size: 11.5px; font-weight: 900; line-height: 1.1; text-align: center; }
+#v2 .slot small { font: 700 10px 'JBM'; color: var(--muted); }
+#v2 .slot kbd { position: absolute; top: 3px; left: 5px; font: 700 9px 'JBM'; color: var(--muted); }
+#v2 .slot.locked { opacity: .45; }
+#v2 .hotbar .vsep { width: 2px; background: var(--line); margin: 4px 2px; }
+#v2 .hotbar .tools { display: grid; grid-template-rows: repeat(2, 36px); grid-auto-flow: column; gap: 4px; padding: 4px 0; align-content: center; }
+#v2 .hotbar .tools .sep { display: none; }
+#v2 .coach { position: absolute; bottom: 120px; right: 14px; z-index: 7; display: flex; align-items: flex-end; gap: 0; max-width: 360px; }
+#v2 .coach .yehia { width: 92px; height: 110px; flex: none; background: url(../../assets/companion/still/point-right.webp) bottom/contain no-repeat; transform: scaleX(-1); }
+#v2 .coach .bubble { padding: 10px 12px; font-size: 13.5px; line-height: 1.6; margin-bottom: 40px; }
+#v2 .coach .bubble b { font-weight: 900; }
+#v2 .coach .bubble .acts { display: flex; gap: 6px; margin-top: 6px; }
+#v2 .result { position: absolute; inset: 0; z-index: 9; background: #0d0d0d66; display: none; place-items: center; }
+#v2 .result.on { display: grid; }
+#v2 .result .card { width: 420px; padding: 20px; display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; }
+#v2 .result .card .stars i { width: 44px; height: 44px; }
+#v2 .result .stars { display: flex; gap: 4px; }
+#v2 .result h2 { margin: 0; font-weight: 900; }
+
+/* ============================================================
+   V3 · Studio: steps on top, one smart inspector
+   ============================================================ */
+#v3 { flex-direction: column; }
+#v3 .steps { height: 56px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px; background: var(--card); border-bottom: 2.5px solid var(--ink); z-index: 6; }
+#v3 .steps .st { display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 8px; border-radius: 10px; border: 2px solid transparent; background: none; font-weight: 900; font-size: 14px; }
+#v3 .steps .st i { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; font: 700 12px 'JBM'; font-style: normal; background: #fff; }
+#v3 .steps .st.on { border-color: var(--ink); background: var(--yellow); box-shadow: 0 3px 0 var(--ink); }
+#v3 .steps .st.done i { background: var(--green); color: #fff; }
+#v3 .steps .arrow { color: var(--muted); font-weight: 900; }
+#v3 .steps .ucpick { margin-inline-start: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
+#v3 .steps select { font: inherit; font-weight: 900; border: 2px solid var(--ink); border-radius: 8px; padding: 3px 8px; background: #fff; }
+#v3 .body { flex: 1; display: flex; min-height: 0; }
+#v3 .pal { width: 68px; flex: none; background: var(--card); border-inline-start: 2.5px solid var(--ink); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; overflow: auto; transition: width .2s; order: 0; border-inline-start: 0; border-inline-end: 2.5px solid var(--ink); }
+#v3 .pal:hover { width: 210px; align-items: stretch; padding: 10px; }
+#v3 .pal .row { padding: 4px; gap: 8px; }
+#v3 .pal .row .nm, #v3 .pal .row .meta, #v3 .pal .grp { display: none; }
+#v3 .pal:hover .row .nm, #v3 .pal:hover .grp { display: block; }
+#v3 .pal .grp { margin: 4px 0 0; }
+#v3 .canvas { flex: 1; position: relative; min-width: 0; order: 1; }
+#v3 .insp { width: 330px; flex: none; background: var(--card); border-inline-end: 0; border-inline-start: 2.5px solid var(--ink); order: 2; display: flex; flex-direction: column; min-height: 0; }
+#v3 .insp .ih { padding: 12px 14px; border-bottom: 2px solid var(--line); display: flex; align-items: center; gap: 10px; }
+#v3 .insp .ih .tile { width: 40px; height: 40px; border: 2px solid var(--ink); border-radius: 9px; display: grid; place-items: center; background: var(--tile, var(--yellow)); }
+#v3 .insp .ih b { font-weight: 900; font-size: 16px; display: block; }
+#v3 .insp .ih small { color: var(--muted); font-size: 12px; }
+#v3 .insp .ib { padding: 12px 14px; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+#v3 .insp .ib p { margin: 0; font-size: 13.5px; line-height: 1.7; }
+#v3 .insp .bar { height: 12px; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; background: #fff; }
+#v3 .insp .bar i { display: block; height: 100%; }
+#v3 .insp .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#v3 .insp .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+#v3 .insp .foot { margin-top: auto; padding: 12px 14px; border-top: 2px solid var(--line); display: flex; gap: 8px; }
+#v3 .ctool { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 6; }
+#v3 .mini { position: absolute; top: 12px; left: 12px; z-index: 6; display: flex; gap: 6px; }
+#v3 .mini .kpi { padding: 4px 9px; min-width: 0; }
+#v3 .mini .kpi b { font-size: 14px; }
+.costrow { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; border-bottom: 1px dashed var(--line); }
+.costrow b { font-family: 'JBM'; }
+.mixgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mixgrid .chip { justify-content: center; border-radius: 9px; padding: 5px; }
+</style>
+</head>
+<body>
+<div class="poc">
+  <b>Playground UX</b>
+  <div class="seg" id="sw">
+    <button data-v="v1" class="on">1 · Canvas first</button>
+    <button data-v="v2">2 · Mission mode</button>
+    <button data-v="v3">3 · Studio + Inspector</button>
+  </div>
+  <span class="note">نفس التصميم (سوشيال ميديا) في التلاتة · دوس على أي component أو ملاحظة · جرب «شغّل»</span>
+</div>
+
+<div class="app">
+  <div class="apphead">
+    <span class="brand"><i></i>System Design</span>
+    <nav><span>الرئيسية</span><span>تعلّم</span><span>ابني</span><span class="on">Playground</span></nav>
+    <span class="xp"><span class="latin">0/21 ★</span><span class="latin">0 XP</span></span>
+  </div>
+
+  <!-- ===================== V1 ===================== -->
+  <section class="v on" id="v1">
+    <div class="stage" data-insets="150,90,96,70"></div>
+
+    <div class="rail panel">
+      <button class="on" data-d="comps"><span data-i="app"></span>Components</button>
+      <button data-d="uc"><span data-i="layers"></span>Use cases</button>
+      <button data-d="help"><span data-i="help"></span>مساعدة</button>
+      <span class="grow"></span>
+      <button data-d="close" title="اقفل"><span data-i="chev"></span></button>
+    </div>
+    <div class="drawer panel" id="v1drawer"></div>
+
+    <div class="score panel" id="v1score">
+      <div class="kpis" id="v1kpis"></div>
+      <div class="verdict good" id="v1verdict">تصميمك مستحمل لحد الذروة (x1.3)</div>
+      <button class="toggle" id="v1toggle"><span>الملاحظات والتكلفة</span><span class="cnt">3</span></button>
+      <div class="more" id="v1more"></div>
+    </div>
+
+    <div class="toolbar panel"><div class="tools" id="v1tools"></div></div>
+
+    <div class="dock panel">
+      <button class="btn go big" id="v1run"><span data-i="play"></span><span>شغّل الـ traffic</span></button>
+      <div class="vsep"></div>
+      <div class="load">
+        <div class="top"><span>الحمل</span><span class="latin" id="v1rps">450/s</span></div>
+        <input type="range" class="slider" min="0" max="100" value="66" id="v1slider">
+        <div class="lbl" id="v1users">≈ 4.5K مستخدم في نفس الوقت · الذروة x1.3</div>
+      </div>
+      <div class="mix" id="v1mix"></div>
+      <div class="vsep"></div>
+      <button class="btn" id="v1chaos" disabled title="شغّل الـ traffic الأول، وبعدين وقّع component"><span data-i="skull"></span>Chaos</button>
+    </div>
+
+    <div class="zoom panel"><button>−</button><span>100%</span><button>+</button></div>
+  </section>
+
+  <!-- ===================== V2 ===================== -->
+  <section class="v" id="v2">
+    <div class="stage" data-insets="150,40,130,40"></div>
+    <div class="hud panel">
+      <div class="mi">
+        <div class="top"><span class="tag">مهمة 3 من 8</span><span class="stars" id="v2stars"></span></div>
+        <h3>سوشيال ميديا: استحمل 5K مستخدم</h3>
+        <p>feed فيه صور: قراءة كتير، ورفع صور بيتعالج في الخلفية.</p>
+      </div>
+      <div class="goals" id="v2goals"></div>
+      <div class="ld">
+        <div class="phases" id="v2phases"><span class="on">١ عادي</span><span>٢ ذروة</span><span>٣ Chaos</span></div>
+        <div class="gauge"><b class="latin" id="v2rps">450</b><small>طلب/ث · ≈ 4.5K مستخدم</small></div>
+        <input type="range" class="slider" min="0" max="100" value="66" id="v2slider">
+      </div>
+      <button class="btn go big" id="v2run"><span data-i="play"></span>اختبر التصميم</button>
+    </div>
+    <div class="hotbar panel" id="v2hotbar"></div>
+    <div class="coach">
+      <div class="bubble panel"><b>يحيى:</b> الـ Cache واقف لوحده. لو وقع، كل القراءات هتنزل على الـ Database مرة واحدة.
+        <div class="acts"><button class="btn" id="v2show">وريني فين</button><button class="btn ghost">تلميح تاني</button></div></div>
+      <div class="yehia"></div>
+    </div>
+    <div class="result" id="v2result"><div class="card panel">
+      <span class="stars"><i></i><i></i><i class="off"></i></span>
+      <h2>نجمتين! التصميم عدّى الذروة</h2>
+      <p style="margin:0;line-height:1.7">نجاح 99.4% · latency 134ms · $743 في الشهر.<br>فاضل: <b>شيل الـ SPOF من الـ Cache</b> علشان النجمة التالتة.</p>
+      <div style="display:flex;gap:8px"><button class="btn go" id="v2again">عدّل وجرب تاني</button><button class="btn">المهمة اللي بعدها</button></div>
+    </div></div>
+  </section>
+
+  <!-- ===================== V3 ===================== -->
+  <section class="v" id="v3">
+    <div class="steps" id="v3steps"></div>
+    <div class="body">
+      <aside class="pal" id="v3pal"></aside>
+      <div class="canvas">
+        <div class="stage" data-insets="14,60,80,20"></div>
+        <div class="mini" id="v3mini"></div>
+        <div class="ctool panel"><div class="tools" id="v3tools"></div></div>
+      </div>
+      <aside class="insp" id="v3insp"></aside>
+    </div>
+  </section>
+</div>
+
+<script src="../../js/icons.js"></script>
+<script>
+const SD = globalThis.SD;
+const $ = (s, r) => (r || document).querySelector(s);
+const ic = (n, s) => SD.icon(n, s || 18);
+document.querySelectorAll('[data-i]').forEach((e) => (e.innerHTML = ic(e.dataset.i, 20)));
+
+/* ---------- data: the «Social Feed» use case ---------- */
+const COMP = {
+  client: { ar: 'المستخدم', en: 'Client', icon: 'user', cat: 'edge', cap: '∞', usd: 0, desc: 'الناس اللي بتفتح التطبيق. كل طلب بيبدأ من هنا.' },
+  cdn: { ar: 'CDN', en: 'Network', icon: 'globe', cat: 'edge', cap: '10K/s', usd: 30, desc: 'بيخدم الصور والملفات الثابتة من مكان قريب من المستخدم.' },
+  lb: { ar: 'Load Balancer', en: 'Network', icon: 'lb', cat: 'edge', cap: '3K/s', usd: 22, desc: 'بيوزّع الطلبات على كذا App Server.' },
+  app: { ar: 'App Server', en: 'Compute', icon: 'app', cat: 'compute', cap: '120/s', usd: 70, desc: 'بيشغّل الكود بتاعك: بيستقبل الطلب ويرجّع الرد.' },
+  cache: { ar: 'Cache (Redis)', en: 'Data', icon: 'cache', cat: 'data', cap: '2K/s', usd: 50, desc: 'ذاكرة سريعة جدا للحاجات اللي بتتقري كتير.' },
+  db: { ar: 'Database', en: 'Data', icon: 'db', cat: 'data', cap: '150/s', usd: 130, desc: 'المكان اللي الداتا بتتحفظ فيه بشكل دايم.' },
+  replica: { ar: 'Read Replica', en: 'Data', icon: 'replica', cat: 'data', cap: '150/s', usd: 130, desc: 'نسخة من الـ Database للقراءة بس.' },
+  queue: { ar: 'Queue', en: 'Async', icon: 'queue', cat: 'async', cap: '5K/s', usd: 5, desc: 'طابور للشغل اللي ممكن يستنى.' },
+  worker: { ar: 'Worker', en: 'Async', icon: 'worker', cat: 'async', cap: '15/s', usd: 35, desc: 'بيسحب من الـ Queue ويعمل الشغل التقيل (زي resize للصور).' },
+  storage: { ar: 'Object Storage', en: 'Data', icon: 'storage', cat: 'data', cap: '1K/s', usd: 25, desc: 'تخزين ملفات زي S3: صور وفيديوهات.' },
+};
+const TILE = { edge: 'var(--t-edge)', compute: 'var(--t-compute)', data: 'var(--t-data)', async: 'var(--t-async)' };
+const NODES = [['client','client',0,280],['cdn1','cdn',255,60],['l1','lb',255,400],['a1','app',510,170],['a2','app',510,275],['a3','app',510,380],['a4','app',510,485],
+  ['c1','cache',780,170],['d1','db',1040,250],['r1','replica',1040,120],['q1','queue',780,520],['w1','worker',1040,460],['w2','worker',1040,580],['s1','storage',1300,330]]
+  .map(([id, type, x, y]) => ({ id, type, x, y }));
+const APPS = ['a1','a2','a3','a4'];
+const EDGES = [['client','cdn1'],['client','l1'],['cdn1','s1'],...APPS.map((a) => ['l1', a]),...APPS.flatMap((a) => [[a,'c1'],[a,'d1'],[a,'q1']]),['c1','d1'],['c1','r1'],['q1','w1'],['q1','w2'],['w1','s1'],['w2','s1']].map(([from, to]) => ({ from, to }));
+const UTIL = { cdn1: .3, l1: .45, a1: .62, a2: .92, a3: .7, a4: .55, c1: .8, d1: .58, r1: .35, q1: .2, w1: .9, w2: .85, s1: .4 };
+const ISSUES = [
+  { n: 1, sev: 'bad', id: 'c1', text: 'الـ Cache نقطة ضعف (SPOF): لو وقع، الموقع كله هيتقل.', fix: 'زوّد Cache تاني' },
+  { n: 2, sev: 'warn', id: 'a2', text: 'App Server 2 هيوصل 92% وقت الذروة.', fix: 'زوّد App Server' },
+  { n: 3, sev: 'info', id: 'c1', text: 'الـ Cache ممكن يرجّع data قديمة بعد الكتابة: محتاج invalidation.', fix: 'اعرف أكتر' },
+];
+const byId = Object.fromEntries(NODES.map((n) => [n.id, n]));
+const W = 160, H = 58;
+
+/* ---------- graph rendering (cards + rounded right-angle arrows, like the shipped board) ---------- */
+function routes() {
+  const groups = {}, list = [], inD = {}, outD = {};
+  EDGES.forEach((e) => {
+    const a = byId[e.from], b = byId[e.to];
+    const s = b.x >= a.x + W * .6 ? ['r','l'] : b.x + W * .6 <= a.x ? ['l','r'] : b.y > a.y ? ['b','t'] : ['t','b'];
+    const r = { e, a, b, sa: s[0], sb: s[1] };
+    list.push(r);
+    (groups[e.from + s[0]] = groups[e.from + s[0]] || []).push([r, 'a']);
+    (groups[e.to + s[1]] = groups[e.to + s[1]] || []).push([r, 'b']);
+    inD[e.to] = (inD[e.to] || 0) + 1; outD[e.from] = (outD[e.from] || 0) + 1;
+  });
+  Object.values(groups).forEach((g) => {
+    const side = g[0][1] === 'a' ? g[0][0].sa : g[0][0].sb, vert = 'lr'.includes(side);
+    const o = ([r, end]) => (end === 'a' ? r.b : r.a);
+    g.sort((p, q) => (vert ? o(p).y - o(q).y : o(p).x - o(q).x));
+    const span = (vert ? H : W) * .56, step = g.length > 1 ? span / (g.length - 1) : 0;
+    g.forEach(([r, end], k) => {
+      const off = g.length > 1 ? -span / 2 + k * step : 0, n = end === 'a' ? r.a : r.b;
+      r[end + 'p'] = side === 'r' ? [n.x + W, n.y + H / 2 + off] : side === 'l' ? [n.x, n.y + H / 2 + off] : side === 'b' ? [n.x + W / 2 + off, n.y + H] : [n.x + W / 2 + off, n.y];
+    });
+  });
+  const DIR = { r: [1,0], l: [-1,0], b: [0,1], t: [0,-1] };
+  return list.map((r) => {
+    const [x1, y1] = r.ap, d = DIR[r.sb], x2 = r.bp[0] + d[0] * 3, y2 = r.bp[1] + d[1] * 3;
+    let pts;
+    if ('lr'.includes(r.sa)) {
+      const dir = Math.sign(x2 - x1) || 1, ind = inD[r.e.to], od = outD[r.e.from], near = Math.min(34, Math.abs(x2 - x1) / 2);
+      const mx = ind > 1 && ind >= od ? x2 - dir * near : od > 1 ? x1 + dir * near : (x1 + x2) / 2;
+      pts = [[x1,y1],[mx,y1],[mx,y2],[x2,y2]];
+    } else { const my = (y1 + y2) / 2; pts = [[x1,y1],[x1,my],[x2,my],[x2,y2]]; }
+    return { e: r.e, pts, d };
+  });
+}
+function ortho(pts) {
+  let s = 'M' + pts[0][0] + ' ' + pts[0][1];
+  for (let k = 1; k < pts.length - 1; k++) {
+    const [px,py] = pts[k-1], [cx,cy] = pts[k], [nx,ny] = pts[k+1];
+    const l1 = Math.hypot(cx-px, cy-py), l2 = Math.hypot(nx-cx, ny-cy), rr = Math.min(12, l1/2, l2/2);
+    if (rr < .5) { s += 'L' + cx + ' ' + cy; continue; }
+    s += 'L' + (cx-(cx-px)/l1*rr) + ' ' + (cy-(cy-py)/l1*rr) + 'Q' + cx + ' ' + cy + ' ' + (cx+(nx-cx)/l2*rr) + ' ' + (cy+(ny-cy)/l2*rr);
+  }
+  const l = pts[pts.length-1]; return s + 'L' + l[0] + ' ' + l[1];
+}
+const boards = {};
+function mount(view, opts) {
+  const stage = $('#' + view + ' .stage');
+  stage.innerHTML = '<div class="world"><svg></svg></div>';
+  const world = $('.world', stage), svg = $('svg', world);
+  const b = { stage, world, svg, opts, sel: null };
+  NODES.forEach((n) => {
+    const d = COMP[n.type], el = document.createElement('div');
+    el.className = 'node'; el.dataset.id = n.id;
+    el.style.cssText = 'left:' + n.x + 'px;top:' + n.y + 'px;--tile:' + TILE[d.cat];
+    const u = UTIL[n.id];
+    const pins = opts.pins ? ISSUES.filter((i) => i.id === n.id && i.sev !== 'info').slice(0, 1) : [];
+    el.innerHTML = '<span class="tile">' + ic(d.icon, 20) + '</span><span class="nm"><b>' + d.ar + (n.id.match(/^a\d/) ? ' ' + n.id.slice(1) : '') + '</b><small>' + d.en + '</small></span>' +
+      (u != null ? '<span class="ub"><i style="width:' + u * 100 + '%;background:' + (u > .85 ? 'var(--amber)' : 'var(--green)') + '"></i></span>' : '') +
+      (n.id === 'c1' && !opts.pins ? '<span class="badge">SPOF</span>' : '') +
+      pins.map((p) => '<span class="pin ' + p.sev + '">' + p.n + '</span>').join('');
+    el.onmouseenter = () => focus(b, n.id);
+    el.onmouseleave = () => focus(b, null);
+    el.onclick = () => { b.sel = b.sel === n.id ? null : n.id; world.querySelectorAll('.node').forEach((x) => x.classList.toggle('sel', x.dataset.id === b.sel)); opts.onSelect && opts.onSelect(b.sel); };
+    world.appendChild(el);
+  });
+  boards[view] = b;
+  drawEdges(b); fit(b);
+  return b;
+}
+function drawEdges(b, hot) {
+  let h = '';
+  routes().forEach(({ e, pts, d }) => {
+    const hl = hot && (e.from === hot || e.to === hot) ? ' hl' : '';
+    const [x, y] = pts[pts.length - 1], ux = -d[0], uy = -d[1], bx = x - ux * 9, by = y - uy * 9;
+    h += '<path class="edge' + hl + '" d="' + ortho(pts.slice(0, -1).concat([[bx + ux, by + uy]])) + '"/>' +
+      '<path class="ehead' + hl + '" d="M' + x + ' ' + y + 'L' + (bx - uy * 5) + ' ' + (by + ux * 5) + 'L' + (bx + uy * 5) + ' ' + (by - ux * 5) + 'Z"/>';
+  });
+  b.svg.innerHTML = h;
+}
+function focus(b, id) {
+  b.stage.classList.toggle('focus', !!id);
+  const near = new Set([id]);
+  EDGES.forEach((e) => { if (e.from === id) near.add(e.to); if (e.to === id) near.add(e.from); });
+  b.world.querySelectorAll('.node').forEach((x) => x.classList.toggle('near', near.has(x.dataset.id)));
+  drawEdges(b, id);
+}
+function fit(b, onId) {
+  const [t, r, bt, l] = (b.stage.dataset.insets || '20,20,20,20').split(',').map(Number);
+  const sw = Math.max(200, b.stage.clientWidth - l - r), sh = Math.max(150, b.stage.clientHeight - t - bt);
+  const x0 = Math.min(...NODES.map((n) => n.x)), x1 = Math.max(...NODES.map((n) => n.x)) + W;
+  const y0 = Math.min(...NODES.map((n) => n.y)) - 16, y1 = Math.max(...NODES.map((n) => n.y)) + H + 16;
+  let z = Math.max(.25, Math.min(1, sw / (x1 - x0), sh / (y1 - y0))), ox = l + (sw - (x1 - x0) * z) / 2 - x0 * z, oy = t + (sh - (y1 - y0) * z) / 2 - y0 * z;
+  if (onId) { // zoom to a node
+    const n = byId[onId]; z = 1.15;
+    ox = l + sw / 2 - (n.x + W / 2) * z; oy = t + sh / 2 - (n.y + H / 2) * z;
+  }
+  b.world.style.transform = 'translate(' + ox + 'px,' + oy + 'px) scale(' + z + ')';
+  b.z = z;
+  const zl = $('#' + b.stage.closest('.v').id + ' .zoom span'); if (zl) zl.textContent = Math.round(z * 100) + '%';
+}
+function flash(b, id) {
+  b.world.classList.add('anim'); setTimeout(() => b.world.classList.remove('anim'), 400);
+  fit(b, id); focus(b, id);
+  b.world.querySelectorAll('.node').forEach((x) => x.classList.toggle('sel', x.dataset.id === id));
+  clearTimeout(b._t); b._t = setTimeout(() => { focus(b, null); }, 2200);
+}
+const rpsOf = (v) => Math.max(1, Math.round(Math.pow(10, v / 25)));
+const fmt = (n) => (n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K' : String(n));
+const kpi = (l, v, c) => '<div class="kpi ' + (c || '') + '"><small>' + l + '</small><b>' + v + '</b></div>';
+const TOOLS = [['pointer','V',1],['hand','H'],['link','C'],['square','R'],['note','T'],['eraser','E'],['|'],['undo',''],['redo',''],['center','']];
+const toolsHtml = () => TOOLS.map(([n, k, on]) => n === '|' ? '<span class="sep"></span>' : '<button class="' + (on ? 'on' : '') + '" title="' + n + '">' + ic(n, 18) + (k ? '<kbd>' + k + '</kbd>' : '') + '</button>').join('');
+const compRow = (t) => { const d = COMP[t]; return '<div class="row" style="--tile:' + TILE[d.cat] + '"><span class="tile">' + ic(d.icon, 18) + '</span><span class="nm"><b>' + d.ar + '</b><small>' + d.desc.split(':')[0].split('.')[0] + '</small></span><span class="meta latin">' + d.cap + '<br>$' + d.usd + '</span></div>'; };
+const GROUPS = [['الشبكة', ['cdn','lb']], ['التشغيل', ['app']], ['الداتا', ['cache','db','replica','storage']], ['شغل في الخلفية', ['queue','worker']]];
+const UCS = [['مدونة بسيطة','Simple Blog','e','سهل'],['تقصير اللينكات','URL Shortener','m','متوسط'],['سوشيال ميديا','Social Feed','m','متوسط'],['منصة فيديو','Video Streaming','h','صعب'],['متجر وقت العروض','Flash Sale','h','صعب']];
+const issueHtml = (i) => '<button class="issue ' + i.sev + '" data-go="' + i.id + '"><span class="n">' + i.n + '</span><span>' + i.text + '<span class="fix">' + i.fix + ' ←</span></span></button>';
+const costHtml = () => { const c = {}; NODES.forEach((n) => { if (COMP[n.type].usd) c[n.type] = (c[n.type] || 0) + 1; });
+  return Object.keys(c).map((t) => '<div class="costrow"><span>' + c[t] + ' × ' + COMP[t].ar + '</span><b>$' + c[t] * COMP[t].usd + '</b></div>').join('') + '<div class="costrow"><span><b style="font-family:Cairo">الإجمالي / شهر</b></span><b>$743</b></div>'; };
+
+/* ===================== V1 ===================== */
+function v1() {
+  const b = mount('v1', { pins: true });
+  $('#v1tools').innerHTML = toolsHtml();
+  $('#v1kpis').innerHTML = kpi('نجاح', '100%', 'good') + kpi('Latency', '134ms', 'good') + kpi('SPOF', '1', 'warn') + kpi('تكلفة', '$743');
+  $('#v1more').innerHTML = '<span class="lbl">ملاحظات (دوس توديك للمكان)</span>' + ISSUES.map(issueHtml).join('') + '<span class="lbl" style="margin-top:6px">التكلفة الشهرية</span>' + costHtml();
+  $('#v1toggle').onclick = () => $('#v1score').classList.toggle('open');
+  $('#v1more').onclick = (e) => { const g = e.target.closest('[data-go]'); if (g) flash(b, g.dataset.go); };
+  const MIX = ['قراءة كتير', 'متوازن', 'كتابة', 'ميديا'];
+  $('#v1mix').innerHTML = MIX.map((m, i) => '<span class="chip' + (i === 3 ? ' on' : '') + '">' + m + '</span>').join('');
+  $('#v1mix').onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; $('#v1mix').querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c)); };
+  $('#v1slider').oninput = (e) => { const r = rpsOf(+e.target.value); $('#v1rps').textContent = fmt(r) + '/s'; $('#v1users').textContent = '≈ ' + fmt(r * 10) + ' مستخدم في نفس الوقت · الذروة x1.3'; };
+  const drawer = (k) => {
+    const d = $('#v1drawer');
+    document.querySelectorAll('#v1 .rail button[data-d]').forEach((x) => x.classList.toggle('on', x.dataset.d === k));
+    d.classList.toggle('hide', k === 'close');
+    $('#v1 .stage').dataset.insets = k === 'close' ? '150,90,96,70' : '150,390,96,70';
+    fit(b);
+    if (k === 'comps') d.innerHTML = '<header><b>Components</b><span class="lbl">اسحب على البورد</span></header><label class="search">' + ic('search', 16) + '<input placeholder="دوّر..."></label><div class="list">' +
+      GROUPS.map(([g, ts]) => '<div class="grp">' + g + '</div>' + ts.map(compRow).join('')).join('') + '<button class="btn" style="justify-content:center;margin-top:6px">' + ic('plus', 16) + 'اعمل component بتاعك</button></div>';
+    if (k === 'uc') d.innerHTML = '<header><b>Use cases</b></header><div class="list"><p style="margin:0 0 4px;font-size:13px;color:var(--muted)">تصميمات جاهزة: افتح واحدة وشغّلها.</p>' +
+      UCS.map(([a, e2, l, ll]) => '<div class="uc"><span><b>' + a + '</b><small class="latin">' + e2 + '</small></span><span class="lv ' + l + '">' + ll + '</span></div>').join('') + '</div>';
+    if (k === 'help') d.innerHTML = '<header><b>إزاي تلعب</b></header><div class="list" style="font-size:14px;line-height:1.8"><div class="issue info"><span class="n">1</span><span>اسحب components من الدرج ووصّلها بالمستخدم.</span></div><div class="issue info"><span class="n">2</span><span>اختار الحمل من تحت، ودوس <b>شغّل</b>.</span></div><div class="issue info"><span class="n">3</span><span>الأرقام اللي على البورد بتقولك فين المشكلة. دوس عليها.</span></div><button class="btn">' + ic('keyboard', 16) + 'الاختصارات</button></div>';
+  };
+  document.querySelectorAll('#v1 .rail button[data-d]').forEach((x) => (x.onclick = () => drawer(x.dataset.d)));
+  drawer('comps');
+  let run = false;
+  $('#v1run').onclick = () => {
+    run = !run;
+    b.stage.classList.toggle('running', run);
+    $('#v1run').className = 'btn big ' + (run ? 'stop' : 'go');
+    $('#v1run').innerHTML = ic(run ? 'stop' : 'play', 18) + '<span>' + (run ? 'وقّف' : 'شغّل الـ traffic') + '</span>';
+    $('#v1chaos').disabled = !run;
+  };
+  b.world.addEventListener('click', (e) => { const p = e.target.closest('.pin'); if (p) { $('#v1score').classList.add('open'); } });
+}
+
+/* ===================== V2 ===================== */
+function v2() {
+  const b = mount('v2', { pins: true });
+  const goals = (ran) => [
+    ['نجاح ≥ 99% وقت الذروة', ran ? 'ok' : 'wait', ran ? '99.4%' : '?'],
+    ['Latency أقل من 150ms', ran ? 'ok' : 'wait', ran ? '134ms' : '?'],
+    ['مفيش SPOF', 'no', '1'],
+    ['التكلفة تحت $900/شهر', 'ok', '$743'],
+  ];
+  const draw = (ran) => {
+    $('#v2goals').innerHTML = goals(ran).map(([t, s, v]) => '<div class="goal ' + s + '"><span class="ck">' + (s === 'ok' ? '✓' : s === 'no' ? '!' : '?') + '</span>' + t + '<span class="val">' + v + '</span></div>').join('');
+    $('#v2stars').innerHTML = '<i' + (ran ? '' : ' class="off"') + '></i><i' + (ran ? '' : ' class="off"') + '></i><i class="off"></i>';
+  };
+  draw(false);
+  const slots = [['cdn',1],['lb',2],['app',3],['cache',4],['db',5],['replica',6],['queue',7],['worker',8],['storage',9]];
+  $('#v2hotbar').innerHTML = slots.map(([t, k]) => { const d = COMP[t]; return '<div class="slot" style="--tile:' + TILE[d.cat] + '"><kbd>' + k + '</kbd><span class="tile">' + ic(d.icon, 18) + '</span><b>' + d.ar.replace(' (Redis)', '') + '</b><small>$' + d.usd + '</small></div>'; }).join('') +
+    '<div class="vsep"></div><div class="tools">' + toolsHtml() + '</div>';
+  $('#v2slider').oninput = (e) => { $('#v2rps').textContent = fmt(rpsOf(+e.target.value)); };
+  $('#v2show').onclick = () => flash(b, 'c1');
+  $('#v2run').onclick = () => {
+    const ph = $('#v2phases').children;
+    b.stage.classList.add('running');
+    $('#v2run').disabled = true;
+    [0, 1, 2].forEach((i) => setTimeout(() => { [...ph].forEach((p, k) => p.classList.toggle('on', k === i)); }, i * 900));
+    setTimeout(() => { b.stage.classList.remove('running'); draw(true); $('#v2result').classList.add('on'); $('#v2run').disabled = false; }, 2900);
+  };
+  $('#v2again').onclick = () => { $('#v2result').classList.remove('on'); [...$('#v2phases').children].forEach((p, k) => p.classList.toggle('on', k === 0)); flash(b, 'c1'); };
+}
+
+/* ===================== V3 ===================== */
+function v3() {
+  let step = 0, sel = null;
+  const STEPS = ['ابني', 'الحمل', 'شغّل', 'راجع'];
+  const b = mount('v3', { pins: false, onSelect: (id) => { sel = id; insp(); } });
+  $('#v3tools').innerHTML = toolsHtml();
+  $('#v3pal').innerHTML = GROUPS.map(([g, ts]) => '<div class="grp">' + g + '</div>' + ts.map(compRow).join('')).join('');
+  $('#v3mini').innerHTML = kpi('نجاح', '100%', 'good') + kpi('Latency', '134ms', 'good') + kpi('SPOF', '1', 'warn') + kpi('$/شهر', '743');
+  const steps = () => {
+    $('#v3steps').innerHTML = STEPS.map((s, i) => (i ? '<span class="arrow">←</span>' : '') + '<button class="st' + (i === step ? ' on' : '') + (i < step ? ' done' : '') + '" data-s="' + i + '"><i>' + (i < step ? '✓' : i + 1) + '</i>' + s + '</button>').join('') +
+      '<span class="ucpick">ابدأ من <select><option>سوشيال ميديا</option><option>بورد فاضية</option><option>مدونة بسيطة</option><option>تقصير اللينكات</option><option>منصة فيديو</option></select></span>';
+    $('#v3steps').querySelectorAll('.st').forEach((x) => (x.onclick = () => { step = +x.dataset.s; sel = null; b.world.querySelectorAll('.sel').forEach((n) => n.classList.remove('sel')); b.stage.classList.toggle('running', step === 2); steps(); insp(); }));
+  };
+  const head = (tile, t, s, icon) => '<div class="ih" style="--tile:' + tile + '"><span class="tile">' + ic(icon, 20) + '</span><span><b>' + t + '</b><small>' + s + '</small></span></div>';
+  const next = (label) => '<div class="foot"><button class="btn go" style="flex:1;justify-content:center" id="v3next">' + label + '</button></div>';
+  function insp() {
+    const el = $('#v3insp');
+    if (sel) {
+      const n = byId[sel], d = COMP[n.type], u = UTIL[sel] || 0;
+      const iss = ISSUES.filter((i) => i.id === sel);
+      el.innerHTML = head(TILE[d.cat], d.ar, d.en + ' · اتحدد على البورد', d.icon) + '<div class="ib">' +
+        '<p>' + d.desc + '</p>' +
+        (u ? '<div><span class="lbl">الحمل وقت الذروة</span><div style="display:flex;align-items:center;gap:8px"><div class="bar" style="flex:1"><i style="width:' + u * 100 + '%;background:' + (u > .85 ? 'var(--amber)' : 'var(--green)') + '"></i></div><b class="latin">' + Math.round(u * 100) + '%</b></div></div>' : '') +
+        '<div class="facts">' + kpi('بيستحمل', d.cap) + kpi('تكلفة/شهر', '$' + d.usd) + '</div>' +
+        iss.map(issueHtml).join('') +
+        '<div class="acts"><button class="btn">' + ic('copy', 16) + 'نسخة تانية</button><button class="btn">' + ic('link', 16) + 'وصّل بـ…</button><button class="btn">' + ic('trash', 16) + 'احذف</button></div></div>' +
+        '<div class="foot"><button class="btn ghost" id="v3back">← رجوع للملخص</button></div>';
+      $('#v3back').onclick = () => { sel = null; b.world.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); insp(); };
+      return;
+    }
+    if (step === 0) el.innerHTML = head('var(--yellow)', 'ابني التصميم', 'اسحب من الشمال، ووصّل بالـ C', 'hammer') + '<div class="ib">' +
+      '<p>كل طلب بيبدأ من <b>المستخدم</b>. لازم يوصل لـ Database علشان التحليل يشتغل.</p>' +
+      '<div class="issue good" style="background:#d8f5e3"><span class="n" style="background:var(--green);color:#fff">✓</span><span>المستخدم واصل لـ Database</span></div>' +
+      '<div class="issue good" style="background:#d8f5e3"><span class="n" style="background:var(--green);color:#fff">✓</span><span>فيه طريق للصور (CDN ← Storage)</span></div>' +
+      '<div class="issue warn"><span class="n">!</span><span>الـ Cache لوحده (SPOF)</span></div>' +
+      '<p style="color:var(--muted);font-size:12.5px">دوس على أي component على البورد تشوف تفاصيله هنا.</p></div>' + next('كمّل: حدد الحمل ←');
+    if (step === 1) el.innerHTML = head('var(--t-compute)', 'الحمل المتوقع', 'قد إيه الناس هتستخدمه؟', 'bolt') + '<div class="ib">' +
+      '<div><span class="lbl">طلبات في الثانية</span><div style="display:flex;align-items:center;gap:8px"><input type="range" class="slider" value="66" id="v3s"><b class="latin" id="v3r">450/s</b></div><span class="lbl" id="v3u">≈ 4.5K مستخدم في نفس الوقت</span></div>' +
+      '<div><span class="lbl">نوع الاستخدام</span><div class="mixgrid">' + ['قراءة كتير','متوازن','كتابة كتير','ميديا ورفع'].map((m, i) => '<span class="chip' + (i === 3 ? ' on' : '') + '">' + m + '</span>').join('') + '</div></div>' +
+      '<div><span class="lbl">وقت الذروة</span><div class="mixgrid">' + ['x1.3','x2','x5','x10'].map((m, i) => '<span class="chip' + (!i ? ' on' : '') + '">' + m + '</span>').join('') + '</div></div>' +
+      '<div><span class="lbl">المستخدمين بعيد قد إيه؟</span><div class="mixgrid">' + ['قريبين','متوسط','بعيد','بعيد جدا'].map((m, i) => '<span class="chip' + (!i ? ' on' : '') + '">' + m + '</span>').join('') + '</div></div>' +
+      '<details><summary class="lbl" style="cursor:pointer">متقدم: لكل نوع لوحده</summary><p>قراءة / كتابة / ملفات ثابتة / شغل تقيل…</p></details></div>' + next('كمّل: شغّل الـ traffic ←');
+    if (step === 2) el.innerHTML = head('var(--yellow)', 'الـ traffic شغال', 'النقط على الخطوط = طلبات', 'play') + '<div class="ib">' +
+      '<div class="facts">' + kpi('نجاح', '100%', 'good') + kpi('Latency', '134ms', 'good') + kpi('اتخدم', '2,413') + kpi('فشل', '0', 'good') + '</div>' +
+      '<div class="verdict good">مستحمل. جرب توقّع حاجة.</div>' +
+      '<button class="btn" style="justify-content:center">' + ic('skull', 16) + 'Chaos: وقّع أكتر component عليه ضغط</button>' +
+      '<button class="btn" style="justify-content:center">' + ic('bolt', 16) + 'ذروة x5 دلوقتي</button></div>' + next('وقّف وشوف المراجعة ←');
+    if (step === 3) el.innerHTML = head('var(--t-data)', 'المراجعة', 'إيه اللي كويس وإيه اللي يتحسن', 'spark') + '<div class="ib">' +
+      '<div class="verdict good">تصميمك مستحمل لحد الذروة (x1.3)</div>' +
+      '<span class="lbl">يتحسن (دوس توديك للمكان)</span>' + ISSUES.map(issueHtml).join('') +
+      '<span class="lbl">التكلفة الشهرية</span><div>' + costHtml() + '</div></div>' + next('ارجع عدّل التصميم');
+    const nx = $('#v3next'); if (nx) nx.onclick = () => { step = (step + 1) % 4; b.stage.classList.toggle('running', step === 2); steps(); insp(); };
+    const s = $('#v3s'); if (s) s.oninput = () => { const r = rpsOf(+s.value); $('#v3r').textContent = fmt(r) + '/s'; $('#v3u').textContent = '≈ ' + fmt(r * 10) + ' مستخدم في نفس الوقت'; };
+    el.querySelectorAll('.chip').forEach((c) => (c.onclick = () => c.parentElement.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c))));
+    el.querySelectorAll('[data-go]').forEach((g) => (g.onclick = () => flash(b, g.dataset.go)));
+  }
+  steps(); insp();
+}
+
+/* ---------- switcher ---------- */
+const init = { v1, v2, v3 }, done = {};
+function show(v) {
+  document.querySelectorAll('.v').forEach((x) => x.classList.toggle('on', x.id === v));
+  document.querySelectorAll('#sw button').forEach((x) => x.classList.toggle('on', x.dataset.v === v));
+  if (!done[v]) { init[v](); done[v] = true; } else fit(boards[v]);
+  history.replaceState(null, '', '?v=' + v);
+}
+$('#sw').onclick = (e) => { const x = e.target.closest('button'); if (x) show(x.dataset.v); };
+addEventListener('resize', () => Object.values(boards).forEach((b) => fit(b)));
+document.fonts.ready.then(() => show(new URLSearchParams(location.search).get('v') || 'v1'));
+</script>
+</body>
+</html>

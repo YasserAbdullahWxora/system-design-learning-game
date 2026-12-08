@@ -63,8 +63,14 @@ export class PlaygroundPage {
   paletteItem(type: string) { return this.paletteItems.and(this.page.locator(`[data-t="${type}"]`)); }
   useCase(id: string) { return this.useCases.and(this.page.locator(`[data-id="${id}"]`)); }
 
-  async showComponents() { await this.page.getByTestId('pg-tab-comps').click(); }
-  async showUseCases() { await this.page.getByTestId('pg-tab-usecases').click(); }
+  /** Open a drawer tab. Clicking the tab that is already open closes the drawer, so click only when it is not. */
+  async openTab(testId: string) {
+    const tab = this.page.getByTestId(testId);
+    if ((await tab.getAttribute('aria-pressed')) !== 'true') await tab.click();
+    await expect(tab).toHaveAttribute('aria-pressed', 'true');
+  }
+  async showComponents() { await this.openTab('pg-tab-comps'); }
+  async showUseCases() { await this.openTab('pg-tab-usecases'); }
 
   /** Click (no drag) on a palette item adds the component to the board. */
   async addComponent(type: string) {

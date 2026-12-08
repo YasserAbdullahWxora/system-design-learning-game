@@ -446,7 +446,7 @@
         const c = this.nodes[0], fp = this.fitPad || {};
         return this.setView((fp.left || 0) + 40 - c.x, Math.round((H - this.NH) / 2) - c.y, 1);
       }
-      const padX = (this.fitPad && this.fitPad.x) || 30, padTop = (this.fitPad && this.fitPad.top) || 20, padBot = this.tools === 'full' ? 70 : 20;
+      const padX = (this.fitPad && this.fitPad.x) || 30, padTop = (this.fitPad && this.fitPad.top) || 20, padBot = (this.fitPad && this.fitPad.bottom) || (this.tools === 'full' ? 70 : 20);
       const right = (this.fitPad && this.fitPad.right) || 0, left = (this.fitPad && this.fitPad.left) || 0;
       const aw = W - left - right - padX * 2, ah = H - padTop - padBot;
       const z = this.tools === 'full' ? clamp(Math.min(aw / (b.x1 - b.x0), ah / (b.y1 - b.y0), 1), 0.3, 1) : 1;
@@ -535,7 +535,7 @@
           ? '<span class="tile">' + SD.icon(d.icon, 20) + '</span><span class="txt"><span class="nl">' + name + '</span><span class="sub">' + esc(sub) + '</span></span>'
           : SD.icon(d.icon, 22) + '<span class="nl">' + name + '</span>') + '<div class="ubar"><i style="width:0"></i></div>' +
           (this.mode === 'edit' ? '<div class="port" title="اسحب لتوصيل"></div>' : '') +
-          (this.mode === 'edit' && !d.fixed ? '<button class="del" aria-label="حذف">' + SD.icon('x', 14) + '</button>' : '');
+          (this.mode === 'edit' && !d.fixed ? '<button class="del" aria-label="حذف">' + SD.icon('x', 14) + '</button>' : '') + this.pinHtml(n.id);
         frag.appendChild(el);
       });
       (this.notes || []).forEach((nt) => {
@@ -633,6 +633,23 @@
         }
         return { e: r.e, i: r.i, pts, dir: din };
       });
+    }
+    /** Numbered problem markers on components: { nodeId: { n, sev: 'bad' | 'warn' } }. */
+    setPins(pins) {
+      const key = JSON.stringify(pins || {});
+      if (key === this._pinKey) return;
+      this._pinKey = key;
+      this.pins = pins || {};
+      this.layer.querySelectorAll('.node').forEach((el) => {
+        const old = el.querySelector('.pin');
+        if (old) old.remove();
+        const h = this.pinHtml(el.dataset.id);
+        if (h) el.insertAdjacentHTML('beforeend', h);
+      });
+    }
+    pinHtml(id) {
+      const p = this.pins && this.pins[id];
+      return p ? '<button class="pin pin-' + p.sev + ' latin" data-n="' + p.n + '" title="ملاحظة رقم ' + p.n + ': دوس تشوفها" aria-label="ملاحظة رقم ' + p.n + '">' + p.n + '</button>' : '';
     }
     focusNode(id) {
       if (this.running || this.linkFrom) id = null;
