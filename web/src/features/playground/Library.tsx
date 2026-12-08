@@ -1,7 +1,7 @@
 /*
  * The Components tab of the Playground drawer: search, components grouped by category, and the tip line.
  * Ported from drawComps / drawCats / showTip in legacy/js/playground.js.
- * Custom components are listed; creating, editing and deleting them comes with step 5.
+ * Custom components: «اعمل component بتاعك», «اعمله؟» on an empty search, and edit / delete on each custom item (step 5).
  */
 import { useState } from 'react'
 import { CATS, catOf } from '@/core'
@@ -17,9 +17,13 @@ type Props = {
   onTip: (type: string) => void
   /** pointerdown on a palette item: start a drag (a click without moving adds it) */
   onPick: (e: PointerEvent, type: string) => void
+  /** open the custom component form (new, optionally named after the search) */
+  onNew: (name?: string) => void
+  onEdit: (id: string) => void
+  onDelete: (id: string) => void
 }
 
-export function Library({ tip, onTip, onPick }: Props) {
+export function Library({ tip, onTip, onPick, onNew, onEdit, onDelete }: Props) {
   const [query, setQuery] = useState('')
   const comp = registry.comp
   const q = query.trim().toLowerCase()
@@ -59,7 +63,10 @@ export function Library({ tip, onTip, onPick }: Props) {
                         data-t={t}
                         title={c.label}
                         onMouseEnter={() => onTip(t)}
-                        onPointerDown={(e) => onPick(e.nativeEvent, t)}
+                        onPointerDown={(e) => {
+                          if ((e.target as HTMLElement).closest('.pact')) return
+                          onPick(e.nativeEvent, t)
+                        }}
                       >
                         <span className="pi"><Icon name={c.icon} size={18} /></span>
                         <span className="lt">
@@ -70,6 +77,16 @@ export function Library({ tip, onTip, onPick }: Props) {
                           {Number.isFinite(c.cap) ? fmt(c.cap) + '/s' : ''}
                           <br />${usdOf(t, comp)}
                         </span>
+                        {c.custom && (
+                          <span className="pact">
+                            <button title="تعديل" aria-label="تعديل" onClick={(e) => (e.stopPropagation(), onEdit(t))}>
+                              <Icon name="edit" size={12} />
+                            </button>
+                            <button title="حذف" aria-label="حذف" onClick={(e) => (e.stopPropagation(), onDelete(t))}>
+                              <Icon name="trash" size={12} />
+                            </button>
+                          </span>
+                        )}
                       </div>
                     )
                   })}
@@ -77,9 +94,18 @@ export function Library({ tip, onTip, onPick }: Props) {
               </div>
             ))
           ) : (
-            <p className="lib-empty">مفيش component بالاسم ده.</p>
+            <p className="lib-empty">
+              مفيش component بالاسم ده.{' '}
+              <button className="linkbtn" onClick={() => onNew(query.trim())}>
+                اعمله؟
+              </button>
+            </p>
           )}
         </div>
+        <button className="yt-btn sm lib-new" data-testid="pg-new-component" onClick={() => onNew()}>
+          <Icon name="plus" size={14} />
+          اعمل component بتاعك
+        </button>
       </div>
       <div className="lib-tip">{tip && comp[tip] ? <Tip type={tip} /> : DEFAULT_TIP}</div>
     </>
