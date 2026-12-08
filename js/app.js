@@ -187,6 +187,7 @@
         '<div class="adm-sec">النسخة</div>' +
         SD.VERSIONS.map((v) => '<button data-a="ver:' + v.id + '" class="' + (v.id === SD.version ? 'cur' : '') + '">' + SD.icon('check', 16) + v.label + '</button>').join('') +
         '<div class="adm-sec">Admin</div>' +
+        '<button data-a="story" title="كوميك «زحمة يا عم حسين!» (v3/comic)">' + SD.icon('book', 16) + 'Story intro POC</button>' +
         '<button data-a="wizard">' + SD.icon('help', 16) + 'اعرض الـ Wizard (اختيار المستوى)</button>' +
         '<button data-a="tour">' + SD.icon('flag', 16) + 'اعرض جولة Build تاني</button>' +
         '<button data-a="reset-l1">' + SD.icon('reset', 16) + 'ابدأ الدرس 1 (الصورة الكبيرة) من الأول</button>' +
@@ -258,6 +259,9 @@
       } else if (a.indexOf('ver:') === 0) {
         const v = SD.VERSIONS.find((x) => 'ver:' + x.id === a);
         if (v && v.id !== SD.version) location.href = v.href + location.search;
+      } else if (a === 'story') {
+        // the comic intro (v3/comic); its skip / last buttons bring you back to this page
+        location.href = 'v3/comic/index.html?back=' + encodeURIComponent(location.pathname + location.hash);
       } else if (a === 'reset-l1') {
         delete SD.progress.done.bigpicture;
         if (!SD.dev) SD.save();

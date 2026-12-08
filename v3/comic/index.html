@@ -46,6 +46,8 @@
     const paintSound = () => (sb.innerHTML = SFX.isMuted() ? ICON_OFF : ICON_ON);
     sb.addEventListener("click", () => { SFX.toggle(); paintSound(); if (!SFX.isMuted()) SFX.play("click"); });
     paintSound();
+    // opened from the admin menu (?back=/path#/route): skip and the last button return there
+    try { const back = new URLSearchParams(location.search).get("back"); if (back && /^\/(?!\/)/.test(back)) document.querySelectorAll("[data-done]").forEach((a) => (a.href = back)); } catch (e) {}
     // leaving the comic (skip or the last button) marks the intro as seen, so v3 opens on the home page next time
     document.querySelectorAll("[data-done]").forEach((a) => a.addEventListener("click", () => { try { localStorage.setItem("sd3:intro", "1"); } catch (e) {} }));
   </script>
