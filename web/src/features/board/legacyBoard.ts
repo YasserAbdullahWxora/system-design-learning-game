@@ -38,7 +38,14 @@ export interface LegacyBoard {
   traffic: Traffic
   farMs: number
   fitPad: BoardPad | null
+  /** the .world layer that pans and zooms (step 4: glide while jumping to a note) */
+  world: HTMLElement | null
+  z: number
   getGraph(): Graph
+  nodeById(id: string): BoardNode | undefined
+  center(n: BoardNode): { x: number; y: number }
+  setView(x: number, y: number, z?: number): void
+  burst(x: number, y: number, color: string, n: number): void
   /** `keepHistory` = push the current graph on the undo stack first */
   setGraph(g: Partial<Graph>, keepHistory?: boolean): void
   changed(): void

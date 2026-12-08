@@ -18,7 +18,7 @@ npm run test:e2e:react    # نسخة React: كل شاشة بتتنقل بتخض�
 - **الشاشة بتتحسب «اتنقلت»** لما الـ specs بتاعتها تعدي على الـ target التاني (`react`) **من غير ما نغيّر سطر في الـ specs**.
 - **الوضع النهارده:**
   - `legacy`: الـ 28 test كلهم بيعدوا.
-  - `react`: 18 بيعدوا و10 لسه (بعد الخطوة 3). الـ 10 دول هما الـ to-do list بتاعة النقل.
+  - `react`: 24 بيعدوا و4 لسه (بعد الخطوة 4). الـ 4 دول كلهم بتوع الخطوة 5 (الحفظ، والـ custom components، و«اعمله؟»).
 
 ## العقد (Contract) اللي نسخة React لازم تحافظ عليه
 
@@ -38,7 +38,7 @@ npm run test:e2e:react    # نسخة React: كل شاشة بتتنقل بتخض�
 | 1 | **`core/` بـ TypeScript من غير UI:** نقل `data.js` (COMP وCATS والـ custom)، و`engine.js` (`evaluate`، و`analyze`، و`chaosVictim`)، و`usecases.js` كـ modules نظيفة. نضيف عليهم unit tests (Vitest) بنفس أرقام النسخة الحالية | `web/src/core/*` | ولا حاجة لسه (أساس) |
 | 2 ✅ | **Board كـ adapter:** component اسمه `<Board>` بيلف `SD.Board` القديم جوه `useRef` و`useEffect`، علشان نحصل على البورد كاملة بسرعة (سحب، وتوصيل، وundo، وzoom، وsimulation). ومعاه الـ rail وتاب الـ Components (بالـ search) | `features/board/*` و`features/playground/Library.tsx` | فتح البورد، وlist الـ components، والإضافة والسحب، والتوصيل، والمسح وundo، وقفل الدرج وفتحه |
 | 3 ✅ | **Library panel:** تاب الـ Use cases و«بورد فاضية»، وتاب المساعدة، وزرار Full screen | `features/playground/UseCases.tsx` | `usecases.spec` ما عدا الاتنين اللي محتاجين الـ simulation panel (بيخضّروا في 4 و5) |
-| 4 | **Simulation panel:** الـ traffic sliders والـ mix، والمقاييس، والـ verdict، والتكلفة، والملاحظات، والـ live وChaos | `features/playground/SimPanel.tsx` | كل «Playground: simulation» |
+| 4 ✅ | **Simulation panel:** الـ traffic sliders والـ mix، والمقاييس، والـ verdict، والتكلفة، والملاحظات، والـ live وChaos | `features/playground/SimPanel.tsx` | كل «Playground: simulation» |
 | 5 | **Custom components modal + الحفظ والاسترجاع** (ومعاه زرار «اعمله؟» لما الـ search ما يلاقيش حاجة، وتعديل وحذف الـ custom) | `CustomComponentModal.tsx` و`usePlaygroundStore.ts` | custom + reload + search |
 | 6 | **Board بـ React حقيقي** (اختياري وبالتدريج): نستبدل الـ adapter بـ React (nodes كـ components، والـ edges بـ SVG، والـ pan والـ zoom). الـ specs بتضمن إن مفيش حاجة باظت | `features/board/*` | نفس الـ specs |
 
@@ -95,3 +95,13 @@ npm run serve:legacy                              # النسخة الحالية 
 - **`data-testid` جديد:** `pg-tab-help` و`pg-help-keys`. دول إضافة بس، والـ specs مش بتستخدمهم.
 - **الـ traffic بتاع الـ use case** بيتحط على البورد مباشرةً (`board.traffic` و`farMs`) لحد ما الـ simulation panel يتعمل في الخطوة 4.
 - **الـ tests:** e2e `react` بقى 18/28 (كان 10)، و`legacy` لسه 28/28. الـ build والـ lint نضاف.
+
+## الخطوة 4 خلصت: الـ simulation panel
+- **`features/playground/`:**
+  - `traffic.ts`: الـ mixes (`MIXES`)، والـ slider اللي بالـ log (`rpsOf` و`vOf`)، والذروة (`SPIKES`)، وبُعد المستخدمين (`FAR`)، و`SimSettings` (الـ traffic، والـ mix، والـ slider، والذروة، و`farMs`). ومعاهم `withLoad` و`withMix`: functions خالصة من غير React.
+  - `SimPanel.tsx`: الـ scoreboard (نجاح الطلبات، والـ Latency، والـ SPOF، والتكلفة، والـ Bottleneck والتعقيد لما تتفتح)، والـ verdict، والملاحظات (hover بيعلّم الـ components، والضغط بيوديك عليها، والـ pin اللي على الـ component بيفتح الملاحظة بتاعته)، والتكلفة الشهرية. وتحت الـ dock: «شغّل الـ traffic»، والحمل، ونوع الاستخدام، و«ذروة» (الإعدادات المتقدمة وكل نوع طلب لوحده في «مخصص»)، وChaos.
+  - `pricing.ts`: اتضاف عليه `money` و`monthly` (فاتورة التصميم).
+  - `Playground.tsx`: الـ `sim` state، والـ `design` (الـ graph بعد آخر تعديل على البورد، وهو اللي بيشغّل الـ analysis تاني). والـ layout بقى بيحسب الـ scoreboard والـ dock (`--simH`، و`dock-compact`، والـ fit padding) عن طريق `ResizeObserver`. والـ use case بتحط الـ load بتاعها في الـ panel (والـ mix بيبقى «مخصص»).
+- **`LegacyBoard`** اتضاف عليه: `nodeById`، و`center`، و`setView`، و`burst`، و`world`، و`z` (علشان القفز للملاحظة والـ Chaos).
+- **لسه مش موجود:** حفظ الـ load مع البورد في `sd2:playground`، وفتح الـ scoreboard في `sd2:playground:ui` (الاتنين في الخطوة 5). وزرار المساعدة الصغير جنب «التكلفة الشهرية» مستني `SD.guide`.
+- **الـ tests:** e2e `react` بقى 24/28 (كان 18)، و`legacy` لسه 28/28، والـ unit tests لسه 155/155. الـ build والـ lint نضاف.

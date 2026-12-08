@@ -27,3 +27,21 @@ export function usdOf(type: string, comp: ComponentCatalog): number {
 
 /** 1500 → "1.5K", 12000 → "12K" */
 export const fmt = (n: number) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'K' : String(n))
+
+/** 3 → "$3.00", 42 → "$42", 1234 → "$1,234" */
+export const money = (n: number) => '$' + (n >= 100 ? Math.round(n).toLocaleString('en-US') : n.toFixed(n >= 10 ? 0 : 2))
+
+export const DOMAIN_USD_YEAR = 12
+
+/** Monthly bill of a design: one row per component type (count, type, USD) plus the domain. */
+export function monthly(G: { nodes: { type: string }[] }, comp: ComponentCatalog) {
+  const counts: Record<string, number> = {}
+  G.nodes.filter((n) => n.type !== 'client' && comp[n.type]).forEach((n) => (counts[n.type] = (counts[n.type] || 0) + 1))
+  let total = DOMAIN_USD_YEAR / 12
+  const rows = Object.keys(counts).map((t) => {
+    const c = counts[t] * usdOf(t, comp)
+    total += c
+    return [counts[t], t, c] as const
+  })
+  return { rows, total }
+}

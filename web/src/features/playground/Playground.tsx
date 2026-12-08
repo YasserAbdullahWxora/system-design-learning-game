@@ -2,7 +2,8 @@
  * Playground (React port). Plan: docs/plan-react-migration.md
  *   step 2: the board (legacy adapter), the rail and the Components drawer.
  *   step 3: the Use cases and Help tabs, «بورد فاضية», full screen, toasts.
- *   next: simulation scoreboard + dock (4), custom components + saving (5).
+ *   step 4: the simulation scoreboard (metrics, verdict, notes, cost) and dock (load, live traffic, Chaos).
+ *   next: custom components + saving (5).
  * Contract: render the same data-testids as legacy/js/playground.js (see e2e/pages/playground.ts)
  * and read/write the same localStorage keys (see e2e/support/fixtures.ts → STORAGE).
  */
@@ -13,6 +14,9 @@ import { paletteDrag, sfx, type LegacyBoard } from '@/features/board/legacyBoard
 import type { UseCase } from '@/core'
 import { Help } from './Help'
 import { Library } from './Library'
+import { SimPanel } from './SimPanel'
+import { DEFAULT_SIM, type SimSettings } from './traffic'
+import type { Graph } from '@/core'
 import { UseCases } from './UseCases'
 import { spread } from './cards'
 import { toast } from './toast'
@@ -36,7 +40,8 @@ const typing = (t: EventTarget | null) => {
 export function Playground() {
   // the board is an imperative handle (a ref); `ready` re-runs the layout once it exists
   const board = useRef<LegacyBoard | null>(null)
-  const [ready, setReady] = useState(false)
+  const [inst, setInst] = useState<LegacyBoard | null>(null)
+  const ready = !!inst
   // the drawer starts open (you need components), except on phones
   const [libOpen, setLibOpen] = useState(() => window.innerWidth >= 600)
   const [tab, setTab] = useState<Tab>('comps')
@@ -44,6 +49,10 @@ export function Playground() {
   // the use case on the board (null = the student's own design)
   const [uc, setUc] = useState<string | null>(null)
   const [full, setFull] = useState(false)
+  // the load the student simulates, and the design as of the last board change (both re-run the analysis)
+  const [sim, setSim] = useState<SimSettings>(DEFAULT_SIM)
+  const [design, setDesign] = useState<Graph | null>(null)
+  const [simOpen, setSimOpen] = useState(false)
   // no tour popping up on its own: the Help button carries a dot until it is opened
   const [helpNew, setHelpNew] = useState(() => {
     try {
@@ -55,6 +64,9 @@ export function Playground() {
   const shell = useRef<HTMLDivElement>(null)
   const rail = useRef<HTMLElement>(null)
   const lib = useRef<HTMLElement>(null)
+  const score = useRef<HTMLDivElement>(null)
+  const simHead = useRef<HTMLButtonElement>(null)
+  const dock = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     document.body.classList.add('pg-app')
@@ -67,24 +79,46 @@ export function Playground() {
       requestAnimationFrame(() => b.fit())
     }
     board.current = b
-    setReady(!!b)
+    setInst(b)
+    setDesign(b ? b.getGraph() : null)
   }, [])
 
-  /* Fit the design into the free area: right of the tools, left of the rail (+ drawer). */
+  // the board animates live traffic with the same load the panel analyzes
+  useEffect(() => {
+    const b = board.current
+    if (!ready || !b) return
+    b.traffic = sim.traffic
+    b.farMs = sim.farMs
+  }, [ready, sim.traffic, sim.farMs])
+
+  /* Fit the design into the free area: right of the tools, under the scoreboard, above the dock, left of the rail (+ drawer). */
   useLayoutEffect(() => {
     const b = board.current
     if (!ready || !b) return
     const layout = () => {
+      const sh = shell.current!
+      const scoreH = score.current!.offsetHeight
       const right = rail.current!.offsetWidth + 20 + (libOpen ? lib.current!.offsetWidth + 12 : 0)
-      b.fitPad = { top: 56, right, left: 64, bottom: 30 }
-      shell.current!.style.setProperty('--freeR', right + 'px')
+      // the vertical tools sit under the (closed) scoreboard
+      sh.style.setProperty('--simH', scoreH + simHead.current!.offsetHeight + 34 + 'px')
+      b.fitPad = { top: scoreH + 56, right, left: 64, bottom: dock.current!.offsetHeight + 30 }
+      // the dock centers in the free area, never under the drawer
+      sh.style.setProperty('--freeR', right + 'px')
+      sh.classList.toggle('dock-compact', sh.clientWidth - right - 140 < 800)
       // keep the empty-board hint in the free area, to the right of the user (client)
       b.hint.style.padding = `0 ${right}px 0 ${64 + 200}px`
       b.sizeCanvas()
     }
     layout()
+    // the scoreboard grows when a design starts to count; the dock when the load mix changes
+    const ro = new ResizeObserver(layout)
+    ro.observe(score.current!)
+    ro.observe(dock.current!)
     window.addEventListener('resize', layout)
-    return () => window.removeEventListener('resize', layout)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', layout)
+    }
   }, [ready, libOpen, full])
 
   /* Full screen: the shell covers the page (is-full) and the browser goes full screen when it can. */
@@ -144,9 +178,8 @@ export function Playground() {
   const loadUc = (u: UseCase) => {
     const b = board.current
     if (!b || b.running) return
-    // TODO(step 4): the traffic panel takes over st.traffic / mix / spike
-    b.traffic = { ...u.traffic }
-    b.farMs = u.farMs || 0
+    // a use case brings its own load (per kind, so the usage mix becomes «مخصص»)
+    setSim((s) => ({ ...s, traffic: { ...u.traffic }, mix: 'custom', farMs: u.farMs || 0, spike: u.spike || 1.3 }))
     b.setGraph({ nodes: spread(u.nodes), edges: u.edges }, true)
     b.changed()
     b.fit()
@@ -157,7 +190,7 @@ export function Playground() {
   const head = TABS[tab]
 
   return (
-    <div ref={shell} className={'pg-shell' + (libOpen ? '' : ' lib-closed') + (full ? ' is-full' : '')} style={{ top: 0 }} data-testid="pg-shell">
+    <div ref={shell} className={'pg-shell' + (libOpen ? '' : ' lib-closed') + (simOpen ? ' sim-open' : '') + (full ? ' is-full' : '')} style={{ top: 0 }} data-testid="pg-shell">
       <Board
         className="pg-canvas"
         testId="pg-board"
@@ -167,8 +200,21 @@ export function Playground() {
         cards
         emptyText={EMPTY_TEXT}
         onReady={onReady}
+        onChange={() => setDesign(board.current!.getGraph())}
         onSelect={(n) => n && n.type !== 'client' && setTip(n.type)}
         onToast={toast}
+      />
+
+      <SimPanel
+        board={inst}
+        design={design}
+        sim={sim}
+        setSim={setSim}
+        open={simOpen}
+        setOpen={setSimOpen}
+        scoreRef={score}
+        headRef={simHead}
+        dockRef={dock}
       />
 
       <nav ref={rail} className="pg-rail fl" aria-label="Playground">
