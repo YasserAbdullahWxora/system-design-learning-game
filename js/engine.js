@@ -238,6 +238,8 @@
     const edges = G.edges.filter((e) => e.from !== e.to).length;
     const complexity = Math.min(100, Math.round(real.length * 4 + edges * 1.5));
     const cost = real.reduce((s, n) => s + SD.COMP[n.type].cost, 0);
+    // time to build (person-days): each component has a build time, every wire costs a little, and tangled designs (complexity > 30) slow everyone down
+    const buildDays = Math.round((real.reduce((s, n) => s + (SD.COMP[n.type].days || 0), 0) + edges * 0.25 + Math.max(0, complexity - 30) * 0.1) * 10) / 10;
 
     // warnings
     const warnings = [];
@@ -296,6 +298,7 @@
       maintainability: Math.round(clamp(100 - complexity * 0.6 - badCount * 8, 0, 100)),
       complexity,
       cost,
+      buildDays,
       spof: spofIds.length,
       spofIds, warnings, concerns,
       base, peak,

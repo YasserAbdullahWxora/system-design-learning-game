@@ -5,21 +5,74 @@
   const SD = (globalThis.SD = globalThis.SD || {});
   SD.views = SD.views || {};
   const $ = (s, r) => (r || document).querySelector(s);
-  const KEY = 'sd:playground';
-  const UI_KEY = 'sd:playground:ui';
+  const KEY = 'sd2:playground';
+  const UI_KEY = 'sd2:playground:ui';
+  const OLD_KEY = 'sd2:graph:playground'; // the old v2 Playground board: opened once if there is no new save
   const TR = [['read', 'قراءة'], ['write', 'كتابة'], ['static', 'ملفات ثابتة'], ['upload', 'شغل تقيل']];
   const DEFAULT_TRAFFIC = { static: 40, read: 80, write: 10, upload: 0 };
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const CAT_VAR = { edge: '--accent', compute: '--primary', data: '--foreground', async: '--success' };
   const LEVEL_CLS = { 'سهل': 'green', 'متوسط': 'yellow', 'صعب': 'red' };
 
+  /* Rough real-world monthly prices (USD) for the equivalent cloud piece. Illustrative, not a quote. */
+  const REAL = {
+    app: { usd: 70, what: 'VM متوسطة (زي EC2 t3.large / GCE e2-standard-2)' },
+    lb: { usd: 22, what: 'Load Balancer مُدار (ALB / Cloud LB) + استهلاك بسيط' },
+    cdn: { usd: 30, what: 'CDN (CloudFront / Cloud CDN) لحجم متوسط' },
+    cache: { usd: 50, what: 'Redis مُدار (ElastiCache / Memorystore) حجم صغير' },
+    db: { usd: 130, what: 'Database مُدارة (RDS / Cloud SQL) حجم صغير' },
+    replica: { usd: 130, what: 'Read Replica بنفس حجم الـ DB' },
+    queue: { usd: 5, what: 'Queue مُدارة (SQS / Pub/Sub): بتتحاسب بالاستهلاك' },
+    worker: { usd: 35, what: 'VM صغيرة أو container للـ Worker' },
+    storage: { usd: 25, what: 'Object Storage (S3 / GCS) + طلبات ونقل' },
+  };
+  const DOMAIN_USD_YEAR = 12;
+  /* monthly USD of one piece; a custom component scales its base's price by its game cost */
+  const usdOf = (t) => {
+    const c = SD.COMP[t];
+    if (!c) return 0;
+    if (REAL[t]) return REAL[t].usd;
+    const b = c.base && REAL[c.base];
+    if (!b) return 0;
+    const bc = SD.COMP[c.base].cost || 1;
+    return Math.round(b.usd * (c.cost / bc));
+  };
+  const MIXES = {
+    read: { label: 'قراءة كتير (80% قراءة)', m: { static: 0.1, read: 0.8, write: 0.1, upload: 0 } },
+    bal: { label: 'متوازن', m: { static: 0.25, read: 0.45, write: 0.25, upload: 0.05 } },
+    write: { label: 'كتابة كتير', m: { static: 0.05, read: 0.3, write: 0.6, upload: 0.05 } },
+    media: { label: 'ميديا ورفع ملفات', m: { static: 0.4, read: 0.2, write: 0.1, upload: 0.3 } },
+    custom: { label: 'مخصص (لكل نوع لوحده)' },
+  };
+  const rpsOf = (v) => Math.max(1, Math.round(Math.pow(10, v / 25))); // slider 0..100 -> 1..10,000
+  const vOf = (rps) => Math.max(0, Math.min(100, Math.round(25 * Math.log10(Math.max(1, rps)))));
+  const fmt = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'K' : String(n));
+  const money = (n) => '$' + (n >= 100 ? Math.round(n).toLocaleString('en-US') : n.toFixed(n >= 10 ? 0 : 2));
+  const SPIKES = [1, 1.3, 1.6, 2, 3, 5, 10];
+  const mixTraffic = (mix, v) => {
+    const rps = rpsOf(v), m = MIXES[mix].m, t = {};
+    Object.keys(m).forEach((k) => (t[k] = Math.round(rps * m[k] * 100) / 100));
+    return t;
+  };
+  const sumTraffic = (t) => Object.keys(t).reduce((a, k) => a + (+t[k] || 0), 0);
+
   SD.views.playground = {
     render(root) {
       let board = null, live = false, dead = null, onResize = null, onFs = null, onKey = null;
-      let st = { traffic: Object.assign({}, DEFAULT_TRAFFIC), farMs: 0, spike: 1.3, uc: null };
+      let st = { traffic: Object.assign({}, DEFAULT_TRAFFIC), farMs: 0, spike: 1.3, uc: null, mix: 'bal', v: 50 };
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-      if (saved) st = Object.assign(st, { traffic: Object.assign({}, DEFAULT_TRAFFIC, saved.traffic), farMs: saved.farMs || 0, spike: saved.spike || 1.3, uc: saved.uc || null });
+      if (saved) st = Object.assign(st, { traffic: Object.assign({}, DEFAULT_TRAFFIC, saved.traffic), farMs: saved.farMs || 0, spike: saved.spike || 1.3, uc: saved.uc || null, mix: MIXES[saved.mix] ? saved.mix : 'custom', v: saved.v != null ? saved.v : 50 });
+      else {
+        // first visit after the redesign: bring over the old Playground's board and load settings
+        try {
+          const old = JSON.parse(localStorage.getItem(OLD_KEY)), os = JSON.parse(localStorage.getItem('sd2:pg:settings')) || {};
+          if (old && old.nodes) saved = { nodes: old.nodes, edges: old.edges };
+          if (MIXES[os.mix]) st.mix = os.mix;
+          if (os.v != null) st.v = os.v;
+        } catch (e) {}
+      }
+      if (st.mix !== 'custom') st.traffic = mixTraffic(st.mix, st.v);
       const narrow = window.innerWidth < 900;
       let ui = { lib: !narrow, sim: false, tab: 'comps' };
       try { ui = Object.assign(ui, JSON.parse(localStorage.getItem(UI_KEY)) || {}); } catch (e) {}
@@ -40,6 +93,7 @@
         board = null;
       };
 
+      const H = SD.guide && SD.guide.helpHtml ? SD.guide.helpHtml : () => '';
       root.innerHTML =
         '<div class="pg-shell" id="shell"><div class="pg-canvas" id="bhost"></div>' +
         '<div class="pg-bar fl"><span class="pg-title">' + SD.icon('grid', 18) + '<b class="latin">Playground</b></span><span class="sep"></span>' +
@@ -49,8 +103,9 @@
         '<button class="pbtn icon" id="pg-fs" title="Full screen (F)" aria-label="Full screen">' + SD.icon('fullscreen', 16) + '</button></div>' +
         // simulation panel (left)
         '<aside class="pg-sim fl" id="sim"><button class="sim-head" id="simHead" title="الـ traffic والمقاييس"><span class="sim-stats" id="simStats"></span>' + SD.icon('chev', 14, 'chev') + '</button>' +
-        '<div class="sim-body"><div class="sim-sec"><h4>' + SD.icon('bolt', 15) + 'الـ Traffic</h4><div class="trf" id="trf"></div></div>' +
-        '<div class="sim-sec"><h4>' + SD.icon('spark', 15) + 'المقاييس (وقت الذروة)</h4><div class="pg-mets" id="mets"></div></div>' +
+        '<div class="sim-body"><div class="sim-sec" id="loadPanel"><h4>' + SD.icon('bolt', 15) + 'الحمل المتوقع' + H('pgload') + '</h4><div class="trf" id="trf"></div></div>' +
+        '<div class="sim-sec" id="analysisPanel"><h4>' + SD.icon('spark', 15) + 'المقاييس (وقت الذروة)' + H('pganalysis') + '</h4><div id="verdict"></div><div class="pg-mets" id="mets"></div></div>' +
+        '<div class="sim-sec" id="costPanel"><h4>' + SD.icon('bolt', 15) + 'التكلفة الشهرية (تقريبية)' + H('pgcost') + '</h4><div id="cost"></div></div>' +
         '<div class="sim-sec"><h4>' + SD.icon('warn', 15) + 'ملاحظات</h4><div class="warns" id="warns"></div></div></div></aside>' +
         // library (right)
         '<aside class="pg-lib fl" id="lib"><div class="lib-tabs"><button data-tab="comps">' + SD.icon('app', 15) + 'Components</button><button data-tab="uc">' + SD.icon('layers', 15) + 'Use cases</button>' +
@@ -117,7 +172,8 @@
       window.addEventListener('keydown', onKey);
       $('#libHide').onclick = () => { ui.lib = false; saveUi(); layout(); };
       $('#libOpen').onclick = () => { ui.lib = true; saveUi(); layout(); };
-      $('#simHead').onclick = () => { ui.sim = !ui.sim; saveUi(); layout(); };
+      const refitEmpty = () => { if (board && board.getGraph().nodes.length <= 1) board.fit(); };
+      $('#simHead').onclick = () => { ui.sim = !ui.sim; saveUi(); layout(); refitEmpty(); };
 
       board.setGraph(saved && saved.nodes ? known(saved) : { nodes: [{ id: 'client', type: 'client', x: 40, y: 240 }], edges: [] });
       layout();
@@ -125,7 +181,7 @@
 
       function save() {
         const g = board.getGraph();
-        try { localStorage.setItem(KEY, JSON.stringify({ nodes: g.nodes, edges: g.edges, stickies: g.stickies, traffic: st.traffic, farMs: st.farMs, spike: st.spike, uc: st.uc })); } catch (e) {}
+        try { localStorage.setItem(KEY, JSON.stringify({ nodes: g.nodes, edges: g.edges, stickies: g.stickies, traffic: st.traffic, farMs: st.farMs, spike: st.spike, uc: st.uc, mix: st.mix, v: st.v })); } catch (e) {}
       }
 
       /* ---------- library: tabs ---------- */
@@ -177,7 +233,8 @@
       function showTip(t) {
         const c = SD.COMP[t];
         if (!c) return;
-        tip.innerHTML = '<b>' + esc(c.label) + '</b> <span class="latin muted">cap ' + c.cap + '/s · $' + c.cost + '</span><br>' + esc(c.desc) + (c.con ? '<br><span class="muted">العيب: ' + c.con + '</span>' : '');
+        const r = REAL[t] || (c.base && REAL[c.base]);
+        tip.innerHTML = '<b>' + esc(c.label) + '</b> <span class="latin muted">cap ' + c.cap + '/s · ~$' + usdOf(t) + '/شهر</span><br>' + esc(c.desc) + (c.con ? '<br><span class="muted">العيب: ' + c.con + '</span>' : '') + (r ? '<br><span class="muted">' + esc(r.what) + '</span>' : '');
       }
       tip.textContent = DEFAULT_TIP;
 
@@ -214,18 +271,50 @@
 
       /* ---------- traffic controls ---------- */
       function drawTraffic() {
-        $('#trf').innerHTML = TR.map(([k, l]) => '<label>' + l + '<input type="range" min="0" max="800" step="10" data-k="' + k + '" value="' + st.traffic[k] + '"><output class="latin">' + st.traffic[k] + '/s</output></label>').join('') +
-          '<div class="row2"><label>ذروة <select id="spk">' + [1, 1.3, 1.6, 2, 3].map((v) => '<option value="' + v + '"' + (v === st.spike ? ' selected' : '') + '>x' + v + '</option>').join('') + '</select></label>' +
+        const custom = st.mix === 'custom';
+        const rps = custom ? Math.round(sumTraffic(st.traffic)) : rpsOf(st.v);
+        $('#trf').innerHTML =
+          '<label class="rps">طلبات في الثانية<input type="range" id="rps" min="0" max="100" step="1" value="' + (custom ? vOf(rps) : st.v) + '"><output class="latin" id="rpsv">' + fmt(rps) + '/s</output></label>' +
+          '<p class="cc-help" id="usersv"></p>' +
+          '<label class="mix">نوع الاستخدام <select id="mix">' + Object.keys(MIXES).map((k) => '<option value="' + k + '"' + (k === st.mix ? ' selected' : '') + '>' + MIXES[k].label + '</option>').join('') + '</select></label>' +
+          (custom ? TR.map(([k, l]) => '<label>' + l + '<input type="range" min="0" max="800" step="10" data-k="' + k + '" value="' + st.traffic[k] + '"><output class="latin">' + st.traffic[k] + '/s</output></label>').join('') : '') +
+          '<div class="row2"><label>ذروة <select id="spk">' + SPIKES.concat(SPIKES.indexOf(st.spike) < 0 ? [st.spike] : []).map((v) => '<option value="' + v + '"' + (v === st.spike ? ' selected' : '') + '>x' + v + '</option>').join('') + '</select></label>' +
           '<label>المستخدمين <select id="far">' + [[0, 'قريبين'], [40, 'متوسط'], [80, 'بعيد'], [150, 'بعيد جدا']].map(([v, l]) => '<option value="' + v + '"' + (v === st.farMs ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label></div>' +
-          '<p class="cc-help">"شغل تقيل" زي رفع الفيديو والصور: محتاج Queue وWorkers.</p>';
-        $('#trf').querySelectorAll('input[type=range]').forEach((r) => (r.oninput = () => {
+          (custom ? '<p class="cc-help">"شغل تقيل" زي رفع الفيديو والصور: محتاج Queue وWorkers.</p>' : '');
+        const users = () => {
+          const r = st.mix === 'custom' ? Math.round(sumTraffic(st.traffic)) : rpsOf(st.v);
+          $('#rpsv').textContent = fmt(r) + '/s';
+          $('#usersv').textContent = '≈ ' + fmt(r * 10) + ' مستخدم في نفس الوقت (كل واحد بيبعت طلب كل ~10 ثواني). وقت الذروة: ' + fmt(Math.round(r * st.spike)) + '/s.';
+        };
+        users();
+        const changed = () => { board.traffic = st.traffic; dead = null; save(); update(); };
+        $('#rps').oninput = (e) => {
+          const v = +e.target.value;
+          if (st.mix === 'custom') {
+            // keep the custom proportions, scale the total
+            const cur = sumTraffic(st.traffic) || 1, k = rpsOf(v) / cur;
+            Object.keys(st.traffic).forEach((t) => (st.traffic[t] = Math.round(st.traffic[t] * k * 100) / 100));
+            $('#trf').querySelectorAll('input[data-k]').forEach((r) => { r.value = st.traffic[r.dataset.k]; r.nextElementSibling.textContent = Math.round(st.traffic[r.dataset.k]) + '/s'; });
+          } else {
+            st.v = v;
+            st.traffic = mixTraffic(st.mix, v);
+          }
+          users(); changed();
+        };
+        $('#mix').onchange = (e) => {
+          st.mix = e.target.value;
+          if (st.mix === 'custom') st.traffic = Object.assign({}, DEFAULT_TRAFFIC, st.traffic);
+          else st.traffic = mixTraffic(st.mix, st.v);
+          drawTraffic(); changed();
+        };
+        $('#trf').querySelectorAll('input[data-k]').forEach((r) => (r.oninput = () => {
           st.traffic[r.dataset.k] = +r.value;
           r.nextElementSibling.textContent = r.value + '/s';
-          board.traffic = st.traffic;
-          dead = null;
-          save(); update();
+          const rr = $('#rps');
+          rr.value = vOf(sumTraffic(st.traffic));
+          users(); changed();
         }));
-        $('#spk').onchange = (e) => { st.spike = +e.target.value; save(); update(); };
+        $('#spk').onchange = (e) => { st.spike = +e.target.value; users(); save(); update(); };
         $('#far').onchange = (e) => { st.farMs = +e.target.value; board.farMs = st.farMs; save(); update(); };
       }
       drawTraffic();
@@ -242,7 +331,7 @@
           succ: [Math.round(p.success * 100) + '%', tone(p.success >= 0.97, p.success >= 0.85)],
           lat: [p.latency > 9000 ? '--' : Math.round(p.latency) + 'ms', tone(p.latency <= 120, p.latency <= 250)],
           spof: [m.spof, tone(m.spof === 0, m.spof <= 2)],
-          cost: ['$' + m.cost, ''],
+          cost: [money(monthly(G).total), ''],
         };
         const mini = (k, label) => '<span class="ms ' + (real ? vals[k][1] : '') + '"><small>' + label + '</small><b class="latin">' + (real ? vals[k][0] : '-') + '</b></span>';
         $('#simStats').innerHTML = mini('succ', 'نجاح') + mini('lat', 'Latency') + mini('spof', 'SPOF') + mini('cost', 'تكلفة');
@@ -258,8 +347,30 @@
           el.onmouseenter = () => board.highlight(ids);
           el.onmouseleave = () => board.highlight([]);
         });
+        const pk = m.peak, okP = pk.success >= 0.97 && pk.maxUtil <= 1.02, mid = pk.success >= 0.8;
+        $('#verdict').innerHTML = !real ? '<div class="pg-verdict none">ابني تصميم ووصّل المستخدم بـ Database علشان يبان التحليل.</div>' :
+          '<div class="pg-verdict ' + (okP ? 'good' : mid ? 'warn' : 'bad') + '">' +
+          (okP ? 'تصميمك مستحمل حتى الذروة (x' + st.spike + ').' : mid ? 'بيتعب وقت الذروة' + (bn ? ': ' + esc(SD.COMP[bn.type].label) + ' هو الاختناق.' : '.') : 'هيقع تحت الحمل ده' + (bn ? '. الاختناق: ' + esc(SD.COMP[bn.type].label) + '.' : '.')) + '</div>';
+        drawCost(G);
         board.paint(m);
         if (live) board.setScenario(SD.analyze(G, { mult: st.spike, dead: dead ? new Set([dead]) : undefined }));
+      }
+      function monthly(G) {
+        const counts = {};
+        G.nodes.filter((n) => n.type !== 'client' && SD.COMP[n.type]).forEach((n) => (counts[n.type] = (counts[n.type] || 0) + 1));
+        let total = DOMAIN_USD_YEAR / 12;
+        const rows = Object.keys(counts).map((t) => { const c = counts[t] * usdOf(t); total += c; return [counts[t], t, c]; });
+        return { rows, total };
+      }
+      function drawCost(G) {
+        const { rows, total } = monthly(G);
+        const rps = sumTraffic(st.traffic) || 1;
+        const per1m = total / ((rps * 2592000) / 1e6);
+        $('#cost').innerHTML = '<table class="res-table pg-cost"><tr><td>دومين (' + DOMAIN_USD_YEAR + '$ في السنة)</td><td class="latin">' + money(DOMAIN_USD_YEAR / 12) + '</td></tr>' +
+          rows.map(([n, t, c]) => '<tr><td>' + n + ' × ' + esc(SD.COMP[t].label) + '</td><td class="latin">' + money(c) + '</td></tr>').join('') +
+          '<tr><td><b>الإجمالي / شهر</b></td><td class="latin"><b>' + money(total) + '</b></td></tr>' +
+          '<tr><td>تكلفة كل مليون طلب</td><td class="latin">' + money(per1m) + '</td></tr></table>' +
+          '<p class="cc-help">أرقام تقريبية للتوضيح (مش عروض أسعار). الدومين من Namecheap/GoDaddy، والباقي إيجار شهري من AWS أو GCP.</p>';
       }
       function setLive(on) {
         live = on;
@@ -300,10 +411,35 @@
       };
       update();
 
+      /* ---------- page tour (first visit for students, or the header's «أعد التوجيه») ---------- */
+      const TOUR_KEY = 'sd2:tour:pg:v2';
+      let tourH = null;
+      function startTour() {
+        if (!SD.guide || !SD.PIECE_HELP) return;
+        if (tourH) tourH.end(true);
+        if (!ui.sim) { ui.sim = true; saveUi(); layout(); }
+        if (!ui.lib) { ui.lib = true; saveUi(); layout(); }
+        refitEmpty();
+        const PH = SD.PIECE_HELP;
+        const steps = [
+          Object.assign({}, PH.board, { sel: '#bhost', text: 'بورد كاملة تشرح عليها: اسحب components، وصّلها بالمستخدم، وارسم مربعات واكتب notes. الأدوات تحت (V H C R T E).' }),
+          Object.assign({}, PH.palette, { sel: '#lib', text: 'كل الـ components والـ Use cases الجاهزة هنا. تقدر تعمل component بتاعك كمان.' }),
+          PH.pgload, PH.pganalysis, PH.pgcost,
+        ];
+        tourH = SD.guide.run(steps.map((x) => Object.assign({ optional: true }, x)), { seenKey: TOUR_KEY, endLabel: 'يلا نجرب!', onEnd: () => { tourH = null; } });
+      }
+      SD.pageGuide = startTour;
+      let seenTour = false;
+      try { seenTour = !!localStorage.getItem(TOUR_KEY); } catch (e) {}
+      if (!seenTour && SD.openAll && !SD.openAll()) setTimeout(() => { if (board && !(SD.guide && SD.guide.active)) startTour(); }, 600);
+      const prevDestroy = this.destroy;
+      this.destroy = () => { if (tourH) tourH.end(true); prevDestroy(); };
+
       /* ---------- prebuilt use cases ---------- */
       function loadUc(uc) {
         if (board.running) return;
         st.traffic = Object.assign({}, uc.traffic);
+        st.mix = 'custom';
         st.farMs = uc.farMs || 0;
         st.spike = uc.spike || 1.3;
         st.uc = uc.id;

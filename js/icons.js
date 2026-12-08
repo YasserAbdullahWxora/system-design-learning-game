@@ -36,6 +36,7 @@
     reset: '<path d="M4 4v6h6M4 10a8 8 0 1 1-1 5"/>',
     cut: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8 8l12 10M8 16L20 6"/>',
     home: '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     flag: '<path d="M5 21V4M5 4h13l-3 4 3 4H5"/>',
     spark: '<path d="M12 2l2 7 7 3-7 3-2 7-2-7-7-3 7-3z"/>',
     expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
@@ -74,31 +75,37 @@
     return SD.icon(name, size, (cls || '') + ' filled').replace('fill="none"', 'fill="currentColor"');
   };
 
-  /* Mascot: "Beep" the square robot. mood: happy | worry | think | idle */
+  /* Mascot (v2): the Yehia Tech companion. Same signature as the old robot: SD.robot(mood, size).
+     The art is a sprite sheet per pose (5 columns x N rows of square frames). We render a <span role="img">
+     whose background is the sheet; CSS steps through the frames (loop poses loop, one-shot poses play once and
+     rest on a still frame; reduced-motion = still frame only). Box is square: size * 1.3 px.
+     Old moods: happy|think|worry|idle. New: wave welcome celebrate point laptop laptop-thinking laptop-happy angry surprised walking idle thumbs-up. */
+  const POSES = {
+    happy: 'thumbs-up', think: 'thinking', worry: 'surprised', idle: 'idle',
+    wave: 'wave', welcome: 'welcome', celebrate: 'celebrate', point: 'point-right', 'point-right': 'point-right',
+    laptop: 'laptop-happy', 'laptop-thinking': 'laptop-thinking', 'laptop-happy': 'laptop-happy',
+    angry: 'angry', surprised: 'surprised', walking: 'walking', 'thumbs-up': 'thumbs-up', thinking: 'thinking',
+  };
+  // frames, fps, loop?, still frame (from the Yehia Tech sheet contract)
+  const SHEET = {
+    idle: [30, 15, 1, 0], welcome: [30, 20, 0, 20], wave: [30, 20, 0, 8], 'thumbs-up': [25, 20, 0, 14], 'point-right': [30, 12, 0, 10],
+    thinking: [30, 15, 1, 3], walking: [30, 36, 1, 0], 'laptop-thinking': [30, 10, 1, 0], 'laptop-happy': [30, 14, 0, 11],
+    'laptop-angry': [30, 20, 0, 14], surprised: [30, 20, 0, 14], angry: [25, 20, 0, 14], celebrate: [30, 20, 0, 15],
+  };
+  const ALT = {
+    wave: 'يحيى بيسلم عليك', welcome: 'يحيى بيرحب بيك', celebrate: 'يحيى بيحتفل', 'point-right': 'يحيى بيشاور',
+    'laptop-happy': 'يحيى على اللابتوب', 'laptop-thinking': 'يحيى بيفكر على اللابتوب', angry: 'يحيى متضايق',
+    surprised: 'يحيى مستغرب', walking: 'يحيى ماشي', idle: 'يحيى', 'thumbs-up': 'يحيى مبسوط', thinking: 'يحيى بيفكر',
+  };
+  SD.COMPANION_POSES = POSES;
+  // Still images (one calm frame per pose, cut from the Yehia Tech sheets): nothing moves, so the learner is not distracted.
+  // assets/companion/still/<pose>.webp  (384px)  and  assets/companion/face.webp (head only, smiling: used in the header).
   SD.robot = function (mood, size) {
-    const s = size || 72;
-    const mouth = {
-      happy: '<path d="M22 40q10 9 20 0" fill="none" stroke="#0d0d0d" stroke-width="3"/>',
-      worry: '<path d="M22 44q10-8 20 0" fill="none" stroke="#0d0d0d" stroke-width="3"/>',
-      think: '<path d="M24 42h16" fill="none" stroke="#0d0d0d" stroke-width="3"/>',
-      idle: '<path d="M24 41h16" fill="none" stroke="#0d0d0d" stroke-width="3"/>',
-    }[mood || 'idle'];
-    const eyeY = mood === 'worry' ? 26 : 28;
-    const eyes =
-      mood === 'happy'
-        ? '<path d="M20 30l5-5 5 5M34 30l5-5 5 5" fill="none" stroke="#0d0d0d" stroke-width="3"/>'
-        : '<rect x="20" y="' + eyeY + '" width="8" height="8" fill="#0d0d0d"/><rect x="36" y="' + eyeY + '" width="8" height="8" fill="#0d0d0d"/>';
-    return (
-      '<svg class="robot robot-' + (mood || 'idle') + '" width="' + s + '" height="' + s + '" viewBox="0 0 64 64" aria-hidden="true">' +
-      '<path d="M32 4v8" stroke="#0d0d0d" stroke-width="3"/><rect x="28" y="2" width="8" height="6" fill="#dc2626" stroke="#0d0d0d" stroke-width="2"/>' +
-      '<rect x="10" y="12" width="44" height="40" fill="#facc14" stroke="#0d0d0d" stroke-width="3"/>' +
-      '<rect x="14" y="16" width="36" height="32" fill="#fff" stroke="#0d0d0d" stroke-width="2"/>' +
-      eyes + mouth +
-      '<rect x="4" y="26" width="6" height="14" fill="#314ef2" stroke="#0d0d0d" stroke-width="2"/>' +
-      '<rect x="54" y="26" width="6" height="14" fill="#314ef2" stroke="#0d0d0d" stroke-width="2"/>' +
-      '<rect x="20" y="52" width="8" height="8" fill="#314ef2" stroke="#0d0d0d" stroke-width="2"/>' +
-      '<rect x="36" y="52" width="8" height="8" fill="#314ef2" stroke="#0d0d0d" stroke-width="2"/>' +
-      '</svg>'
-    );
+    const pose = POSES[mood || 'idle'] || 'idle';
+    const box = Math.round((size || 72) * 1.3);
+    return '<span class="companion companion-' + pose + '" role="img" aria-label="' + ALT[pose] + '" style="--ch:' + box + 'px;background-image:url(assets/companion/still/' + pose + '.webp)"></span>';
+  };
+  SD.companionFace = function (size) {
+    return '<img class="companion-face" src="assets/companion/face.webp" alt="يحيى" width="' + (size || 40) + '" height="' + (size || 40) + '" decoding="async" draggable="false">';
   };
 })();

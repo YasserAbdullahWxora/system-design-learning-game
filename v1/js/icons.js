@@ -1,0 +1,87 @@
+/* Inline SVG icons only (design system: no icon fonts, no emojis). */
+(function () {
+  const SD = (globalThis.SD = globalThis.SD || {});
+  const P = {
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+    lb: '<path d="M12 3v6M12 9L5 15M12 9l7 6M12 9v12"/><path d="M3 15h4v6H3zM17 15h4v6h-4zM10 15h4v6h-4z"/>',
+    app: '<rect x="3" y="4" width="18" height="7"/><rect x="3" y="13" width="18" height="7"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>',
+    cache: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+    db: '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+    replica: '<ellipse cx="9" cy="6" rx="6" ry="2.5"/><path d="M3 6v10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V6"/><path d="M17 9h4v10c0 1.4-2.7 2.5-6 2.5"/><path d="M15 3h6v6"/>',
+    queue: '<path d="M3 5h18v4H3zM3 11h12v4H3zM3 17h18v4H3z"/><path d="M18 11l3 2-3 2"/>',
+    worker: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+    storage: '<path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/>',
+    lock: '<rect x="5" y="11" width="14" height="10"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    check: '<path d="M4 12l5 5L20 6"/>',
+    x: '<path d="M5 5l14 14M19 5L5 19"/>',
+    play: '<path d="M6 4l14 8-14 8z"/>',
+    stop: '<rect x="5" y="5" width="14" height="14"/>',
+    vol: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
+    mute: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+    moon: '<path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z"/>',
+    back: '<path d="M10 5l7 7-7 7M17 12H3"/>',
+    next: '<path d="M14 5l-7 7 7 7M7 12h14"/>',
+    star: '<path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.6L12 17.4 6.1 20.6l1.2-6.6L2.5 9.4l6.6-.9z"/>',
+    bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>',
+    warn: '<path d="M12 3L2 21h20z"/><path d="M12 10v5M12 18h.01"/>',
+    book: '<path d="M4 4h7a3 3 0 0 1 3 3v14a3 3 0 0 0-3-3H4zM20 4h-6M20 4v14h-6"/>',
+    hammer: '<path d="M14 6l4 4M3 21l9-9M12 12l-2-2 6-6 4 4-6 6z"/>',
+    trophy: '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3v2a4 4 0 0 0 4 4M17 6h4v2a4 4 0 0 1-4 4M12 15v4M8 21h8"/>',
+    skull: '<path d="M12 3a8 8 0 0 0-8 8c0 3 1.5 4.5 3 5.5V21h10v-4.5c1.5-1 3-2.5 3-5.5a8 8 0 0 0-8-8z"/><path d="M9 12h.01M15 12h.01M10 17v3M14 17v3"/>',
+    bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+    reset: '<path d="M4 4v6h6M4 10a8 8 0 1 1-1 5"/>',
+    cut: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8 8l12 10M8 16L20 6"/>',
+    home: '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',
+    flag: '<path d="M5 21V4M5 4h13l-3 4 3 4H5"/>',
+    spark: '<path d="M12 2l2 7 7 3-7 3-2 7-2-7-7-3 7-3z"/>',
+    expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    shrink: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
+    hand: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10V4.5a1.5 1.5 0 0 1 3 0V11M14 10V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-2.5-4.5a1.5 1.5 0 0 1 2.5-1.5L8 14"/>',
+    pointer: '<path d="M5 3l14 7-6 2-2 6z"/>',
+    center: '<circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/>',
+  };
+  SD.icon = function (name, size, cls) {
+    const s = size || 22;
+    return (
+      '<svg class="ic ' + (cls || '') + '" width="' + s + '" height="' + s +
+      '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+      'stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">' + (P[name] || '') + '</svg>'
+    );
+  };
+  SD.iconFilled = function (name, size, cls) {
+    return SD.icon(name, size, (cls || '') + ' filled').replace('fill="none"', 'fill="currentColor"');
+  };
+
+  /* Mascot: "Beep" the square robot. mood: happy | worry | think | idle */
+  SD.robot = function (mood, size) {
+    const s = size || 72;
+    const mouth = {
+      happy: '<path d="M22 40q10 9 20 0" fill="none" stroke="#0d0d0d" stroke-width="3"/>',
+      worry: '<path d="M22 44q10-8 20 0" fill="none" stroke="#0d0d0d" stroke-width="3"/>',
+      think: '<path d="M24 42h16" fill="none" stroke="#0d0d0d" stroke-width="3"/>',
+      idle: '<path d="M24 41h16" fill="none" stroke="#0d0d0d" stroke-width="3"/>',
+    }[mood || 'idle'];
+    const eyeY = mood === 'worry' ? 26 : 28;
+    const eyes =
+      mood === 'happy'
+        ? '<path d="M20 30l5-5 5 5M34 30l5-5 5 5" fill="none" stroke="#0d0d0d" stroke-width="3"/>'
+        : '<rect x="20" y="' + eyeY + '" width="8" height="8" fill="#0d0d0d"/><rect x="36" y="' + eyeY + '" width="8" height="8" fill="#0d0d0d"/>';
+    return (
+      '<svg class="robot robot-' + (mood || 'idle') + '" width="' + s + '" height="' + s + '" viewBox="0 0 64 64" aria-hidden="true">' +
+      '<path d="M32 4v8" stroke="#0d0d0d" stroke-width="3"/><rect x="28" y="2" width="8" height="6" fill="#dc2626" stroke="#0d0d0d" stroke-width="2"/>' +
+      '<rect x="10" y="12" width="44" height="40" fill="#facc14" stroke="#0d0d0d" stroke-width="3"/>' +
+      '<rect x="14" y="16" width="36" height="32" fill="#fff" stroke="#0d0d0d" stroke-width="2"/>' +
+      eyes + mouth +
+      '<rect x="4" y="26" width="6" height="14" fill="#314ef2" stroke="#0d0d0d" stroke-width="2"/>' +
+      '<rect x="54" y="26" width="6" height="14" fill="#314ef2" stroke="#0d0d0d" stroke-width="2"/>' +
+      '<rect x="20" y="52" width="8" height="8" fill="#314ef2" stroke="#0d0d0d" stroke-width="2"/>' +
+      '<rect x="36" y="52" width="8" height="8" fill="#314ef2" stroke="#0d0d0d" stroke-width="2"/>' +
+      '</svg>'
+    );
+  };
+})();
