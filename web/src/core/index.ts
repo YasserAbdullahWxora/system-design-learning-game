@@ -7,3 +7,4 @@ export { LEVELS } from './levels.ts';
 export { USECASES } from './usecases.ts';
 export { TYPES, analyze, chaosVictim, findSpofs, evaluate, fullRun, practiceCtx } from './engine.ts';
 export type { PracticeCtx } from './engine.ts';
+export * from './work.ts';
