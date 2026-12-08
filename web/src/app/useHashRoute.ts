@@ -15,3 +15,8 @@ export function useHashRoute() {
   const [view, arg] = useSyncExternalStore(subscribe, read, () => 'home/').split('/')
   return { view, arg: arg || undefined }
 }
+
+/** Go to a route (`'build'`, `'build/t104'`). In Next.js this becomes router.push. */
+export function go(path: string) {
+  location.hash = '#/' + path
+}
