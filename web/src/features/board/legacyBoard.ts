@@ -50,6 +50,8 @@ export interface LegacyBoard {
   setGraph(g: Partial<Graph>, keepHistory?: boolean): void
   changed(): void
   clear(): void
+  setSelection(nodeIds: string[], stickyIds: string[]): void
+  deleteSelected(): void
   fit(): void
   sizeCanvas(): void
   render(): void

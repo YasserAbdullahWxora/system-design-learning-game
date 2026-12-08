@@ -3,7 +3,7 @@
  *   step 2: the board (legacy adapter), the rail and the Components drawer.
  *   step 3: the Use cases and Help tabs, «بورد فاضية», full screen, toasts.
  *   step 4: the simulation scoreboard (metrics, verdict, notes, cost) and dock (load, live traffic, Chaos).
- *   next: custom components + saving (5).
+ *   step 5: saving and restoring (sd2:playground, sd2:playground:ui), custom components (create, edit, delete).
  * Contract: render the same data-testids as legacy/js/playground.js (see e2e/pages/playground.ts)
  * and read/write the same localStorage keys (see e2e/support/fixtures.ts → STORAGE).
  */
@@ -11,19 +11,21 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Board } from '@/features/board/Board'
 import { Icon } from '@/features/board/Icon'
 import { paletteDrag, sfx, type LegacyBoard } from '@/features/board/legacyBoard'
-import type { UseCase } from '@/core'
+import type { CustomComponent, UseCase } from '@/core'
+import { registry } from '@/features/board/legacySD'
+import { CustomComponentModal } from './CustomComponentModal'
+import { usePlaygroundStore, type BoardDesign } from './usePlaygroundStore'
 import { Help } from './Help'
 import { Library } from './Library'
 import { SimPanel } from './SimPanel'
-import { DEFAULT_SIM, type SimSettings } from './traffic'
-import type { Graph } from '@/core'
+import { type SimSettings } from './traffic'
+import { CATS, type Graph } from '@/core'
 import { UseCases } from './UseCases'
 import { spread } from './cards'
 import { toast } from './toast'
 
 const EMPTY_TEXT =
   '<div class="pg-empty"><b>البورد فاضية</b><span>اسحب components من الدرج اللي على اليمين ووصّلها بالمستخدم</span><span>أو افتح <b>Use case</b> جاهزة</span></div>'
-const START = { nodes: [{ id: 'client', type: 'client', x: 40, y: 240 }], edges: [] }
 const TOUR_KEY = 'sd2:tour:pg:v2'
 
 type Tab = 'comps' | 'uc' | 'help'
@@ -42,17 +44,23 @@ export function Playground() {
   const board = useRef<LegacyBoard | null>(null)
   const [inst, setInst] = useState<LegacyBoard | null>(null)
   const ready = !!inst
-  // the drawer starts open (you need components), except on phones
-  const [libOpen, setLibOpen] = useState(() => window.innerWidth >= 600)
+  // the saved board and load (sd2:playground) and the scoreboard's open state (sd2:playground:ui)
+  const { initial, save, ui, setUi } = usePlaygroundStore(registry.comp)
+  // the drawer starts open on an empty board (you need components), except on phones; a design gets the screen
+  const [libOpen, setLibOpen] = useState(() => window.innerWidth >= 600 && initial.design.nodes.length <= 1)
   const [tab, setTab] = useState<Tab>('comps')
   const [tip, setTip] = useState<string | null>(null)
   // the use case on the board (null = the student's own design)
-  const [uc, setUc] = useState<string | null>(null)
+  const [uc, setUc] = useState<string | null>(initial.uc)
   const [full, setFull] = useState(false)
   // the load the student simulates, and the design as of the last board change (both re-run the analysis)
-  const [sim, setSim] = useState<SimSettings>(DEFAULT_SIM)
+  const [sim, setSim] = useState<SimSettings>(initial.sim)
   const [design, setDesign] = useState<Graph | null>(null)
-  const [simOpen, setSimOpen] = useState(false)
+  const simOpen = ui.sim
+  const setSimOpen = useCallback((open: boolean) => setUi((u) => ({ ...u, sim: open })), [setUi])
+  // the custom component form (null = closed); `libRev` redraws the drawer after a custom component changes
+  const [cc, setCc] = useState<{ existing: CustomComponent | null; name?: string } | null>(null)
+  const [libRev, setLibRev] = useState(0)
   // no tour popping up on its own: the Help button carries a dot until it is opened
   const [helpNew, setHelpNew] = useState(() => {
     try {
@@ -75,13 +83,20 @@ export function Playground() {
 
   const onReady = useCallback((b: LegacyBoard | null) => {
     if (b) {
-      b.setGraph(START)
+      b.setGraph(initial.design)
       requestAnimationFrame(() => b.fit())
     }
     board.current = b
     setInst(b)
     setDesign(b ? b.getGraph() : null)
-  }, [])
+  }, [initial])
+
+  // every board change, load change and use case switch is saved (same shape as the legacy game)
+  useEffect(() => {
+    const b = board.current
+    if (!ready || !b || !design) return
+    save(b.getGraph() as unknown as BoardDesign, sim, uc)
+  }, [ready, design, sim, uc, save])
 
   // the board animates live traffic with the same load the panel analyzes
   useEffect(() => {
@@ -187,6 +202,36 @@ export function Playground() {
     sfx('unlock')
     toast('اتفتح: ' + u.title + '. Ctrl+Z يرجّع تصميمك القديم.', 'good')
   }
+  /* ---------- custom components ---------- */
+  const saveCustom = (c: CustomComponent) => {
+    const b = board.current
+    const isNew = !c.id
+    registry.saveCustom(c)
+    setCc(null)
+    setLibRev((r) => r + 1)
+    setTab('comps')
+    setLibOpen(true)
+    if (b) {
+      b.render()
+      setDesign(b.getGraph())
+    }
+    sfx('unlock')
+    toast(isNew ? `${c.label} اتضاف تحت ${catLabel(c.catId)}. اسحبه على الـ board.` : `اتحفظ ${c.label}.`, 'good')
+  }
+  const deleteCustom = (id: string) => {
+    const b = board.current
+    const c = registry.comp[id]
+    if (!b || !c) return
+    const used = b.nodes.filter((n) => n.type === id)
+    if (!window.confirm('تمسح "' + c.label + '"؟' + (used.length ? ' هيتمسح كمان من الـ board (' + used.length + ').' : ''))) return
+    if (used.length) {
+      b.setSelection(used.map((n) => n.id), [])
+      b.deleteSelected()
+    }
+    registry.deleteCustom(id)
+    setLibRev((r) => r + 1)
+    setTip(null)
+  }
   const head = TABS[tab]
 
   return (
@@ -262,12 +307,16 @@ export function Playground() {
         </header>
         {tab === 'comps' && (
           <Library
+            key={libRev}
             tip={tip}
             onTip={setTip}
             onPick={(e, type) => {
               const b = board.current
               if (b && !b.running) paletteDrag(e, type, b)
             }}
+            onNew={(name) => setCc({ existing: null, name })}
+            onEdit={(id) => setCc({ existing: registry.custom.find((c) => c.id === id) || null })}
+            onDelete={deleteCustom}
           />
         )}
         {tab === 'uc' && (
@@ -281,6 +330,10 @@ export function Playground() {
           </div>
         )}
       </aside>
+
+      {cc && <CustomComponentModal existing={cc.existing} presetName={cc.name} onSave={saveCustom} onClose={() => setCc(null)} />}
     </div>
   )
 }
+
+const catLabel = (id: string) => CATS.find((k) => k.id === id)?.label ?? ''

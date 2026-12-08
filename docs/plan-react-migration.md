@@ -18,7 +18,7 @@ npm run test:e2e:react    # نسخة React: كل شاشة بتتنقل بتخض�
 - **الشاشة بتتحسب «اتنقلت»** لما الـ specs بتاعتها تعدي على الـ target التاني (`react`) **من غير ما نغيّر سطر في الـ specs**.
 - **الوضع النهارده:**
   - `legacy`: الـ 28 test كلهم بيعدوا.
-  - `react`: 24 بيعدوا و4 لسه (بعد الخطوة 4). الـ 4 دول كلهم بتوع الخطوة 5 (الحفظ، والـ custom components، و«اعمله؟»).
+  - `react`: الـ 28 كلهم بيعدوا (بعد الخطوة 5). الـ Playground اتنقل كله، والخطوة 6 اختيارية.
 
 ## العقد (Contract) اللي نسخة React لازم تحافظ عليه
 
@@ -39,7 +39,7 @@ npm run test:e2e:react    # نسخة React: كل شاشة بتتنقل بتخض�
 | 2 ✅ | **Board كـ adapter:** component اسمه `<Board>` بيلف `SD.Board` القديم جوه `useRef` و`useEffect`، علشان نحصل على البورد كاملة بسرعة (سحب، وتوصيل، وundo، وzoom، وsimulation). ومعاه الـ rail وتاب الـ Components (بالـ search) | `features/board/*` و`features/playground/Library.tsx` | فتح البورد، وlist الـ components، والإضافة والسحب، والتوصيل، والمسح وundo، وقفل الدرج وفتحه |
 | 3 ✅ | **Library panel:** تاب الـ Use cases و«بورد فاضية»، وتاب المساعدة، وزرار Full screen | `features/playground/UseCases.tsx` | `usecases.spec` ما عدا الاتنين اللي محتاجين الـ simulation panel (بيخضّروا في 4 و5) |
 | 4 ✅ | **Simulation panel:** الـ traffic sliders والـ mix، والمقاييس، والـ verdict، والتكلفة، والملاحظات، والـ live وChaos | `features/playground/SimPanel.tsx` | كل «Playground: simulation» |
-| 5 | **Custom components modal + الحفظ والاسترجاع** (ومعاه زرار «اعمله؟» لما الـ search ما يلاقيش حاجة، وتعديل وحذف الـ custom) | `CustomComponentModal.tsx` و`usePlaygroundStore.ts` | custom + reload + search |
+| 5 ✅ | **Custom components modal + الحفظ والاسترجاع** (ومعاه زرار «اعمله؟» لما الـ search ما يلاقيش حاجة، وتعديل وحذف الـ custom) | `CustomComponentModal.tsx` و`usePlaygroundStore.ts` | custom + reload + search |
 | 6 | **Board بـ React حقيقي** (اختياري وبالتدريج): نستبدل الـ adapter بـ React (nodes كـ components، والـ edges بـ SVG، والـ pan والـ zoom). الـ specs بتضمن إن مفيش حاجة باظت | `features/board/*` | نفس الـ specs |
 
 بعد الـ Playground: Build levels، وبعدها Learn والدروس، وبعدها الـ v3 home والكوميك. كل شاشة تاخد page object وspecs الأول على `legacy`، وبعدين تتنقل.
@@ -105,3 +105,13 @@ npm run serve:legacy                              # النسخة الحالية 
 - **`LegacyBoard`** اتضاف عليه: `nodeById`، و`center`، و`setView`، و`burst`، و`world`، و`z` (علشان القفز للملاحظة والـ Chaos).
 - **لسه مش موجود:** حفظ الـ load مع البورد في `sd2:playground`، وفتح الـ scoreboard في `sd2:playground:ui` (الاتنين في الخطوة 5). وزرار المساعدة الصغير جنب «التكلفة الشهرية» مستني `SD.guide`.
 - **الـ tests:** e2e `react` بقى 24/28 (كان 18)، و`legacy` لسه 28/28، والـ unit tests لسه 155/155. الـ build والـ lint نضاف.
+
+## الخطوة 5 خلصت: الحفظ والـ custom components
+- **`app/usePersistedState.ts`:** المكان الوحيد اللي بيلمس `localStorage` (`readJSON`، و`writeJSON`، والـ hook `usePersistedState`). على المنصة بنبدّله بالـ API بتاعها.
+- **`features/playground/usePlaygroundStore.ts`:** نفس `render()` و`save()` القديمة. بيقرا `sd2:playground` (البورد والـ stickies والـ load والـ use case المفتوحة) وبيحفظه مع كل تغيير في البورد أو الـ load أو الـ use case، بنفس الشكل بالظبط. والـ boards القديمة اللي مش `layout: 'cards'` بتتوسّع مرة واحدة، والـ nodes اللي الـ component بتاعها اتمسح بتتشال (`known`). ولو مفيش حفظ جديد، بيفتح بورد الـ v2 القديمة (`sd2:graph:playground` و`sd2:pg:settings`). و`sd2:playground:ui` بيحفظ الـ scoreboard مفتوح ولا لأ.
+- **الدرج** بيفتح لوحده على بورد فاضية بس، ولو راجع لتصميم الشاشة بتبقى للتصميم (زي النسخة القديمة).
+- **`CustomComponentModal.tsx`:** الاسم، والـ category (ثابتة)، و«بيتصرف زي»، والسعة والتكلفة (بيرجعوا لأرقام الـ base لما تغيّره)، والوصف. نفس الـ ids (`pg-custom-form`، و`#cc-name`...). والـ overlay على `<body>` زي القديم.
+- **`Library.tsx`:** زرار «اعمل component بتاعك» (`pg-new-component`)، و«اعمله؟» لما الـ search ما يلاقيش حاجة (بيحط الاسم في الـ form)، وتعديل وحذف على كل custom component. الحذف بيسأل وبيشيله من البورد كمان.
+- **`LegacyBoard`** اتضاف عليه `setSelection` و`deleteSelected`.
+- **لسه مش موجود:** زرار «جولة سريعة» والمساعدة الصغيرة جنب التكلفة (مستنيين `SD.guide`).
+- **الـ tests:** e2e `react` بقى 28/28 (كان 24)، و`legacy` لسه 28/28، والـ unit tests 155/155. الـ build والـ lint نضاف.
