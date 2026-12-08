@@ -36,6 +36,57 @@
   };
   SD.PALETTE = ['app', 'db', 'lb', 'cache', 'cdn', 'replica', 'queue', 'worker', 'storage'];
 
+  /*
+   * Fixed component categories (Playground). A custom component must belong to one of these,
+   * and it "behaves like" one of the category's built-in types (`bases`) in the simulation.
+   * `cat` is the color strip used on the board.
+   */
+  SD.CATS = [
+    { id: 'network', label: 'Network & Edge', ar: 'الشبكة والـ Edge', cat: 'edge', bases: ['lb', 'cdn'] },
+    { id: 'compute', label: 'Compute', ar: 'التشغيل', cat: 'compute', bases: ['app'] },
+    { id: 'database', label: 'Database', ar: 'قواعد البيانات', cat: 'data', bases: ['db', 'replica'] },
+    { id: 'cache', label: 'Cache', ar: 'الكاش', cat: 'data', bases: ['cache'] },
+    { id: 'messaging', label: 'Messaging & Async', ar: 'الرسايل والشغل في الخلفية', cat: 'async', bases: ['queue', 'worker'] },
+    { id: 'storage', label: 'Storage', ar: 'تخزين الملفات', cat: 'data', bases: ['storage'] },
+  ];
+  SD.catOf = (t) => {
+    const c = SD.COMP[t];
+    if (!c) return null;
+    if (c.catId) return SD.CATS.find((k) => k.id === c.catId);
+    return SD.CATS.find((k) => k.bases.includes(t)) || null;
+  };
+
+  /* ---------- custom components (Playground), saved in localStorage ---------- */
+  const CKEY = 'sd:custom';
+  SD.custom = [];
+  try { SD.custom = JSON.parse(localStorage.getItem(CKEY)) || []; } catch (e) {}
+  function register(c) {
+    const base = SD.COMP[c.base];
+    const cat = SD.CATS.find((k) => k.id === c.catId);
+    SD.COMP[c.id] = {
+      label: c.label, en: c.label, cost: c.cost, cap: c.cap, icon: base.icon, cat: cat.cat, unlock: null,
+      base: c.base, catId: c.catId, custom: true,
+      desc: c.desc || ('Component خاص بيك. بيتصرف زي ' + base.label + ' في الـ simulation.'),
+    };
+  }
+  SD.custom = SD.custom.filter((c) => SD.COMP[c.base] && SD.CATS.some((k) => k.id === c.catId));
+  SD.custom.forEach(register);
+  const saveCustom = () => { try { localStorage.setItem(CKEY, JSON.stringify(SD.custom)); } catch (e) {} };
+  /** Create or update a custom component. c = { id?, label, catId, base, cap, cost, desc } */
+  SD.saveCustom = function (c) {
+    if (!c.id) c.id = 'x' + Date.now().toString(36) + Math.floor(Math.random() * 1e3).toString(36);
+    const i = SD.custom.findIndex((x) => x.id === c.id);
+    if (i >= 0) SD.custom[i] = c; else SD.custom.push(c);
+    register(c);
+    saveCustom();
+    return c.id;
+  };
+  SD.deleteCustom = function (id) {
+    SD.custom = SD.custom.filter((x) => x.id !== id);
+    delete SD.COMP[id];
+    saveCustom();
+  };
+
   const pct = (v) => Math.round(v * 100) + '%';
 
   // tiny graph helpers for the reference solutions ("اعرض حل مقترح")

@@ -1,0 +1,190 @@
+/* =========================================================
+   v3 «ساعة الذروة»: the lesson shell (js/v3/lesson.js dresses the lesson engines' markup).
+   From the Yehia Tech HTML practicals: one idea per screen, instruction in big type beside a live stage,
+   one main button, the companion in the corner, a step line on top.
+   Our own feeling: the instruction is a receipt, the stage is the dispatch board, a problem is a «بلاغ»
+   from عم حسين, each step kind has a signal colour, the steps are a small metro line.
+   ========================================================= */
+
+/* ---------- frame ---------- */
+.v3 .view.lesson.lx { max-width: none; margin: 0; display: grid; gap: 1rem; background: transparent; color: var(--ink-2); }
+.lx { --sig: var(--brand); }
+.lx[data-step="problem"], .lx[data-step="extra"] { --sig: var(--down); }
+.lx[data-step="solution"], .lx[data-step="done"] { --sig: var(--ok); }
+.lx[data-step="containers"], .lx[data-step="practice"], .lx[data-step="work"] { --sig: var(--hot); }
+.lx[data-step="tradeoff"] { --sig: var(--l-lb); }
+.lx[data-step="duel"] { --sig: var(--tomato); }
+.lx[data-step="quiz"] { --sig: var(--l-server); }
+
+/* ---------- the bar ---------- */
+.lx .lx-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1.4rem; padding: .75rem 1.1rem; border-radius: var(--r-lg); overflow: visible; }
+.lx .lx-id { display: flex; align-items: center; gap: .9rem; min-width: 0; }
+.lx .lx-name { display: grid; line-height: 1.3; min-width: 0; }
+.lx .lx-name .t-kicker { text-align: right; color: var(--brand); direction: rtl; letter-spacing: .04em; }
+.lx .lx-name b { font-weight: 900; font-size: 1.2rem; color: var(--board-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lx .lx-back { flex: none; }
+.lx .lx-left { font-weight: 900; font-size: .85rem; color: var(--board-soft); white-space: nowrap; }
+.lx .lx-left b { color: var(--brand); font-size: 1rem; }
+
+/* the steps as a small metro line (RTL: the first step is on the right) */
+.lx .lx-route { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); max-width: 44rem; justify-self: center; width: 100%; }
+.lx .lx-route li { position: relative; display: grid; justify-items: center; gap: .3rem; font-weight: 800; font-size: .74rem; color: var(--board-soft); text-align: center; }
+.lx .lx-route li::before { content: ""; position: absolute; top: .55rem; right: 50%; width: 100%; height: 4px; transform: translateY(-50%); background: #2c3858; z-index: 0; }
+.lx .lx-route li:first-child::before { display: none; }
+.lx .lx-route li.done::before, .lx .lx-route li.now::before { background: var(--ok); }
+.lx .lx-route .dot { position: relative; z-index: 1; width: 1.1rem; height: 1.1rem; border-radius: 50%; display: grid; place-items: center; background: var(--board); border: 3px solid #3a4870; color: var(--ink); }
+.lx .lx-route .dot svg { width: .7rem; height: .7rem; stroke-width: 3.4; }
+.lx .lx-route li.done .dot { background: var(--ok); border-color: var(--ok); }
+.lx .lx-route li.now .dot { background: var(--sig); border-color: var(--receipt); box-shadow: 0 0 0 4px rgba(255,255,255,.12); }
+.lx .lx-route li.now .dot::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--sig); animation: sd-pulse 1.6s ease-out infinite; }
+.lx .lx-route li.now { color: var(--board-text); }
+.lx .lx-route li.done { color: #b9c1dc; }
+.lx .lx-route li span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 .2rem; }
+
+/* ---------- the card: instruction (right) + stage (left) ---------- */
+.lx .lesson-card.lx-card { display: grid; grid-template-columns: minmax(19rem, 27rem) minmax(0, 1fr); gap: 1.1rem; align-items: stretch; padding: 0; margin: 0; border: 0; background: transparent; box-shadow: none; min-height: calc(100vh - 15.5rem); }
+.lx .lesson-card.lx-card.lx-solo { grid-template-columns: minmax(0, 46rem); justify-content: center; }
+.lx #slhost, .lx #quiz.lx-card { min-width: 0; }
+
+/* the instruction: receipt paper */
+.lx .lx-ins {
+  position: relative; display: flex; flex-direction: column; gap: .9rem; min-width: 0;
+  padding: 1.3rem 1.5rem 0; background: var(--receipt); border: var(--bw) solid var(--ink); border-radius: var(--r-lg); box-shadow: var(--shadow);
+  border-top: 8px solid var(--sig);
+}
+.lx .lx-kick { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+.lx .lx-tag { font-size: .85rem; }
+.lx .lx-tag .led { margin-inline-end: .1rem; }
+.lx .lx-tag.sig-brand { background: var(--brand); }
+.lx .lx-tag.sig-down { background: var(--tomato-soft); }
+.lx .lx-tag.sig-ok { background: var(--ok); }
+.lx .lx-tag.sig-hot { background: var(--hot); }
+.lx .lx-tag.sig-lb { background: #c9d2ff; }
+.lx .lx-tag.sig-tomato { background: var(--tomato); color: #fff; }
+.lx .lx-tag.sig-ink { background: var(--ink); color: var(--brand); }
+.lx .lx-pips i { width: 1.1rem; height: .4rem; }
+.lx .lx-pips i.cur { background: var(--tomato); }
+
+.lx .lx-ins h2, .lx .lx-ins .lx-h { display: block; margin: 0; font-weight: 900; font-size: clamp(1.55rem, 2.3vw, 2.15rem); line-height: 1.3; color: var(--ink); }
+.lx .lx-ins h2 svg { vertical-align: -3px; }
+.lx .lx-say { display: grid; gap: .35rem; margin: 0; }
+.lx .lx-say .bubble { border: 0; background: none; box-shadow: none; padding: 0; }
+.lx .lx-say .bubble::before, .lx .lx-say .bubble::after { display: none; }
+.lx .lx-say .bubble p, .lx .lx-ins .sl-p { margin: 0; font-weight: 800; font-size: 1.16rem; line-height: 1.85; color: var(--ink-2); }
+.lx .lx-say + .lx-say { padding-top: .8rem; border-top: 2px dashed var(--receipt-line); }
+.lx .lx-who { display: inline-flex; align-items: center; gap: .35rem; font-weight: 900; font-size: .8rem; color: var(--ink-soft); }
+.lx .lx-who.call { color: var(--tomato); }
+.lx .lx-ins .yt-cap b { font-weight: 900; font-size: 1.15rem; color: var(--ink); }
+.lx .lx-ins .q-why { margin: 0; padding: .7rem .9rem; border: 2px dashed var(--ink); border-radius: var(--r); background: #fff6d6; font-weight: 700; font-size: 1rem; line-height: 1.75; box-shadow: none; }
+.lx .lx-ins #fb { display: grid; gap: .8rem; justify-items: start; }
+.lx .lx-ins #fb:empty { display: none; }
+.lx .lx-ins .sl-cue { align-self: flex-start; }
+
+/* bottom of the receipt: the main button + who talks, standing on the edge */
+.lx .lx-foot { margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; min-height: 9rem; }
+.lx .lx-foot .lesson-nav { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; margin: 0 0 1.3rem; padding: 0; border: 0; background: none; }
+.lx .lx-foot .lesson-nav #nx, .lx .lx-foot .lesson-nav #slnx, .lx .lx-foot .lesson-nav #snx { order: -1; font-size: 1.2rem; padding: .8rem 1.7rem; }
+.lx .lx-fig { flex: none; display: flex; align-items: flex-end; margin-inline-start: auto; }
+.lx .lx-fig .lx-char { height: 10.5rem; width: auto; margin-bottom: -2px; }
+.lx .lx-fig:empty { display: none; }
+
+/* the stage: the dispatch board */
+.lx .lx-stage { display: flex; flex-direction: column; justify-content: center; gap: 1rem; min-width: 0; padding: 1.4rem; border-top: 8px solid var(--sig); }
+.lx .lx-stage > * { position: relative; }
+.lx .lx-stage .demo, .lx .lx-stage .yt-card { color: var(--ink-2); }
+.lx .lx-stage .jv-visual, .lx .lx-stage .sl-hero, .lx .lx-stage .sl-store, .lx .lx-stage .sl-chips, .lx .lx-stage .sl-steps, .lx .lx-stage .yt-map, .lx .lx-stage .sl-row {
+  background: var(--receipt); border: var(--bw) solid #05070f; border-radius: var(--r-lg); box-shadow: var(--shadow-board); padding: 1.2rem; color: var(--ink-2); margin: 0;
+}
+.lx .lx-stage .jv-visual, .lx .lx-stage .sl-hero { zoom: 1.3; }
+.lx .lx-stage .sl-row { display: grid; gap: .5rem; padding: .8rem 1rem; }
+.lx .lx-stage .sl-seg { align-self: center; }
+.lx .lx-stage .sl-stage { background: var(--board-2); border-radius: var(--r-lg); padding: 1.2rem; border: 2px solid #2c3858; }
+.lx .lx-stage .sl-stage .sl-u { color: var(--board-text); }
+.lx .lx-stage .sl-arrow { color: var(--brand); }
+
+/* trade-off: two receipts, what you gain / what you pay */
+.lx .lx-stage .tradeoff { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 0 !important; }
+.lx .lx-stage .tradeoff > div { background: var(--receipt); border: var(--bw) solid #05070f; border-radius: var(--r-lg); box-shadow: var(--shadow-board); padding: 1rem 1.1rem; color: var(--ink-2); border-top: 8px solid var(--ok); }
+.lx .lx-stage .tradeoff > .lose { border-top-color: var(--down); }
+.lx .lx-stage .tradeoff h4 { display: flex; align-items: center; gap: .4rem; margin: 0 0 .5rem; font-weight: 900; font-size: 1.15rem; color: var(--ink); }
+.lx .lx-stage .tradeoff li { font-weight: 700; line-height: 1.8; }
+
+/* quiz options on the board */
+.lx .lx-stage.lx-quiz > div { display: grid; gap: .8rem; margin: 0 !important; }
+.lx .q-opt {
+  display: flex; align-items: center; gap: .9rem; width: 100%; margin: 0; padding: .85rem 1rem; text-align: start;
+  font: inherit; font-weight: 900; font-size: 1.1rem; line-height: 1.55; color: var(--ink);
+  background: var(--receipt); border: var(--bw) solid #05070f; border-radius: var(--r); box-shadow: var(--shadow-board); cursor: pointer; transition: transform .08s, box-shadow .08s;
+}
+.lx .q-opt:hover:not(:disabled) { transform: translateY(-3px); background: #fff3c4; box-shadow: 0 8px 0 #05070f; }
+.lx .q-opt .k { flex: none; width: 1.9rem; height: 1.9rem; display: grid; place-items: center; font-size: .85rem; font-weight: 700; border: 2px solid var(--ink); border-radius: 6px; background: transparent; color: var(--ink); }
+.lx .q-opt.right { background: var(--ok); color: var(--ink); }
+.lx .q-opt.right .k { background: var(--ink); color: var(--ok); }
+.lx .q-opt.wrong { background: var(--down); color: #fff; }
+.lx .q-opt.wrong .k { border-color: #fff; color: #fff; }
+.lx .q-opt:disabled:not(.right):not(.wrong) { opacity: .55; }
+
+/* full-width steps (practice board, decision duel) */
+.lx .lesson-card.lx-full { display: grid; gap: .8rem; padding: 1.2rem 1.4rem; background: var(--receipt); border: var(--bw) solid var(--ink); border-radius: var(--r-lg); box-shadow: var(--shadow); border-top: 8px solid var(--sig); }
+.lx .lesson-card.lx-full h2 { margin: 0; font-weight: 900; font-size: 1.6rem; color: var(--ink); }
+.lx .lesson-card.lx-full h2 .num { display: none; }
+.lx > .lesson-nav { margin: 0; }
+
+/* the guided first lesson's workspace: only the bar changes */
+.lx.lx-work .g1-ws { min-height: calc(100vh - 13rem); }
+
+/* buttons the engines make (.yt-btn) take the theme's look (js adds .btn / .paper) */
+.lx .btn.yt-btn { border-radius: var(--r); }
+.lx .btn.yt-btn.primary { background: var(--brand); color: var(--ink); }
+.lx .btn.yt-btn.pulse-btn { animation: lx-ready 1.4s ease-in-out infinite; }
+@keyframes lx-ready { 0%, 100% { box-shadow: var(--shadow); } 50% { box-shadow: var(--shadow), 0 0 0 6px rgba(255,201,31,.45); } }
+
+/* ---------- done: the ticket is delivered ---------- */
+.lx .lesson-card.lx-donecard { grid-template-columns: minmax(0, 52rem); }
+.lx .lx-donecard .complete { display: grid; justify-items: center; gap: .9rem; padding: 1.6rem 2rem 2.2rem; text-align: center; border-top: 8px solid var(--ok); }
+.lx .lx-donecard .complete h2 { display: flex; align-items: center; gap: .5rem; margin: 0; font-weight: 900; font-size: 2.2rem; color: var(--board-text); }
+.lx .lx-donecard .complete h2 svg { color: var(--brand); }
+.lx .lx-donecard .complete > p { margin: 0; font-weight: 700; font-size: 1.08rem; line-height: 1.8; color: var(--board-text); }
+.lx .lx-donecard .complete > p b { color: var(--brand); }
+.lx .lx-donecard .dc-wrap { width: 100%; text-align: start; }
+.lx .lx-donecard .dcard, .lx .lx-donecard .dcard h4 { color: var(--ink-2); }
+.lx .lx-donecard .dc-h { color: var(--board-text); }
+.lx .lx-donecard .complete .mission-note { background: var(--board-2); border: 2px dashed var(--board-soft); border-radius: var(--r); padding: .6rem 1rem; }
+.lx .lx-donecard .modal-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .8rem; margin-top: .6rem; }
+.lx .lx-donecard .unlock-card { color: var(--ink); }
+.lx .lx-cast { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 2.5rem; padding-top: .4rem; }
+.lx .lx-cast .lx-char { animation: sd-breathe 3.4s ease-in-out infinite; }
+.lx .lx-cast .lx-stamp { position: absolute; top: 80%; left: 50%; z-index: 2; background: var(--receipt); font-size: 2rem; padding: .1rem .9rem; border-width: 5px; animation: lx-stamp .5s cubic-bezier(.2, 1.6, .4, 1) .2s both; }
+@keyframes lx-stamp { from { transform: translate(-50%, -50%) rotate(-14deg) scale(2.4); opacity: 0; } }
+
+/* ---------- small screens ---------- */
+@media (max-width: 980px) {
+  .lx .lx-bar { grid-template-columns: 1fr auto; }
+  .lx .lx-route { grid-column: 1 / -1; grid-row: 2; }
+  .lx .lesson-card.lx-card { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .lx .lx-foot { min-height: 0; }
+  .lx .lx-fig .lx-char { height: 7.5rem; }
+  .lx .lx-stage .tradeoff { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .lx .lx-route li span { display: none; }
+  .lx .lx-name b { font-size: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lx .lx-route li.now .dot::after, .lx .btn.yt-btn.pulse-btn, .lx .lx-cast .lx-char, .lx .lx-cast .lx-stamp { animation: none; }
+}
+
+/* quiz: the question is the big text, the heading becomes a small label */
+.lx[data-step="quiz"] .lx-ins h2 { font-size: 1.05rem; color: var(--ink-soft); }
+.lx[data-step="quiz"] .lx-say .bubble p { font-size: clamp(1.4rem, 2.1vw, 1.9rem); font-weight: 900; line-height: 1.5; color: var(--ink); }
+.lx[data-step="quiz"] .lx-ins h2 + .lx-say .lx-who { display: none; }
+/* the first step has nothing to go back to */
+.lx .lx-foot .lesson-nav .btn:disabled:not(#nx) { display: none; }
+/* the live demo fills the stage */
+.lx .lx-stage > #demo, .lx .lx-stage > #xdemo, .lx .lx-stage > #ctn { width: 100%; }
+/* the guided lesson's live slide: traffic buttons + crowd on the board */
+.lx .lx-stage .sl-seg, .lx .lx-stage .sl-stage { zoom: 1.25; }
+.lx .lx-stage .sl-seg { display: inline-flex; gap: .4rem; background: none; border: 0; }
+.lx .lx-stage .sl-seg button { font: inherit; font-weight: 900; color: var(--ink); background: var(--receipt); border: 2px solid #05070f; border-radius: 8px; padding: .3rem .9rem; box-shadow: 0 3px 0 #05070f; cursor: pointer; opacity: 1; }
+.lx .lx-stage .sl-seg button.on { background: var(--brand); }
+.lx .lx-stage .sl-seg button.hint { outline: 2px dashed var(--brand); outline-offset: 3px; }
