@@ -10,14 +10,15 @@ import type { ComponentCatalog, GraphEdge, GraphNode, Traffic } from '@/core'
 import { readJSON, usePersistedState, writeJSON } from '@/app/usePersistedState'
 import { spread } from './cards'
 import { DEFAULT_SIM, DEFAULT_TRAFFIC, MIXES, mixTraffic, type MixId, type SimSettings } from './traffic'
+import type { Sticky } from '@/features/board/types'
 
 export const KEY = 'sd2:playground'
 export const UI_KEY = 'sd2:playground:ui'
 const OLD_KEY = 'sd2:graph:playground'
 const OLD_SETTINGS_KEY = 'sd2:pg:settings'
 
-/** Notes and frames on the board; the legacy board owns their shape. */
-export type Sticky = Record<string, unknown>
+/** Notes and frames on the board (features/board owns their shape). */
+export type { Sticky }
 export interface BoardDesign {
   nodes: GraphNode[]
   edges: GraphEdge[]

@@ -18,7 +18,7 @@ npm run test:e2e:react    # نسخة React: كل شاشة بتتنقل بتخض�
 - **الشاشة بتتحسب «اتنقلت»** لما الـ specs بتاعتها تعدي على الـ target التاني (`react`) **من غير ما نغيّر سطر في الـ specs**.
 - **الوضع النهارده:**
   - `legacy`: الـ 28 test كلهم بيعدوا.
-  - `react`: الـ 28 كلهم بيعدوا (بعد الخطوة 5). الـ Playground اتنقل كله، والخطوة 6 اختيارية.
+  - `react`: الـ 28 كلهم بيعدوا. الـ Playground اتنقل كله، والبورد نفسها بقت React (الخطوة 6).
 
 ## العقد (Contract) اللي نسخة React لازم تحافظ عليه
 
@@ -40,7 +40,7 @@ npm run test:e2e:react    # نسخة React: كل شاشة بتتنقل بتخض�
 | 3 ✅ | **Library panel:** تاب الـ Use cases و«بورد فاضية»، وتاب المساعدة، وزرار Full screen | `features/playground/UseCases.tsx` | `usecases.spec` ما عدا الاتنين اللي محتاجين الـ simulation panel (بيخضّروا في 4 و5) |
 | 4 ✅ | **Simulation panel:** الـ traffic sliders والـ mix، والمقاييس، والـ verdict، والتكلفة، والملاحظات، والـ live وChaos | `features/playground/SimPanel.tsx` | كل «Playground: simulation» |
 | 5 ✅ | **Custom components modal + الحفظ والاسترجاع** (ومعاه زرار «اعمله؟» لما الـ search ما يلاقيش حاجة، وتعديل وحذف الـ custom) | `CustomComponentModal.tsx` و`usePlaygroundStore.ts` | custom + reload + search |
-| 6 | **Board بـ React حقيقي** (اختياري وبالتدريج): نستبدل الـ adapter بـ React (nodes كـ components، والـ edges بـ SVG، والـ pan والـ zoom). الـ specs بتضمن إن مفيش حاجة باظت | `features/board/*` | نفس الـ specs |
+| 6 ✅ | **Board بـ React حقيقي**: نستبدل الـ adapter بـ React (nodes كـ components، والـ edges بـ SVG، والـ pan والـ zoom). الـ specs بتضمن إن مفيش حاجة باظت | `features/board/*` | نفس الـ specs |
 
 بعد الـ Playground: Build levels، وبعدها Learn والدروس، وبعدها الـ v3 home والكوميك. كل شاشة تاخد page object وspecs الأول على `legacy`، وبعدين تتنقل.
 
@@ -115,3 +115,18 @@ npm run serve:legacy                              # النسخة الحالية 
 - **`LegacyBoard`** اتضاف عليه `setSelection` و`deleteSelected`.
 - **لسه مش موجود:** زرار «جولة سريعة» والمساعدة الصغيرة جنب التكلفة (مستنيين `SD.guide`).
 - **الـ tests:** e2e `react` بقى 28/28 (كان 24)، و`legacy` لسه 28/28، والـ unit tests 155/155. الـ build والـ lint نضاف.
+
+## الخطوة 6 خلصت: البورد بقت React
+- **`features/board/`** مبقاش فيه adapter. `board.js` القديم ما بقاش بيتحمّل في نسخة React خالص:
+  - `geometry.ts`: المقاسات، والـ snap، ومسارات الأسهم (`cardRoutes` و`orthoPath` و`edgePaths`). functions خالصة من غير DOM.
+  - `BoardController.ts`: الـ state كله (الـ nodes والـ edges والملاحظات والإطارات، والتحديد، والـ undo، والـ pan والـ zoom، والأداة) ومعاه الماوس والكيبورد. مش بيبني DOM: كل تغيير بيعمل `emit()`.
+  - `Board.tsx`: بيرسم من الـ controller عن طريق `useSyncExternalStore`. نفس الـ markup ونفس الـ classes القديمة، علشان `styles.css` يفضل شغال من غير تعديل، ونفس الـ `data-testid` (`board-node` و`board-edge`).
+  - `liveTraffic.ts`: الـ dots والـ particles على الـ `<canvas>`، برة React.
+  - `paletteDrag.ts`: السحب من الدرج للبورد.
+  - `types.ts`: `BoardApi`، وده نفس الـ interface اللي كان اسمه `LegacyBoard`. علشان كده الـ Playground ما اتغيرش غير في الـ imports.
+- **`legacySD.ts` اتشال.** الـ registry بقى `registry.ts`، وما بقاش فيه `globalThis.SD.COMP` ولا `SD.analyze`.
+- **`@legacy` لسه بيوصل لحاجتين بس:** الأيقونات والأصوات (`legacyHelpers.ts` بيحمّل `icons.js` و`sound.js`)، و`styles.css`. دول بيتنقلوا مع الشاشات الجاية.
+- **مش موجود في React لسه:** `run()` بتاعة الـ Build levels (الـ ramp والـ spike والـ chaos مع الـ HUD)، و`makeFocus`. الاتنين محتاجينهم لما الـ Build levels تتنقل. الـ `mode: 'mini'` و`tools: 'basic'` والـ tiles الصغيرة موجودين ومحدش بيستخدمهم لسه.
+- **فرقين صغيرين عن القديم:** زرار الـ 100% في الـ zoom بقى شغال (في القديم كان مش مربوط بحاجة)، والضغط على الـ zoom box ما بقاش بيبدأ تحديد بمربع.
+- **الـ tests:** e2e `react` لسه 28/28، و`legacy` لسه 28/28. اتضاف `test/parity.board.test.ts` (42 test): بيحمّل `board.js` القديم في Node VM وبيتأكد إن مسارات الأسهم هي هي حرف بحرف، في الـ cards وفي الـ tiles، على الـ 5 use cases و8 graphs عشوائية. الـ unit tests بقت 197/197، والـ build والـ lint نضاف.
+- **جربتها باليد كمان** (الـ e2e مش بيغطوها): التحديد بمربع، والسحب، وDuplicate، والحذف، وundo/redo، والملاحظات والكتابة فيها، والإطارات، والممحاة، والتوصيل بالسحب من الـ port، والـ zoom، وقايمة الاختصارات، والـ pins، والـ traffic وهو شغال.

@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { CATS, catOf } from '@/core'
 import { Icon } from '@/features/board/Icon'
-import { registry } from '@/features/board/legacySD'
+import { registry } from '@/features/board/registry'
 import { REAL, fmt, usdOf } from './pricing'
 
 const DEFAULT_TIP = 'اسحب component على الـ board. اسحب على الفاضي علشان تحدد كذا حاجة مرة واحدة. اضغط ? تشوف كل الاختصارات.'

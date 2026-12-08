@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { CATS, type BuiltinType, type CustomComponent } from '@/core'
 import { Icon } from '@/features/board/Icon'
-import { registry } from '@/features/board/legacySD'
+import { registry } from '@/features/board/registry'
 
 const CAT_VAR: Record<string, string> = { edge: '--accent', compute: '--primary', data: '--foreground', async: '--success' }
 
