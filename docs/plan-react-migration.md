@@ -7,7 +7,7 @@
 - نقدر بعدين نحط نفس الـ components في منصة Yehia Tech (Next.js) من غير ما نعيد كتابتها.
 
 ## الطريقة: نقل شاشة شاشة، والـ tests هي الحَكَم
-- **مفيش rewrite مرة واحدة.** النسخة الحالية (vanilla JS) فاضلة شغالة زي ما هي، ومشروع React في `web/` بيكبر جنبها.
+- **مفيش rewrite مرة واحدة.** النسخة الحالية (vanilla JS) فاضلة شغالة زي ما هي، في `legacy/`، ومشروع React في `web/` بيكبر جنبها.
 - **suite واحدة من الـ e2e tests بتشتغل على النسختين:**
 
 ```bash
@@ -29,7 +29,7 @@ npm run test:e2e:react    # نسخة React: كل شاشة بتتنقل بتخض�
 | **الـ hash routes:** `#/playground`، و`#/build/...`، و`#/learn` | `e2e/support/targets.ts` | اللينكات القديمة تفضل شغالة |
 | **بيانات الـ use cases والـ components:** ٥ use cases بنفس عدد الـ nodes والـ edges، و٩ components | `e2e/support/usecases.ts` | نفس المحتوى بالظبط |
 
-> لو حد غيّر الـ use cases أو ضاف component في `js/`، يحدّث `e2e/support/usecases.ts` معاه.
+> لو حد غيّر الـ use cases أو ضاف component في `legacy/js/`، يحدّث `e2e/support/usecases.ts` معاه.
 
 ## خطوات نقل الـ Playground
 
@@ -48,8 +48,8 @@ npm run test:e2e:react    # نسخة React: كل شاشة بتتنقل بتخض�
 - **`core/`** مفيهوش React ولا `window`: TypeScript خالص، ويشتغل على السيرفر أو في المتصفح.
 - **أي component بيلمس `window` أو `localStorage` أو الـ canvas** يبقى client component. أول سطر فيه `'use client'` لما نوصل للمنصة. والتخزين يتعمل من خلال hook واحد (`usePersistedState`) نقدر نبدّله بعدين بـ API المنصة.
 - **التنقل** من خلال `useHashRoute` بس. في Next.js بنبدّله بالـ router، والشاشات بتاخد `view` و`arg` كـ props.
-- **الـ CSS:** نبدأ بنقل `css/styles.css` زي ما هو (نفس الـ tokens). بعدين نقسمه CSS Modules لكل component، علشان ما يتعارضش مع CSS المنصة.
-- **الـ assets** بتفضل في `assets/`، وبتتخدم على نفس الـ URL `/assets/...`.
+- **الـ CSS:** نبدأ بنقل `legacy/css/styles.css` زي ما هو (نفس الـ tokens). بعدين نقسمه CSS Modules لكل component، علشان ما يتعارضش مع CSS المنصة.
+- **الـ assets** نسخة واحدة في `web/public/assets/`، وبتتخدم على نفس الـ URL `/assets/...` في النسختين (`legacy/assets` عبارة عن symlink ليها).
 
 ## إزاي تشغّل
 
@@ -70,5 +70,5 @@ npm run serve:legacy                              # النسخة الحالية 
 ## الخطوة 1 خلصت: `web/src/core/`
 - **الـ modules:** `types.ts` (الـ data model كله: `ComponentDef`، و`Graph`، و`Traffic`، و`Analysis`، و`Evaluation`، و`Level`، و`UseCase`...)، و`data.ts` (`BUILTIN_COMP`، و`PALETTE`، و`CATS`، و`catOf`)، و`custom.ts`، و`levels.ts`، و`usecases.ts`، و`engine.ts` (`analyze`، و`evaluate`، و`fullRun`، و`chaosVictim`، و`findSpofs`، و`practiceCtx`، و`TYPES`). وكله بيتصدّر من `@/core`.
 - **مفيش globals:** الـ engine بياخد الـ component catalog كـ parameter اختياري (الـ default هو الـ built-in). الـ custom components بقت `createCustomRegistry(storage)`، والـ storage أي حاجة فيها `getItem` و`setItem` (`window.localStorage` بتنفع زي ما هي). والمفتاح لسه `sd:custom`.
-- **الـ parity tests** (`npm --prefix web run test`): بتحمّل `js/data.js` و`js/engine.js` و`js/usecases.js` في Node VM، وبتقارن النتايج بالـ TS بالظبط (نفس الأرقام لآخر decimal، ونفس الـ warnings بالعربي حرف بحرف). بتغطي الـ 5 use cases (على الـ traffic والـ spike بتوعهم، ووقوع كل node، والـ chaos victim)، و18 graph متعملين باليد (فاضي، وclient بس، وسيرفر واحد متخنق، وcycles...)، والـ 7 Build levels بـ `fullRun`، والـ custom components. وكمان بتتأكد إن الـ use cases والـ components مطابقين لـ `e2e/support/usecases.ts`.
-- ملفات `js/` متغيرتش، والـ UI لسه مش بيستخدم الـ TS (ده في الخطوة 2).
+- **الـ parity tests** (`npm --prefix web run test`): بتحمّل `legacy/js/data.js` و`legacy/js/engine.js` و`legacy/js/usecases.js` في Node VM، وبتقارن النتايج بالـ TS بالظبط (نفس الأرقام لآخر decimal، ونفس الـ warnings بالعربي حرف بحرف). بتغطي الـ 5 use cases (على الـ traffic والـ spike بتوعهم، ووقوع كل node، والـ chaos victim)، و18 graph متعملين باليد (فاضي، وclient بس، وسيرفر واحد متخنق، وcycles...)، والـ 7 Build levels بـ `fullRun`، والـ custom components. وكمان بتتأكد إن الـ use cases والـ components مطابقين لـ `e2e/support/usecases.ts`.
+- ملفات `legacy/js/` متغيرتش، والـ UI لسه مش بيستخدم الـ TS (ده في الخطوة 2).

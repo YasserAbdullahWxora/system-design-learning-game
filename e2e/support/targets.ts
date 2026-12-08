@@ -13,7 +13,7 @@ const TARGETS: Record<TargetName, Target> = {
   legacy: {
     name: 'legacy',
     baseURL: 'http://localhost:4173',
-    serve: 'node e2e/support/serve.mjs 4173 .',
+    serve: 'node e2e/support/serve.mjs 4173 legacy',
     paths: { home: '/#/home', playground: '/#/playground', build: '/#/build', learn: '/#/learn' },
   },
   react: {

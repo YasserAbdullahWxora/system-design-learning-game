@@ -1,12 +1,12 @@
 /*
- * Loads the legacy vanilla-JS game logic (js/data.js, js/engine.js, js/usecases.js) into a Node VM, exactly as the
+ * Loads the legacy vanilla-JS game logic (legacy/js/data.js, legacy/js/engine.js, legacy/js/usecases.js) into a Node VM, exactly as the
  * browser would (IIFEs attaching to globalThis.SD), with a stub localStorage. Used only by the parity tests.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
-const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const ROOT = fileURLToPath(new URL('../../legacy/', import.meta.url));
 const FILES = ['js/data.js', 'js/engine.js', 'js/usecases.js'];
 
 export class MemoryStorage {

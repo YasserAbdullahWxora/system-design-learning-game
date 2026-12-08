@@ -3,23 +3,15 @@
   "configurations": [
     {
       "name": "game",
-      "runtimeExecutable": "py",
-      "runtimeArgs": [
-        "-m",
-        "http.server",
-        "8765"
-      ],
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["e2e/support/serve.mjs", "8765", "legacy"],
       "port": 8765
     },
     {
-      "name": "game-python3",
-      "runtimeExecutable": "python3",
-      "runtimeArgs": [
-        "-m",
-        "http.server",
-        "8765"
-      ],
-      "port": 8765
+      "name": "web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "web", "run", "dev", "--", "--port", "5173", "--strictPort"],
+      "port": 5173
     }
   ]
 }

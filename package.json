@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "serve:legacy": "node e2e/support/serve.mjs 4173 .",
+    "serve:legacy": "node e2e/support/serve.mjs 4173 legacy",
     "test:e2e": "playwright test",
     "test:e2e:legacy": "E2E_TARGET=legacy playwright test",
     "test:e2e:react": "E2E_TARGET=react playwright test",

@@ -1,11 +1,23 @@
 # System Design Game
 
-Static project (HTML + CSS + JavaScript, no build step). Open `index.html` in a browser.
+The game is being migrated from vanilla JS to React, one screen at a time. Both live in this repo:
+
+```
+legacy/        the current vanilla-JS game (HTML + CSS + JS, no build step): index.html, theme.html, css/, js/, v1/, v3/
+  assets ->    symlink to web/public/assets (one copy of the art for both versions)
+web/           the React port (Vite + React + TypeScript): src/core (game logic), src/features (screens), public/assets (art)
+e2e/           one Playwright suite that runs against both versions
+docs/          plans, research, specs
+```
+
+Run the legacy game with `npm run serve:legacy` (http://localhost:4173) or open `legacy/index.html` directly. Run React with `npm --prefix web run dev`.
+
+## Legacy game (`legacy/`)
 
 - `?dev` at the end of the URL (e.g. `index.html?dev`) unlocks every lesson, level and component for testing.
 - Progress is saved in `localStorage` (`sd:*` keys).
 
-## Structure
+### Files (paths inside `legacy/`)
 
 | File | Purpose |
 |---|---|
@@ -21,7 +33,7 @@ Static project (HTML + CSS + JavaScript, no build step). Open `index.html` in a 
 
 Board toolbox (Build + Playground, tldraw-style): V select, H hand, C connect, R rectangle/frame (drag to draw, double-click the title to name it, corner handle resizes), T note, E eraser (or 1-6), Ctrl+Z / Ctrl+Shift+Z undo/redo, Ctrl+D duplicate, Delete, Shift+1 fit, `?` shortcuts. Drag on empty canvas = box select (Shift adds), selected items move/delete/duplicate together, Ctrl+A, arrow keys nudge. Zoom: Ctrl+wheel / pinch, `+` `-`, Shift+0. Playground only: plain wheel pans, `F` full screen. Custom components belong to one fixed category (`SD.CATS` in `data.js`) and behave like one of its built-in types in the engine.
 
-## Learn path (Version 2)
+### Learn path (Version 2)
 
 Each lesson starts from a requirement ("reads are heavy", "users are far") and teaches the pattern that satisfies it.
 
@@ -36,12 +48,12 @@ Build levels follow the student order: MVP, Cache, CDN, Load Balancer, Scale x10
 | `js/icons.js` | Inline SVG icons + mascot |
 | `js/app.js` | Router, header, progress, home |
 
-## Versions
+### Versions
 
 - `v1/` is a frozen copy of the original game (as of 2026-11-15). Open `v1/index.html`.
-- The repo root is **Version 2** (onboarding v2, see `docs/plan-onboarding-v2.md`). It uses `sd2:*` localStorage keys, so its progress is separate from v1 (`sd:*`). Theme, sound and Test Mode are shared.
+- `legacy/` itself is **Version 2** (onboarding v2, see `docs/plan-onboarding-v2.md`). It uses `sd2:*` localStorage keys, so its progress is separate from v1 (`sd:*`). Theme, sound and Test Mode are shared.
 - Switch from the header dropdown (mode / version / admin). `SD.VERSIONS` in `js/app.js` is the registry.
-- `assets/companion/*.webp` are the Yehia Tech companion figures (for the v2 guide character and the work simulation).
+- `web/public/assets/companion/*.webp` (also reachable as `legacy/assets/...`) are the Yehia Tech companion figures (for the v2 guide character and the work simulation).
 
 ## E2E tests and the React migration
 

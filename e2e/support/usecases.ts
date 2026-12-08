@@ -1,4 +1,4 @@
-/* Expected use cases (snapshot of js/usecases.js). The React port must ship the same five. */
+/* Expected use cases (snapshot of legacy/js/usecases.js). The React port must ship the same five. */
 export const USE_CASES = [
   { id: 'blog', title: 'مدونة بسيطة', en: 'Simple Blog (MVP)', level: 'سهل', nodes: 3, edges: 2, types: ['client', 'app', 'db'] },
   { id: 'shortener', title: 'تقصير اللينكات', en: 'URL Shortener', level: 'متوسط', nodes: 9, edges: 15, types: ['client', 'lb', 'app', 'cache', 'db', 'replica'] },
