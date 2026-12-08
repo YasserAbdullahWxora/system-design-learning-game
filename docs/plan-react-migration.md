@@ -66,3 +66,9 @@ npm run serve:legacy                              # النسخة الحالية 
 - `data-testid` اتضافت في `js/playground.js` و`js/board.js` (ومعاها `data-type` على الـ node). مفيش أي تغيير في السلوك.
 - Playwright: `playwright.config.ts`، و`e2e/support/*` (targets وfixtures وstatic server)، و`e2e/pages/playground.ts`، و3 spec files فيهم 28 test.
 - scaffold لـ React في `web/` (Vite وReact 19 وTypeScript)، فيه hash router وshell للـ Playground.
+
+## الخطوة 1 خلصت: `web/src/core/`
+- **الـ modules:** `types.ts` (الـ data model كله: `ComponentDef`، و`Graph`، و`Traffic`، و`Analysis`، و`Evaluation`، و`Level`، و`UseCase`...)، و`data.ts` (`BUILTIN_COMP`، و`PALETTE`، و`CATS`، و`catOf`)، و`custom.ts`، و`levels.ts`، و`usecases.ts`، و`engine.ts` (`analyze`، و`evaluate`، و`fullRun`، و`chaosVictim`، و`findSpofs`، و`practiceCtx`، و`TYPES`). وكله بيتصدّر من `@/core`.
+- **مفيش globals:** الـ engine بياخد الـ component catalog كـ parameter اختياري (الـ default هو الـ built-in). الـ custom components بقت `createCustomRegistry(storage)`، والـ storage أي حاجة فيها `getItem` و`setItem` (`window.localStorage` بتنفع زي ما هي). والمفتاح لسه `sd:custom`.
+- **الـ parity tests** (`npm --prefix web run test`): بتحمّل `js/data.js` و`js/engine.js` و`js/usecases.js` في Node VM، وبتقارن النتايج بالـ TS بالظبط (نفس الأرقام لآخر decimal، ونفس الـ warnings بالعربي حرف بحرف). بتغطي الـ 5 use cases (على الـ traffic والـ spike بتوعهم، ووقوع كل node، والـ chaos victim)، و18 graph متعملين باليد (فاضي، وclient بس، وسيرفر واحد متخنق، وcycles...)، والـ 7 Build levels بـ `fullRun`، والـ custom components. وكمان بتتأكد إن الـ use cases والـ components مطابقين لـ `e2e/support/usecases.ts`.
+- ملفات `js/` متغيرتش، والـ UI لسه مش بيستخدم الـ TS (ده في الخطوة 2).
