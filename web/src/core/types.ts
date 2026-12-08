@@ -1,0 +1,266 @@
+/*
+ * Typed data model for the game's pure logic. Framework-free: no React, no DOM, no globals.
+ * Mirrors the shapes the legacy vanilla-JS files (js/data.js, js/engine.js, js/usecases.js) use.
+ */
+
+/** Built-in component type ids. Custom components get generated ids (e.g. "xk3j9a2b"). */
+export type BuiltinType = 'client' | 'cdn' | 'lb' | 'app' | 'cache' | 'db' | 'replica' | 'queue' | 'worker' | 'storage';
+export type ComponentType = BuiltinType | (string & {});
+
+/** Color strip on the board. */
+export type ColorCat = 'edge' | 'compute' | 'data' | 'async';
+
+export interface ComponentDef {
+  label: string;
+  en: string;
+  /** Dollars. */
+  cost: number;
+  /** Person-days to build (custom components have none). */
+  days?: number;
+  /** Units/sec the component can handle. */
+  cap: number;
+  icon: string;
+  cat: ColorCat;
+  fixed?: boolean;
+  /** Build level id that unlocks it (null = always available). */
+  unlock: string | null;
+  desc: string;
+  con?: string;
+  /** Custom components only: the built-in type it behaves like in the simulation. */
+  base?: BuiltinType;
+  catId?: CategoryId;
+  custom?: true;
+}
+
+export type ComponentCatalog = Record<string, ComponentDef>;
+
+export type CategoryId = 'network' | 'compute' | 'database' | 'cache' | 'messaging' | 'storage';
+
+export interface Category {
+  id: CategoryId;
+  label: string;
+  ar: string;
+  cat: ColorCat;
+  bases: BuiltinType[];
+}
+
+/** A user-defined component as saved in storage under `sd:custom`. */
+export interface CustomComponent {
+  id?: string;
+  label: string;
+  catId: CategoryId;
+  base: BuiltinType;
+  cap: number;
+  cost: number;
+  desc?: string;
+}
+
+/* ---------- graph ---------- */
+
+export interface GraphNode {
+  id: string;
+  type: ComponentType;
+  x?: number;
+  y?: number;
+}
+
+export interface GraphEdge {
+  from: string;
+  to: string;
+}
+
+export type TrafficType = 'static' | 'read' | 'write' | 'upload';
+
+/** Requests per second, by kind. */
+export type Traffic = Record<TrafficType, number>;
+
+export interface Graph {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  traffic: Traffic;
+  farMs?: number;
+}
+
+/* ---------- engine output ---------- */
+
+export interface AnalyzeOptions {
+  dead?: Set<string>;
+  mult?: number;
+}
+
+/** A node as the engine sees it: `type` is the behavior (custom → base), `kind` is the real catalog type. */
+export interface SimNode extends GraphNode {
+  kind: ComponentType;
+}
+
+export type FlowAction =
+  | { f: number; act: 'fwd'; to: string }
+  | { f: number; act: 'fail'; why: string }
+  | { f: number; act: 'finish'; hit?: 'cdn' | 'cache'; origin?: boolean; async?: string[] };
+
+export interface TraversalStats {
+  units: Record<string, number>;
+  load: Record<string, Traffic>;
+  total: number;
+  okMass: number;
+  latMass: number;
+  typeTot: Traffic;
+  typeOk: Traffic;
+  fails: Record<string, number>;
+  hits: { cdn: number; cache: number };
+  staticAtApp: number;
+  uploadViaQueue: number;
+  readOffloaded: number;
+  edge: Record<string, never>;
+}
+
+export interface Analysis {
+  success: number;
+  latency: number;
+  util: Record<string, number>;
+  units: Record<string, number>;
+  load: Record<string, Traffic>;
+  nsurv: Record<string, number>;
+  typeSuccess: Traffic;
+  maxUtil: number;
+  bottleneck: string | null;
+  headroom: number;
+  asyncOk: boolean;
+  fails: Record<string, number>;
+  stats: TraversalStats;
+  traffic: Traffic;
+  /** Per-node routing decision, used by the visual simulation sampler. */
+  resolve: (n: { id: string; type?: ComponentType }, type: TrafficType, parent?: string | null) => FlowAction[];
+  dead: Set<string>;
+}
+
+export type Severity = 'bad' | 'warn' | 'info';
+
+export interface Warning {
+  sev: Severity;
+  ids: string[];
+  text: string;
+}
+
+export interface Concern {
+  key: 'data' | 'static' | 'upload' | 'reads';
+  ok: boolean;
+}
+
+export interface GoalResult {
+  id: string;
+  label: string;
+  ok: boolean;
+  value: string | number;
+}
+
+export interface Evaluation {
+  performance: number;
+  scalability: number;
+  availability: number;
+  soc: number;
+  maintainability: number;
+  complexity: number;
+  cost: number;
+  buildDays: number;
+  spof: number;
+  spofIds: string[];
+  warnings: Warning[];
+  concerns: Concern[];
+  base: Analysis;
+  peak: Analysis;
+  success: number;
+  counts: Record<string, number>;
+  dbUtil: number;
+  staticOffload: number;
+  goals: GoalResult[];
+  goalsMet: boolean;
+  /* set by fullRun */
+  victim?: string | null;
+  chaos?: Analysis | null;
+  stars?: boolean[];
+  starCount?: number;
+}
+
+export interface FullRun extends Evaluation {
+  victim: string | null;
+  chaos: Analysis | null;
+  stars: boolean[];
+  starCount: number;
+}
+
+/* ---------- levels & use cases ---------- */
+
+export interface Goal {
+  id: string;
+  label: string;
+  test: (m: Evaluation) => boolean;
+  show: (m: Evaluation) => string | number;
+}
+
+export interface Star {
+  label: string;
+  test: (m: Evaluation) => boolean | null | undefined;
+}
+
+/** The subset of a level `evaluate` reads. The Playground passes `{ goals: [], stars: [], spike }`. */
+export interface EvalLevel {
+  goals?: Goal[];
+  stars?: Star[];
+  spike?: number;
+  overAt?: number;
+}
+
+export interface RunLevel extends EvalLevel {
+  stars: Star[];
+  chaos?: boolean;
+  chaosType?: ComponentType;
+}
+
+export interface Solution {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
+export interface Level extends RunLevel {
+  id: string;
+  n: number;
+  title: string;
+  sub: string;
+  story: string;
+  traffic: Traffic;
+  spike: number;
+  chaos: boolean;
+  farMs: number;
+  budget: number;
+  deadlineDays?: number;
+  overAt: number;
+  requires: string[];
+  goals: Goal[];
+  stars: Star[];
+  hints: string[];
+  solution: Solution;
+  lesson: string;
+}
+
+export interface UseCase {
+  id: string;
+  title: string;
+  en: string;
+  level: string;
+  desc: string;
+  points: string[];
+  traffic: Traffic;
+  farMs: number;
+  spike: number;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
+/* ---------- storage ---------- */
+
+/** Minimal key/value storage. `window.localStorage` satisfies it; core never touches it directly. */
+export interface KeyValueStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
