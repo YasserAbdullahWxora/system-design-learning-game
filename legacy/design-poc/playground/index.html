@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playground design POC</title>
+<style>
+@font-face { font-family: 'Cairo'; src: url(../../assets/story/fonts/Cairo-Medium.ttf); font-weight: 500; }
+@font-face { font-family: 'Cairo'; src: url(../../assets/story/fonts/Cairo-Bold.ttf); font-weight: 700; }
+@font-face { font-family: 'Cairo'; src: url(../../assets/story/fonts/Cairo-Black.ttf); font-weight: 900; }
+@font-face { font-family: 'JBM'; src: url(../../assets/story/fonts/jetbrains-mono-latin-700.woff2); font-weight: 700; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: 'Cairo', system-ui, sans-serif; display: flex; flex-direction: column; background: #e9e4d8; color: #141226; }
+
+/* ---------- POC chrome (not part of the design) ---------- */
+.poc-bar { display: flex; gap: 14px; align-items: center; padding: 8px 14px; background: #141226; color: #fff; flex-wrap: wrap; font-size: 13px; z-index: 20; }
+.poc-bar b { font-weight: 900; }
+.seg { display: inline-flex; border: 1px solid #ffffff33; border-radius: 8px; overflow: hidden; }
+.seg button { background: transparent; color: #cfd3e6; border: 0; padding: 5px 11px; font: inherit; font-weight: 700; cursor: pointer; }
+.seg button.on { background: #ffc91f; color: #141226; }
+.poc-bar label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+.poc-bar .hint { opacity: .6; margin-inline-start: auto; }
+
+/* ---------- canvas (shared) ---------- */
+.stage { position: relative; flex: 1; overflow: hidden; direction: ltr; }
+.world { position: absolute; inset: 0; transform-origin: 0 0; }
+svg.edges { position: absolute; inset: 0; width: 3000px; height: 2000px; overflow: visible; pointer-events: none; }
+.node { position: absolute; direction: rtl; user-select: none; cursor: grab; }
+.node:active { cursor: grabbing; }
+.node .ic { flex: none; }
+.edge { fill: none; transition: opacity .15s, stroke .15s; }
+.flowing .edge.flow { animation: dash 0.9s linear infinite; }
+@keyframes dash { to { stroke-dashoffset: -24; } }
+.stage.focus .edge:not(.hl), .stage.focus .ehead:not(.hl) { opacity: .12; }
+.stage.focus .node:not(.hl) { opacity: .45; }
+.ulabel { font-family: 'JBM', monospace; }
+
+/* ============================================================
+   A. Ink & Paper — refined version of today's brand
+   ============================================================ */
+.t-ink .stage { background: #fbf7ec; background-image: radial-gradient(#14122622 1.2px, transparent 1.3px); background-size: 24px 24px; }
+.t-ink .node {
+  width: 168px; height: 60px; background: #fffdf6; border: 2.5px solid #141226; border-radius: 10px; box-shadow: 0 4px 0 #141226;
+  display: flex; align-items: center; gap: 10px; padding: 0 8px 0 12px; transition: transform .12s, box-shadow .12s;
+}
+.t-ink .node:hover { transform: translateY(-2px); box-shadow: 0 6px 0 #141226; }
+.t-ink .node .tile { width: 40px; height: 40px; border-radius: 8px; border: 2px solid #141226; display: grid; place-items: center; background: var(--c); color: #141226; flex: none; }
+.t-ink .node, .t-soft .node { white-space: nowrap; }
+.t-ink .node .txt { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.t-ink .node .ar { font-weight: 900; font-size: 14px; }
+.t-ink .node .en { font-family: 'JBM', monospace; font-size: 10px; color: #6b6577; letter-spacing: .02em; text-transform: uppercase; }
+.t-ink .node .util { position: absolute; left: 10px; right: 10px; bottom: -11px; height: 6px; border: 1.5px solid #141226; border-radius: 4px; background: #fff; overflow: hidden; }
+.t-ink .node .util i { display: block; height: 100%; background: var(--u); }
+.t-ink .node.sel { outline: 3px solid #4f6bff; outline-offset: 4px; }
+.t-ink .node.spof::after { content: 'SPOF'; position: absolute; top: -11px; left: -8px; background: #e8553a; color: #fff; font: 700 10px 'JBM'; padding: 1px 6px; border: 2px solid #141226; border-radius: 5px; }
+.t-ink .node.over { box-shadow: 0 4px 0 #e8553a; border-color: #e8553a; animation: shake .5s infinite; }
+.t-ink .port { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #fffdf6; border: 2px solid #141226; top: 50%; margin-top: -5px; }
+.t-ink .port.l { left: -6px; } .t-ink .port.r { right: -6px; }
+.t-ink .edge { stroke: #141226; stroke-width: 2; }
+.t-ink .flowing .edge.flow { stroke-dasharray: 8 4; }
+.t-ink .edge.hl { stroke: #4f6bff; stroke-width: 2.5; }
+.t-ink .ehead { fill: #141226; } .t-ink .ehead.hl { fill: #4f6bff; }
+.t-ink { --edge: #ffc91f; --compute: #b9a8ff; --data: #8fe3d8; --async: #c9ef6b; }
+
+/* ============================================================
+   B. Dispatch board — the dark "rush hour" metro map
+   ============================================================ */
+.t-metro .stage { background: #161d33; background-image: linear-gradient(#ffffff0d 1px, transparent 1px), linear-gradient(90deg, #ffffff0d 1px, transparent 1px); background-size: 32px 32px; }
+.t-metro .node {
+  width: 176px; height: 58px; background: #1f2945; white-space: nowrap; border: 2px solid var(--c); border-radius: 29px; color: #e9ecf7;
+  display: flex; align-items: center; gap: 10px; padding: 0 6px 0 16px; box-shadow: 0 5px 0 #05070f, 0 0 0 4px #161d33;
+}
+.t-metro .node .tile { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #0d1222; flex: none; }
+.t-metro .node .txt { display: flex; flex-direction: column; line-height: 1.15; }
+.t-metro .node .ar { font-weight: 700; font-size: 14px; }
+.t-metro .node .en { font-family: 'JBM', monospace; font-size: 10px; color: #8f98b8; text-transform: uppercase; }
+.t-metro .node .util { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); font: 700 10px 'JBM'; color: #0d1222; background: var(--u); padding: 0 7px; border-radius: 9px; line-height: 16px; }
+.t-metro .node .util i { display: none; }
+.t-metro .node.sel { box-shadow: 0 5px 0 #05070f, 0 0 0 4px #161d33, 0 0 0 7px #ffc91f; }
+.t-metro .node.spof::after { content: 'SPOF'; position: absolute; top: -10px; left: 14px; background: #ff4d4d; color: #fff; font: 700 10px 'JBM'; padding: 1px 7px; border-radius: 10px; }
+.t-metro .node.over { border-color: #ff4d4d; box-shadow: 0 5px 0 #05070f, 0 0 22px #ff4d4d88; animation: shake .5s infinite; }
+.t-metro .port { display: none; }
+.t-metro .edge { stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.t-metro .flowing .edge.flow { stroke-dasharray: 2 10; stroke-width: 4; }
+.t-metro .edge.hl { stroke-width: 5; filter: drop-shadow(0 0 4px currentColor); }
+.t-metro .ehead { display: none; }
+.t-metro .stop { fill: #161d33; stroke-width: 3; }
+.t-metro { --edge: #ff8a3d; --compute: #8b6bff; --data: #19b5a5; --async: #b6e33d; --client: #3db8f5; --lb: #4f6bff; --cache: #ff5fa2; }
+
+/* ============================================================
+   C. Soft whiteboard — clean, modern, low noise
+   ============================================================ */
+.t-soft { background: #f4f4f6; }
+.t-soft .stage { background: #fafafa; background-image: radial-gradient(#00000017 1px, transparent 1.2px); background-size: 20px 20px; }
+.t-soft .node {
+  width: 172px; height: 64px; background: #fff; border: 1px solid #e4e4ea; border-radius: 14px; color: #1d1b26;
+  display: flex; align-items: center; gap: 12px; padding: 0 10px 0 12px;
+  box-shadow: 0 1px 2px #0000000d, 0 4px 14px #0000000f; transition: box-shadow .15s, border-color .15s;
+}
+.t-soft .node:hover { border-color: #c9c9d4; box-shadow: 0 2px 4px #00000012, 0 10px 24px #00000014; }
+.t-soft .node .tile { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--c); color: var(--ci); flex: none; }
+.t-soft .node .txt { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.t-soft .node .ar { font-weight: 700; font-size: 14px; }
+.t-soft .node .en { font-size: 11px; color: #8a8797; font-family: system-ui, sans-serif; }
+.t-soft .node .util { position: absolute; left: 12px; right: 12px; bottom: 6px; height: 3px; border-radius: 3px; background: #efeff3; overflow: hidden; }
+.t-soft .node .util i { display: block; height: 100%; background: var(--u); border-radius: 3px; }
+.t-soft .node.sel { border-color: #5b6cff; box-shadow: 0 0 0 3px #5b6cff33, 0 4px 14px #0000000f; }
+.t-soft .node.spof::after { content: 'SPOF'; position: absolute; top: -9px; left: 12px; background: #fff1ee; color: #d4452a; border: 1px solid #f5c2b6; font: 700 10px system-ui; padding: 1px 7px; border-radius: 10px; }
+.t-soft .node.over { border-color: #f08a76; box-shadow: 0 0 0 3px #f08a7633; }
+.t-soft .port { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: #fff; border: 1.5px solid #b5b3c2; top: 50%; margin-top: -4px; opacity: 0; transition: opacity .15s; }
+.t-soft .node:hover .port, .t-soft .node.sel .port { opacity: 1; }
+.t-soft .port.l { left: -5px; } .t-soft .port.r { right: -5px; }
+.t-soft .edge { stroke: #b9b7c6; stroke-width: 1.6; }
+.t-soft .flowing .edge.flow { stroke-dasharray: 5 7; stroke: #9a98ad; }
+.t-soft .edge.hl { stroke: #5b6cff; stroke-width: 2; }
+.t-soft .ehead { fill: none; stroke: #b9b7c6; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.t-soft .ehead.hl { stroke: #5b6cff; }
+.t-soft { --edge: #fff4d6; --edge-i: #b7860b; --compute: #ece8ff; --compute-i: #5b45d6; --data: #dcf5f1; --data-i: #0f8577; --async: #eef8d8; --async-i: #5c8a0c; }
+
+@keyframes shake { 0%,100% { translate: 0 0; } 25% { translate: -1.5px 0; } 75% { translate: 1.5px 0; } }
+
+/* legend */
+.legend { position: absolute; bottom: 14px; left: 14px; direction: rtl; font-size: 12px; padding: 10px 12px; border-radius: 10px; display: grid; gap: 4px; max-width: 280px; z-index: 5; }
+.t-ink .legend { background: #fffdf6; border: 2px solid #141226; box-shadow: 0 3px 0 #141226; }
+.t-metro .legend { background: #1f2945; color: #e9ecf7; border: 1px solid #ffffff22; }
+.t-soft .legend { background: #fff; border: 1px solid #e4e4ea; box-shadow: 0 4px 14px #0000000f; }
+.legend b { font-weight: 900; font-size: 13px; }
+</style>
+</head>
+<body class="t-ink">
+<div class="poc-bar">
+  <b>Playground POC</b>
+  <span>الثيم</span>
+  <div class="seg" id="theme">
+    <button data-v="ink" class="on">A · Ink &amp; Paper</button>
+    <button data-v="metro">B · Dispatch Board</button>
+    <button data-v="soft">C · Soft Whiteboard</button>
+  </div>
+  <span>الأسهم</span>
+  <div class="seg" id="route">
+    <button data-v="auto" class="on">حسب الثيم</button>
+    <button data-v="ortho">زوايا</button>
+    <button data-v="curve">منحنيات</button>
+    <button data-v="straight">مستقيمة (الحالي)</button>
+  </div>
+  <label><input type="checkbox" id="flow"> traffic شغال</label>
+  <span class="hint">اسحب أي component · عدّي بالماوس عشان تشوف توصيلاته</span>
+</div>
+<div class="stage" id="stage">
+  <div class="world" id="world"><svg class="edges" id="edges"></svg></div>
+  <div class="legend" id="legend"></div>
+</div>
+
+<script src="../../js/icons.js"></script>
+<script>
+const SD = globalThis.SD;
+const COMP = {
+  client: { ar: 'المستخدم', en: 'Client', icon: 'user', cat: 'edge', k: 'client' },
+  cdn: { ar: 'CDN', en: 'Edge cache', icon: 'globe', cat: 'edge', k: 'cdn' },
+  lb: { ar: 'Load Balancer', en: 'L7 balancer', icon: 'lb', cat: 'edge', k: 'lb' },
+  app: { ar: 'App Server', en: 'Compute', icon: 'app', cat: 'compute', k: 'compute' },
+  cache: { ar: 'Cache', en: 'Redis', icon: 'cache', cat: 'data', k: 'cache' },
+  db: { ar: 'Database', en: 'Primary', icon: 'db', cat: 'data', k: 'data' },
+  replica: { ar: 'Read Replica', en: 'Read only', icon: 'replica', cat: 'data', k: 'data' },
+  queue: { ar: 'Queue', en: 'Async', icon: 'queue', cat: 'async', k: 'async' },
+  worker: { ar: 'Worker', en: 'Background job', icon: 'worker', cat: 'async', k: 'async' },
+  storage: { ar: 'Object Storage', en: 'S3 / GCS', icon: 'storage', cat: 'data', k: 'data' },
+};
+/* The "Social Feed" use case from js/usecases.js, re-laid out left→right for wider cards. */
+const nodes = [
+  ['client', 'client', 40, 330], ['cdn1', 'cdn', 280, 70], ['l1', 'lb', 280, 420],
+  ['a1', 'app', 520, 200], ['a2', 'app', 520, 300], ['a3', 'app', 520, 400], ['a4', 'app', 520, 500],
+  ['c1', 'cache', 790, 200], ['d1', 'db', 1060, 260], ['r1', 'replica', 1060, 130],
+  ['q1', 'queue', 790, 560], ['w1', 'worker', 1060, 500], ['w2', 'worker', 1060, 620], ['s1', 'storage', 1330, 330],
+].map(([id, type, x, y]) => ({ id, type, x, y }));
+const apps = ['a1', 'a2', 'a3', 'a4'];
+const edges = [['client', 'cdn1'], ['client', 'l1'], ['cdn1', 's1'], ...apps.map((a) => ['l1', a]),
+  ...apps.flatMap((a) => [[a, 'c1'], [a, 'd1'], [a, 'q1']]), ['c1', 'd1'], ['c1', 'r1'], ['q1', 'w1'], ['q1', 'w2'], ['w1', 's1'], ['w2', 's1']]
+  .map(([from, to]) => ({ from, to }));
+const util = { cdn1: .3, l1: .45, a1: .62, a2: 1.1, a3: .7, a4: .55, c1: .8, d1: .58, r1: .35, q1: .2, w1: .9, w2: .85, s1: .4 };
+const state = { sel: 'a1', spof: new Set(['c1', 'l1']), over: new Set(['a2']) };
+
+const SIZE = { ink: [168, 60], metro: [176, 58], soft: [172, 64] };
+const DEFAULT_ROUTE = { ink: 'ortho', metro: 'ortho', soft: 'curve' };
+let theme = 'ink', route = 'auto';
+const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
+const world = document.getElementById('world'), svg = document.getElementById('edges'), stage = document.getElementById('stage');
+const cssVar = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
+const uColor = (u) => (u > 1.02 ? '#ff4d4d' : u > 0.75 ? '#ffb020' : '#2bd47d');
+
+function renderNodes() {
+  world.querySelectorAll('.node').forEach((n) => n.remove());
+  nodes.forEach((n) => {
+    const d = COMP[n.type];
+    const el = document.createElement('div');
+    el.className = 'node' + (state.sel === n.id ? ' sel' : '') + (state.spof.has(n.id) ? ' spof' : '') + (state.over.has(n.id) ? ' over' : '');
+    el.dataset.id = n.id;
+    const u = util[n.id];
+    const varC = theme === 'metro' ? (cssVar('--' + d.k) || cssVar('--' + d.cat)) : cssVar('--' + d.cat);
+    el.style.setProperty('--c', varC);
+    el.style.setProperty('--ci', cssVar('--' + d.cat + '-i'));
+    if (u != null) el.style.setProperty('--u', uColor(u));
+    el.innerHTML = '<div class="tile">' + SD.icon(d.icon, theme === 'soft' ? 20 : 22) + '</div>' +
+      '<div class="txt"><span class="ar">' + d.ar + '</span><span class="en">' + d.en + '</span></div>' +
+      (u != null ? '<div class="util ulabel"><i style="width:' + Math.min(u, 1) * 100 + '%"></i>' + (theme === 'metro' ? Math.round(u * 100) + '%' : '') + '</div>' : '') +
+      '<span class="port l"></span><span class="port r"></span>';
+    el.style.left = n.x + 'px'; el.style.top = n.y + 'px';
+    world.appendChild(el);
+    drag(el, n);
+    el.addEventListener('mouseenter', () => focus(n.id));
+    el.addEventListener('mouseleave', () => focus(null));
+  });
+}
+
+/* ---- edge geometry ---- */
+function sides(e) {
+  const [w, h] = SIZE[theme];
+  const a = byId[e.from], b = byId[e.to];
+  const fwd = b.x >= a.x + w * 0.6, back = b.x + w * 0.6 <= a.x;
+  if (fwd) return ['r', 'l']; if (back) return ['l', 'r'];
+  return b.y > a.y ? ['b', 't'] : ['t', 'b'];
+}
+/* Spread the edges that leave/enter the same side so they don't all meet in one point. */
+function layoutPorts() {
+  const [w, h] = SIZE[theme];
+  const groups = {};
+  edges.forEach((e) => {
+    const [sa, sb] = sides(e);
+    e.sa = sa; e.sb = sb;
+    (groups[e.from + sa] = groups[e.from + sa] || []).push([e, 'a']);
+    (groups[e.to + sb] = groups[e.to + sb] || []).push([e, 'b']);
+  });
+  Object.values(groups).forEach((list) => {
+    const vertical = list[0][1] === 'a' ? 'lr'.includes(list[0][0].sa) : 'lr'.includes(list[0][0].sb);
+    list.sort((p, q) => {
+      const o = (x) => byId[x[1] === 'a' ? x[0].to : x[0].from];
+      return vertical ? o(p).y - o(q).y : o(p).x - o(q).x;
+    });
+    const span = (vertical ? h : w) * 0.55, step = list.length > 1 ? span / (list.length - 1) : 0;
+    list.forEach(([e, end], i) => {
+      const off = list.length > 1 ? -span / 2 + i * step : 0;
+      const n = byId[end === 'a' ? e.from : e.to], s = end === 'a' ? e.sa : e.sb;
+      const p = s === 'r' ? [n.x + w, n.y + h / 2 + off] : s === 'l' ? [n.x, n.y + h / 2 + off]
+        : s === 'b' ? [n.x + w / 2 + off, n.y + h] : [n.x + w / 2 + off, n.y];
+      e[end] = p;
+    });
+  });
+}
+const DIR = { r: [1, 0], l: [-1, 0], b: [0, 1], t: [0, -1] };
+function pathFor(e, mode, gap) {
+  const [x1, y1] = e.a; let [x2, y2] = e.b;
+  const din = DIR[e.sb]; x2 += din[0] * gap; y2 += din[1] * gap; // stop short of the card for the arrowhead
+  if (mode === 'straight') return 'M' + x1 + ' ' + y1 + 'L' + x2 + ' ' + y2;
+  const horiz = 'lr'.includes(e.sa);
+  if (mode === 'curve') {
+    const k = Math.max(40, (horiz ? Math.abs(x2 - x1) : Math.abs(y2 - y1)) * 0.5);
+    const da = DIR[e.sa];
+    return 'M' + x1 + ' ' + y1 + 'C' + (x1 + da[0] * k) + ' ' + (y1 + da[1] * k) + ',' + (x2 + din[0] * k) + ' ' + (y2 + din[1] * k) + ',' + x2 + ' ' + y2;
+  }
+  // orthogonal with rounded corners; the bend sits close to the busier end so fan-ins merge into one trunk
+  const inDeg = edges.filter((x) => x.to === e.to).length, outDeg = edges.filter((x) => x.from === e.from).length;
+  if (horiz) {
+    const dir = Math.sign(x2 - x1) || 1;
+    let mx = inDeg > 1 && inDeg >= outDeg ? x2 - dir * 34 : outDeg > 1 ? x1 + dir * 34 : (x1 + x2) / 2;
+    return ortho([[x1, y1], [mx, y1], [mx, y2], [x2, y2]]);
+  }
+  const my = (y1 + y2) / 2;
+  return ortho([[x1, y1], [x1, my], [x2, my], [x2, y2]]);
+}
+function ortho(pts, r = 12) {
+  let d = 'M' + pts[0][0] + ' ' + pts[0][1];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [px, py] = pts[i - 1], [cx, cy] = pts[i], [nx, ny] = pts[i + 1];
+    const l1 = Math.hypot(cx - px, cy - py), l2 = Math.hypot(nx - cx, ny - cy);
+    const rr = Math.min(r, l1 / 2, l2 / 2);
+    if (rr < 0.5) { d += 'L' + cx + ' ' + cy; continue; }
+    const ax = cx - ((cx - px) / l1) * rr, ay = cy - ((cy - py) / l1) * rr;
+    const bx = cx + ((nx - cx) / l2) * rr, by = cy + ((ny - cy) / l2) * rr;
+    d += 'L' + ax + ' ' + ay + 'Q' + cx + ' ' + cy + ' ' + bx + ' ' + by;
+  }
+  const last = pts[pts.length - 1];
+  return d + 'L' + last[0] + ' ' + last[1];
+}
+function head(e, gap, mode) {
+  let [x, y] = e.b; const [dx, dy] = DIR[e.sb].map((v) => -v);
+  x += -dx * 2; y += -dy * 2;
+  if (mode === 'straight') { // point along the line
+    const [x1, y1] = e.a, len = Math.hypot(x - x1, y - y1) || 1;
+    return arrow(x, y, (x - x1) / len, (y - y1) / len);
+  }
+  return arrow(x, y, dx, dy);
+}
+function arrow(x, y, ux, uy) {
+  const L = theme === 'soft' ? 8 : 10, W = theme === 'soft' ? 5 : 5.5;
+  const bx = x - ux * L, by = y - uy * L, px = -uy * W, py = ux * W;
+  return theme === 'soft'
+    ? 'M' + (bx + px) + ' ' + (by + py) + 'L' + x + ' ' + y + 'L' + (bx - px) + ' ' + (by - py)
+    : 'M' + x + ' ' + y + 'L' + (bx + px) + ' ' + (by + py) + 'L' + (bx - px) + ' ' + (by - py) + 'Z';
+}
+let hot = null;
+function renderEdges() {
+  layoutPorts();
+  const mode = route === 'auto' ? DEFAULT_ROUTE[theme] : route;
+  const gap = theme === 'metro' ? 6 : theme === 'soft' ? 3 : 10;
+  let h = '';
+  edges.forEach((e) => {
+    const hl = hot && (e.from === hot || e.to === hot) ? ' hl' : '';
+    const flow = ' flow';
+    const d = pathFor(e, mode, gap);
+    if (theme === 'metro') {
+      const k = COMP[byId[e.from].type];
+      const c = cssVar('--' + k.k) || cssVar('--' + k.cat);
+      h += '<path class="edge' + hl + '" d="' + d + '" style="stroke:' + c + ';opacity:.35;color:' + c + '"/>';
+      h += '<path class="edge' + flow + hl + '" d="' + d + '" style="stroke:' + c + ';color:' + c + '"/>';
+      h += '<circle class="stop edge' + hl + '" cx="' + e.b[0] + '" cy="' + e.b[1] + '" r="4" style="stroke:' + c + '"/>';
+    } else {
+      h += '<path class="edge' + flow + hl + '" d="' + d + '"/>';
+      h += '<path class="ehead' + hl + '" d="' + head(e, gap, mode) + '"/>';
+    }
+  });
+  svg.innerHTML = h;
+}
+function focus(id) {
+  hot = id;
+  stage.classList.toggle('focus', !!id);
+  world.querySelectorAll('.node').forEach((el) => {
+    const nid = el.dataset.id;
+    el.classList.toggle('hl', !!id && (nid === id || edges.some((e) => (e.from === id && e.to === nid) || (e.to === id && e.from === nid))));
+  });
+  renderEdges();
+}
+function drag(el, n) {
+  el.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault();
+    const sx = ev.clientX, sy = ev.clientY, ox = n.x, oy = n.y, z = scale;
+    state.sel = n.id;
+    world.querySelectorAll('.node.sel').forEach((x) => x.classList.remove('sel'));
+    el.classList.add('sel');
+    const move = (e) => { n.x = ox + (e.clientX - sx) / z; n.y = oy + (e.clientY - sy) / z; el.style.left = n.x + 'px'; el.style.top = n.y + 'px'; renderEdges(); };
+    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+    addEventListener('pointermove', move); addEventListener('pointerup', up);
+  });
+}
+let scale = 1;
+function fit() {
+  const [w, h] = SIZE[theme];
+  const maxX = Math.max(...nodes.map((n) => n.x + w)) + 40, maxY = Math.max(...nodes.map((n) => n.y + h)) + 40;
+  scale = Math.min(1, stage.clientWidth / maxX, stage.clientHeight / maxY);
+  world.style.transform = 'scale(' + scale + ')';
+}
+const LEGEND = {
+  ink: '<b>A · Ink &amp; Paper</b>نفس هوية البراند الحالية بس أنضف: كارت أعرض، أيقونة في مربع ملوّن حسب النوع، اسم عربي + نوع إنجليزي. أسهم 2px بزوايا مدورة، والخطوط اللي داخلة على نفس الـ component بتتجمع في trunk واحد.',
+  metro: '<b>B · Dispatch Board</b>من ثيم «ساعة الذروة»: بورد غامق والـ system عبارة عن خريطة مترو. كل نوع ليه لون، والخط واخد لون اللي طالع منه. نقط الـ traffic بتمشي على الخطوط، ونسبة الحمل مكتوبة على الكارت.',
+  soft: '<b>C · Soft Whiteboard</b>هادي وحديث (قريب من tldraw/Figma): كروت بيضا بظل خفيف، ألوان باستيل، منحنيات رمادي رفيعة. الـ ports بتظهر بس مع الـ hover، والتركيز بيلوّن التوصيلات بالأزرق.',
+};
+function renderAll() {
+  document.body.className = 't-' + theme;
+  document.getElementById('legend').innerHTML = LEGEND[theme] + '<span style="opacity:.7">في الصورة: a1 متحدد · a2 مضغوط (110%) · Cache وLB = SPOF</span>';
+  renderNodes(); fit(); renderEdges();
+}
+function seg(id, cb) {
+  document.getElementById(id).addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    e.currentTarget.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    cb(b.dataset.v);
+  });
+}
+seg('theme', (v) => { theme = v; renderAll(); });
+seg('route', (v) => { route = v; renderEdges(); });
+document.getElementById('flow').addEventListener('change', (e) => stage.classList.toggle('flowing', e.target.checked));
+addEventListener('resize', fit);
+const q = new URLSearchParams(location.search);
+if (q.get('theme')) { theme = q.get('theme'); document.querySelectorAll('#theme button').forEach((b) => b.classList.toggle('on', b.dataset.v === theme)); }
+document.fonts.ready.then(renderAll);
+renderAll();
+</script>
+</body>
+</html>
