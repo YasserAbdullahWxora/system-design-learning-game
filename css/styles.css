@@ -620,7 +620,7 @@ body.ws-max { overflow: hidden; }
 .adm-menu button svg { visibility: hidden; flex: none; }
 .adm-menu button.cur svg { visibility: visible; color: hsl(var(--success)); }
 .adm-menu button.cur { background: hsl(var(--accent) / .25); }
-.adm-menu button[data-a="wizard"] svg, .adm-menu button[data-a="tour"] svg, .adm-menu button[data-a="progress"] svg, .adm-menu button[data-a="all"] svg { visibility: visible; }
+.adm-menu button[data-a="story"] svg, .adm-menu button[data-a="wizard"] svg, .adm-menu button[data-a="tour"] svg, .adm-menu button[data-a="progress"] svg, .adm-menu button[data-a="all"] svg { visibility: visible; }
 
 /* ===== T2: guide engine (SD.guide) ===== */
 .tour-dim { position: fixed; inset: 0; z-index: 140; background: hsl(0 0% 0% / .62); display: none; }

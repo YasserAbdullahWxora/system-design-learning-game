@@ -113,22 +113,63 @@
   };
   SD.go = (p) => { location.hash = '#/' + p; };
 
-  /* ---------- versions (v1 = frozen original in /v1, v2 = current root) ---------- */
+  /* ---------- versions (v1 = frozen original in /v1, v2 = current root, v3 = /v3: same code, «ساعة الذروة» screens) ----------
+     v3/index.html sets <base href="../">, so every path here is relative to the root for both v2 and v3. */
   SD.version = (document.querySelector('meta[name="sd-version"]') || {}).content || 'v1';
   SD.VERSIONS = [
-    { id: 'v1', label: 'Version 1 (الأصلية)', href: SD.version === 'v1' ? 'index.html' : 'v1/index.html' },
-    { id: 'v2', label: 'Version 2 (الجديدة)', href: SD.version === 'v2' ? 'index.html' : '../index.html' },
+    { id: 'v1', label: 'Version 1 (الأصلية)', href: 'v1/index.html' },
+    { id: 'v2', label: 'Version 2', href: 'index.html' },
+    { id: 'v3', label: 'Version 3 (ساعة الذروة)', href: 'v3/index.html' },
   ];
+  SD.v3 = SD.v3 || {};
 
   /* ---------- header ---------- */
   let route = { name: 'home' };
+
+  /* v3 «ساعة الذروة»: the header is the top strip of the dispatch board.
+   *   brand  = a station roundel + the world's name
+   *   nav    = each way to play has its own metro line color
+   *   now    = the station you are on and the users you are heading to (click = home)
+   *   meter  = XP and stars in one mono readout
+   *   line   = under the strip, the whole route 1 → 1M fills in as stations are done */
+  /* the mark: a clock face (rush hour) whose hand is a metro line climbing from 1 user to 1M */
+  const V3_MARK = '<svg class="v3-mark" viewBox="0 0 40 40" aria-hidden="true">' +
+    '<g stroke="#141226" stroke-width="2.4" stroke-linecap="round"><path d="M20 4.5v3.2M35.5 20h-3.2M20 35.5v-3.2M4.5 20h3.2"/></g>' +
+    '<path d="M10 28.5 L17 21.5 L22 24 L30 12" fill="none" stroke="#141226" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<path d="M10 28.5 L17 21.5 L22 24 L30 12" fill="none" stroke="#e8553a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<g fill="#fffdf6" stroke="#141226" stroke-width="2"><circle cx="10" cy="28.5" r="2.6"/><circle cx="17" cy="21.5" r="2.6"/><circle cx="22" cy="24" r="2.6"/></g>' +
+    '<circle cx="30" cy="12" r="4" fill="#2bd47d" stroke="#141226" stroke-width="2.2"/></svg>';
+
+  function v3Head(on) {
+    const W = SD.WORLD, cur = W.current(), reached = W.usersReached();
+    const nav = (id, ic, label, c) => '<button class="' + on(id) + '" data-go="' + id + '" style="--c:var(--v3-' + c + ')"><i class="ln"></i>' + SD.icon(ic, 16) + label + '</button>';
+    return '<div class="topbar-in">' +
+      '<button class="brand v3-brand" data-go="home" aria-label="ساعة الذروة: الرئيسية"><span class="v3-roundel">' + V3_MARK + '</span>' +
+        '<span class="v3-bt"><b>ساعة الذروة</b><small>SYSTEM DESIGN</small></span></button>' +
+      '<nav class="nav v3-nav">' + nav('home', 'home', 'الرئيسية', 'brand') + nav('learn', 'book', 'تعلّم', 'client') + nav('build', 'hammer', 'ابني', 'server') + nav('playground', 'spark', 'Playground', 'cache') + '</nav>' +
+      '<div class="top-right">' +
+      '<button class="v3-now" data-go="home" title="المحطة اللي إنت عندها"><i class="v3-led"></i><span class="code">' + cur.code + '</span><span class="ev">' + cur.ev + '</span>' +
+        (cur.finale ? '' : '<span class="u" title="مستخدمين وصلتلهم / المحطة الجاية">' + W.fmt(reached) + '<i>→</i>' + W.fmt(cur.users) + '</span>') + '</button>' +
+      '<span class="v3-meter"><span title="XP">' + SD.icon('bolt', 14) + '<b>' + SD.progress.xp + '</b><small>XP</small></span>' +
+        '<span title="النجوم">' + SD.icon('star', 14) + '<b>' + SD.totalStars() + '</b><small>/' + SD.LEVELS.length * 3 + '</small></span></span>';
+  }
+  function v3Line() {
+    const W = SD.WORLD, sts = W.stations, n = sts.length;
+    const done = sts.filter((s) => W.state(s) === 'done').length;
+    return '<div class="v3-line" aria-hidden="true"><span class="fill" style="width:' + (Math.min(done, n - 1) / (n - 1) * 100) + '%"></span>' +
+      sts.map((s, i) => '<i class="' + W.state(s) + '" style="right:' + (i / (n - 1) * 100) + '%" title="' + s.code + ' · ' + s.ev + '"></i>').join('') + '</div>';
+  }
+
   function header() {
     const el = $('#topbar');
     if (!el) return;
     const on = (n) => (route.name === n ? 'on' : '');
     const admin = SD.isAdmin(), dark = document.documentElement.classList.contains('dark'), name = SD.userName();
     const ck = (cur) => '<i class="ck' + (cur ? ' on' : '') + '">✓</i>';
+    const v3 = SD.version === 'v3' && SD.WORLD;
+    el.classList.toggle('v3-top', !!v3);
     el.innerHTML =
+      (v3 ? v3Head(on) :
       '<div class="topbar-in"><button class="brand" data-go="home"><span class="logo logo-companion">' + SD.companionFace(40) + '</span><span class="latin">System Design</span><span class="badge yellow">Game</span></button>' +
       '<nav class="nav"><button class="' + on('home') + '" data-go="home">' + SD.icon('home', 16) + 'الرئيسية</button>' +
       '<button class="' + on('learn') + '" data-go="learn">' + SD.icon('book', 16) + 'تعلّم</button>' +
@@ -136,7 +177,7 @@
       '<button class="' + on('playground') + '" data-go="playground">' + SD.icon('spark', 16) + 'Playground</button></nav>' +
       '<div class="top-right">' +
       '<span class="stat" title="XP">' + SD.icon('bolt', 16) + '<span class="latin">' + SD.progress.xp + ' XP</span></span>' +
-      '<span class="stat" title="النجوم">' + SD.icon('star', 16) + '<span class="latin">' + SD.totalStars() + '/' + SD.LEVELS.length * 3 + '</span></span>' +
+      '<span class="stat" title="النجوم">' + SD.icon('star', 16) + '<span class="latin">' + SD.totalStars() + '/' + SD.LEVELS.length * 3 + '</span></span>') +
       /* admin tools: only in the admin view */
       (admin ? '<div class="adm"><button class="top-select' + (SD.dev ? ' test' : '') + '" id="adm" aria-haspopup="true" title="أدوات الأدمن">' + (SD.dev ? 'Test · ' : '') + 'Admin ▾</button><div class="adm-menu" id="admMenu" hidden>' +
         '<button data-a="reguide">' + SD.icon('help', 16) + 'أعد التوجيه (الصفحة الحالية)</button>' +
@@ -146,6 +187,7 @@
         '<div class="adm-sec">النسخة</div>' +
         SD.VERSIONS.map((v) => '<button data-a="ver:' + v.id + '" class="' + (v.id === SD.version ? 'cur' : '') + '">' + SD.icon('check', 16) + v.label + '</button>').join('') +
         '<div class="adm-sec">Admin</div>' +
+        '<button data-a="story" title="كوميك «زحمة يا عم حسين!» (v3/comic)">' + SD.icon('book', 16) + 'Story intro POC</button>' +
         '<button data-a="wizard">' + SD.icon('help', 16) + 'اعرض الـ Wizard (اختيار المستوى)</button>' +
         '<button data-a="tour">' + SD.icon('flag', 16) + 'اعرض جولة Build تاني</button>' +
         '<button data-a="reset-l1">' + SD.icon('reset', 16) + 'ابدأ الدرس 1 (الصورة الكبيرة) من الأول</button>' +
@@ -165,7 +207,7 @@
       '<div class="adm-sec">حسابي</div>' +
       '<button data-u="name">' + SD.icon('user', 16) + 'غيّر اسمك</button>' +
       '<button data-u="level">' + SD.icon('book', 16) + 'غيّر مستواك</button></div></div>' +
-      '</div></div>';
+      '</div></div>' + (v3 ? v3Line() : '');
     el.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { SD.sfx('click'); SD.go(b.dataset.go); }));
     el.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { if (b.dataset.view !== SD.view) { SD.sfx('click'); SD.setView(b.dataset.view); } }));
 
@@ -217,6 +259,9 @@
       } else if (a.indexOf('ver:') === 0) {
         const v = SD.VERSIONS.find((x) => 'ver:' + x.id === a);
         if (v && v.id !== SD.version) location.href = v.href + location.search;
+      } else if (a === 'story') {
+        // the comic intro (v3/comic); its skip / last buttons bring you back to this page
+        location.href = 'v3/comic/index.html?back=' + encodeURIComponent(location.pathname + location.hash);
       } else if (a === 'reset-l1') {
         delete SD.progress.done.bigpicture;
         if (!SD.dev) SD.save();
@@ -361,6 +406,7 @@
     }
     if (p[0] === 'build' && p[1]) return { name: 'build', view: 'workspace', arg: p[1] };
     if (p[0] === 'build') return { name: 'build', view: 'levels' };
+    if (p[0] === 'intro' && SD.v3 && SD.v3.intro && SD.version === 'v3') return { name: 'home', view: 'intro' }; // v3 story intro
     return { name: 'home', view: 'home' };
   }
   function render() {
@@ -371,7 +417,7 @@
     route = parse();
     header();
     const root = $('#app');
-    const v = SD.views[route.view];
+    const v = (SD.version === 'v3' && SD.v3[route.view]) || SD.views[route.view]; // v3 replaces screens one by one
     current = v;
     root.innerHTML = '';
     v.render(root, route.arg);
@@ -382,7 +428,7 @@
     try { if (localStorage.getItem('sd:theme') === 'dark') document.documentElement.classList.add('dark'); } catch (e) {}
     window.addEventListener('hashchange', render);
     render();
-    if (!SD.profile.chosen) SD.wizard(false);
+    if (!SD.profile.chosen && route.view !== 'intro') SD.wizard(false); // the v3 intro opens the wizard when it ends
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
