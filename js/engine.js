@@ -40,7 +40,8 @@
     opts = opts || {};
     const dead = opts.dead || new Set();
     const mult = opts.mult || 1;
-    const nodes = G.nodes;
+    // custom components behave like their `base` type but keep their own capacity (kind = real type)
+    const nodes = G.nodes.map((n) => { const c = SD.COMP[n.type]; return c && c.base ? Object.assign({}, n, { kind: n.type, type: c.base }) : Object.assign({ kind: n.type }, n); });
     const byId = {};
     const outs = {};
     nodes.forEach((n) => { byId[n.id] = n; outs[n.id] = []; });
@@ -72,6 +73,7 @@
     const FAIL = (why, f) => [{ f: f == null ? 1 : f, act: 'fail', why }];
 
     function resolve(n, type, parent) {
+      n = byId[n.id] || n;
       switch (n.type) {
         case 'client':
           return fwd(n, type === 'static' ? STATIC_ENTRY : ENTRY, 1) || FAIL('no-path');
@@ -167,7 +169,7 @@
       const next = {};
       nodes.forEach((n) => {
         if (dead.has(n.id)) { next[n.id] = 0; return; }
-        const u = res.units[n.id] / SD.COMP[n.type].cap;
+        const u = res.units[n.id] / SD.COMP[n.kind].cap;
         next[n.id] = u > 1 ? 1 / u : 1;
       });
       return next;
@@ -177,11 +179,11 @@
     let res = null;
     for (let i = 0; i < 6; i++) { res = traverse(nsurv); nsurv = survOf(res); }
     const util = {};
-    nodes.forEach((n) => (util[n.id] = n.type === 'client' ? 0 : res.units[n.id] / SD.COMP[n.type].cap));
+    nodes.forEach((n) => (util[n.id] = n.type === 'client' ? 0 : res.units[n.id] / SD.COMP[n.kind].cap));
     nsurv.__util = util;
     res = traverse(nsurv);
     delete nsurv.__util;
-    nodes.forEach((n) => (util[n.id] = n.type === 'client' ? 0 : res.units[n.id] / SD.COMP[n.type].cap));
+    nodes.forEach((n) => (util[n.id] = n.type === 'client' ? 0 : res.units[n.id] / SD.COMP[n.kind].cap));
 
     let maxU = 0, maxId = null;
     nodes.forEach((n) => {

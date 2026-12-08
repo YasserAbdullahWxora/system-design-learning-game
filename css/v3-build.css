@@ -147,3 +147,26 @@
   .sd .bx-stop.now .stn, .sd .bx-you, .sd.bx #run.ready, .sd .bx-react .bx-stamp { animation: none; }
 }
 .sd .bx-stop.open .stn { background: var(--receipt); color: var(--ink); box-shadow: 0 0 0 5px #33405f, 0 6px 0 #05070f; }
+
+/* ---------- the Playground whiteboard (js/playground.js): receipt-paper panels on the desk ---------- */
+.v3 .pg-shell { font-family: 'Cairo', system-ui, sans-serif; background: #efe9dc; }
+.v3 .pg-shell .board { background-color: #efe9dc; }
+.v3 .pg-shell .fl, .v3 .tbox, .v3 .zbox { background: #fffdf6; color: #2a2633; border: 3px solid #141226; border-radius: 10px; box-shadow: 0 4px 0 #141226; }
+.v3 .tbox .tb, .v3 .zbox .zval { border-color: #141226; }
+.v3 .tbox .tb.on, .v3 .pg-shell .lib-tabs button.on { background: #ffc91f; color: #141226; }
+.v3 .pg-shell .pg-bar .pg-title b { font-weight: 900; color: #141226; }
+.v3 .pg-shell .pg-bar .sep { background: #141226; }
+.v3 .pg-shell .pbtn { border: 2px solid #141226; border-radius: 8px; background: #fffdf6; font-family: inherit; font-weight: 800; box-shadow: 0 2px 0 #141226; }
+.v3 .pg-shell .pbtn.accent { background: #ffc91f; color: #141226; }
+.v3 .pg-shell .pbtn.danger { background: #ff4d4d; color: #fff; }
+.v3 .pg-shell .lib-tabs { border-color: #141226; }
+.v3 .pg-shell .lib-tabs button { font-family: inherit; border-color: #141226; }
+.v3 .pg-shell .lib-tabs button:first-child { border-start-start-radius: 7px; }
+.v3 .pg-shell .litem, .v3 .pg-shell .uc-row, .v3 .pg-shell .ms, .v3 .pg-shell .pm, .v3 .pg-shell .lib-search, .v3 .pg-shell .pg-verdict { border-color: #141226; border-radius: 8px; }
+.v3 .pg-shell .litem:hover { box-shadow: 0 3px 0 #141226; }
+.v3 .pg-shell .sim-head, .v3 .pg-shell .sim-body, .v3 .pg-shell .lib-tip { border-color: #141226; }
+.v3 .pg-shell .res-table td { border-color: #141226; }
+.v3 .pg-shell .sim-sec h4, .v3 .pg-shell .pcat h4 { font-weight: 900; color: #141226; }
+.v3 .pg-shell .ms b, .v3 .pg-shell .pm b, .v3 .pg-shell .trf output { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+.v3 .pg-shell .trf select, .v3 .pg-shell .lib-search input { font-family: inherit; border-radius: 6px; border-color: #141226; }
+.v3 .pg-shell .lib-open { border-radius: 10px; font-family: inherit; font-weight: 800; }
