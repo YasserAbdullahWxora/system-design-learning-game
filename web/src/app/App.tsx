@@ -1,5 +1,6 @@
 import { useHashRoute } from './useHashRoute'
 import { Playground } from '@/features/playground/Playground'
+import { Toasts } from '@/features/playground/Toasts'
 
 /* Screens move here one at a time. Until a screen is ported, it shows a placeholder
    (the legacy game keeps serving it in production). */
@@ -13,6 +14,7 @@ export default function App() {
   return (
     <main id="app" data-testid="app-root">
       {Screen ? <Screen /> : <NotPorted view={view} />}
+      <Toasts />
     </main>
   )
 }

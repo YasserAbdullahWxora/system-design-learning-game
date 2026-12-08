@@ -18,7 +18,7 @@ npm run test:e2e:react    # نسخة React: كل شاشة بتتنقل بتخض�
 - **الشاشة بتتحسب «اتنقلت»** لما الـ specs بتاعتها تعدي على الـ target التاني (`react`) **من غير ما نغيّر سطر في الـ specs**.
 - **الوضع النهارده:**
   - `legacy`: الـ 28 test كلهم بيعدوا.
-  - `react`: 10 بيعدوا و18 لسه (بعد الخطوة 2). الـ 18 دول هما الـ to-do list بتاعة النقل.
+  - `react`: 18 بيعدوا و10 لسه (بعد الخطوة 3). الـ 10 دول هما الـ to-do list بتاعة النقل.
 
 ## العقد (Contract) اللي نسخة React لازم تحافظ عليه
 
@@ -37,7 +37,7 @@ npm run test:e2e:react    # نسخة React: كل شاشة بتتنقل بتخض�
 |---|---|---|---|
 | 1 | **`core/` بـ TypeScript من غير UI:** نقل `data.js` (COMP وCATS والـ custom)، و`engine.js` (`evaluate`، و`analyze`، و`chaosVictim`)، و`usecases.js` كـ modules نظيفة. نضيف عليهم unit tests (Vitest) بنفس أرقام النسخة الحالية | `web/src/core/*` | ولا حاجة لسه (أساس) |
 | 2 ✅ | **Board كـ adapter:** component اسمه `<Board>` بيلف `SD.Board` القديم جوه `useRef` و`useEffect`، علشان نحصل على البورد كاملة بسرعة (سحب، وتوصيل، وundo، وzoom، وsimulation). ومعاه الـ rail وتاب الـ Components (بالـ search) | `features/board/*` و`features/playground/Library.tsx` | فتح البورد، وlist الـ components، والإضافة والسحب، والتوصيل، والمسح وundo، وقفل الدرج وفتحه |
-| 3 | **Library panel:** تاب الـ Use cases و«بورد فاضية»، وتاب المساعدة، وزرار Full screen | `features/playground/UseCases.tsx` | كل `usecases.spec` |
+| 3 ✅ | **Library panel:** تاب الـ Use cases و«بورد فاضية»، وتاب المساعدة، وزرار Full screen | `features/playground/UseCases.tsx` | `usecases.spec` ما عدا الاتنين اللي محتاجين الـ simulation panel (بيخضّروا في 4 و5) |
 | 4 | **Simulation panel:** الـ traffic sliders والـ mix، والمقاييس، والـ verdict، والتكلفة، والملاحظات، والـ live وChaos | `features/playground/SimPanel.tsx` | كل «Playground: simulation» |
 | 5 | **Custom components modal + الحفظ والاسترجاع** (ومعاه زرار «اعمله؟» لما الـ search ما يلاقيش حاجة، وتعديل وحذف الـ custom) | `CustomComponentModal.tsx` و`usePlaygroundStore.ts` | custom + reload + search |
 | 6 | **Board بـ React حقيقي** (اختياري وبالتدريج): نستبدل الـ adapter بـ React (nodes كـ components، والـ edges بـ SVG، والـ pan والـ zoom). الـ specs بتضمن إن مفيش حاجة باظت | `features/board/*` | نفس الـ specs |
@@ -84,3 +84,14 @@ npm run serve:legacy                              # النسخة الحالية 
 - **Vite بيقرا من `legacy/` بس الفولدرين دول:** `legacy/js` و`legacy/css`، عن طريق الـ alias `@legacy`. ده مؤقت لحد الخطوة 6، وميزته إن البورد ليها نسخة واحدة بس، فأي تعديل في `board.js` بيوصل للنسختين.
 - **لسه مش موجود:** الحفظ في `sd2:playground` (يعني الـ refresh بيرجّع بورد فاضية)، والـ toasts، والـ simulation panel، والـ use cases. كل واحدة فيهم ليها خطوتها في الجدول اللي فوق.
 - **الـ tests:** e2e `react` بقى 10/28 (كان 3)، و`legacy` لسه 28/28، والـ parity tests لسه خضرا.
+
+## الخطوة 3 خلصت: تابات الدرج وFull screen
+- **`features/playground/`:**
+  - `UseCases.tsx`: «بورد فاضية» والـ ٥ use cases بالـ level بتاعها. الـ use case المفتوحة بتتفرد وفيها الوصف والملاحظات. وفتح use case بيحط البورد القديمة على الـ undo stack (Ctrl+Z يرجّعها).
+  - `Help.tsx`: الأربع خطوات وزرار الاختصارات. زرار «جولة سريعة» لسه مش موجود، لأنه محتاج `SD.guide` اللي لسه ما اتنقلش. والنقطة الحمرا على زرار المساعدة بتظهر لحد ما الطالب يفتحه (لو `sd2:tour:pg:v2` مش موجود).
+  - `cards.ts`: `spread` اللي بيوسّع الـ use cases علشان الـ cards العريضة.
+  - `toast.ts` و`Toasts.tsx`: نفس الـ toasts القديمة (`.toast-wrap .toast`). والـ `<Toasts>` متركّب في `App`.
+  - `Playground.tsx`: الـ rail بقى فيه التابات التلاتة (لو دوست على التاب المفتوح الدرج بيتقفل)، وزرار Full screen (والاختصار F، وEsc بيخرّجك). وزرار المسح بقى بيطلّع toast.
+- **`data-testid` جديد:** `pg-tab-help` و`pg-help-keys`. دول إضافة بس، والـ specs مش بتستخدمهم.
+- **الـ traffic بتاع الـ use case** بيتحط على البورد مباشرةً (`board.traffic` و`farMs`) لحد ما الـ simulation panel يتعمل في الخطوة 4.
+- **الـ tests:** e2e `react` بقى 18/28 (كان 10)، و`legacy` لسه 28/28. الـ build والـ lint نضاف.
