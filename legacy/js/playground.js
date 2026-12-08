@@ -27,6 +27,9 @@
     storage: { usd: 25, what: 'Object Storage (S3 / GCS) + طلبات ونقل' },
   };
   const DOMAIN_USD_YEAR = 12;
+  // The Playground draws wide cards; use case layouts were made for the small tiles, so spread them sideways.
+  const CARD_SX = 1.7;
+  const spread = (nodes) => nodes.map((n) => Object.assign({}, n, { x: Math.round(n.x * CARD_SX) }));
   /* monthly USD of one piece; a custom component scales its base's price by its game cost */
   const usdOf = (t) => {
     const c = SD.COMP[t];
@@ -119,7 +122,7 @@
       const DEFAULT_TIP = 'اسحب component على الـ board. اسحب على الفاضي علشان تحدد كذا حاجة مرة واحدة. اضغط ? تشوف كل الاختصارات.';
 
       board = new SD.Board($('#bhost'), {
-        mode: 'edit', tools: 'full', wheelPan: true, traffic: st.traffic, farMs: st.farMs,
+        mode: 'edit', tools: 'full', wheelPan: true, cards: true, traffic: st.traffic, farMs: st.farMs,
         emptyText: '<div class="pg-empty"><b>البورد فاضية</b><span>اسحب components من الـ panel اللي على اليمين ووصّلها بالمستخدم</span><span>أو افتح <b>Use case</b> جاهزة</span></div>',
         onChange: () => { dead = null; save(); update(); },
         onSelect: (n) => { if (n && n.type !== 'client') showTip(n.type); },
@@ -175,13 +178,15 @@
       const refitEmpty = () => { if (board && board.getGraph().nodes.length <= 1) board.fit(); };
       $('#simHead').onclick = () => { ui.sim = !ui.sim; saveUi(); layout(); refitEmpty(); };
 
+      // boards saved before the card redesign were laid out for the small tiles: spread them once
+      if (saved && saved.nodes && saved.layout !== 'cards') saved.nodes = spread(saved.nodes);
       board.setGraph(saved && saved.nodes ? known(saved) : { nodes: [{ id: 'client', type: 'client', x: 40, y: 240 }], edges: [] });
       layout();
       requestAnimationFrame(() => board && board.fit());
 
       function save() {
         const g = board.getGraph();
-        try { localStorage.setItem(KEY, JSON.stringify({ nodes: g.nodes, edges: g.edges, stickies: g.stickies, traffic: st.traffic, farMs: st.farMs, spike: st.spike, uc: st.uc, mix: st.mix, v: st.v })); } catch (e) {}
+        try { localStorage.setItem(KEY, JSON.stringify({ layout: 'cards', nodes: g.nodes, edges: g.edges, stickies: g.stickies, traffic: st.traffic, farMs: st.farMs, spike: st.spike, uc: st.uc, mix: st.mix, v: st.v })); } catch (e) {}
       }
 
       /* ---------- library: tabs ---------- */
@@ -445,7 +450,7 @@
         st.uc = uc.id;
         board.traffic = st.traffic;
         board.farMs = st.farMs;
-        board.setGraph({ nodes: uc.nodes, edges: uc.edges }, true);
+        board.setGraph({ nodes: spread(uc.nodes), edges: uc.edges }, true);
         board.changed();
         board.fit();
         drawTraffic();

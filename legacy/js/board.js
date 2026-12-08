@@ -2,6 +2,8 @@
 (function () {
   const SD = (globalThis.SD = globalThis.SD || {});
   const NW = 98, NH = 70;
+  const CW = 160, CH = 58; // card size when opts.cards is on
+  const CAT_EN = { edge: 'Network', compute: 'Compute', data: 'Data', async: 'Async' };
   let uid = 1;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const snap = (v) => Math.round(v / 10) * 10;
@@ -60,6 +62,11 @@
       this.raf = 0;
       this.nextNode = 1;
       this.tools = opts.tools || 'basic'; // 'full' = tldraw-style toolbox with shortcuts
+      // cards: wide Ink & Paper cards with rounded right-angle arrows (the Playground). Off = the classic small tiles.
+      this.cards = !!opts.cards;
+      this.NW = this.cards ? CW : NW;
+      this.NH = this.cards ? CH : NH;
+      this.routes = {};
       this.stickies = [];
       this.hist = [];
       this.future = [];
@@ -70,7 +77,7 @@
     build(host) {
       this.host = host;
       host.innerHTML =
-        '<div class="hud"></div><div class="board ' + (this.mode === 'mini' ? 'mini' : '') + '">' +
+        '<div class="hud"></div><div class="board ' + (this.mode === 'mini' ? 'mini' : '') + (this.cards ? ' cards' : '') + '">' +
         '<div class="world"><svg class="edges"><defs><marker id="ah' + this.id + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
         '<path d="M0 0L10 5L0 10z" style="fill:hsl(var(--foreground))"/></marker></defs><g class="eg"></g>' +
         '<path class="edge-line temp" style="display:none" marker-end="url(#ah' + this.id + ')"/></svg>' +
@@ -96,6 +103,11 @@
       this.hud = host.querySelector('.hud');
       this.hint = this.el.querySelector('.empty-hint');
       if (this.mode === 'edit') this.bind();
+      if (this.cards) {
+        // hover a component: its connections light up and everything else steps back
+        this.el.addEventListener('mouseover', (ev) => { const nd = ev.target.closest && ev.target.closest('.node'); const id = nd ? nd.dataset.id : null; if (id !== this._focus) this.focusNode(id); });
+        this.el.addEventListener('mouseleave', () => this.focusNode(null));
+      }
       // the canvas never scrolls (we pan instead); focusing text near an edge must not shift it
       this.el.addEventListener('scroll', () => { if (this.el.scrollTop || this.el.scrollLeft) { this.el.scrollTop = 0; this.el.scrollLeft = 0; } });
       this.ro = new ResizeObserver(() => this.sizeCanvas());
@@ -159,7 +171,7 @@
       };
     }
     nodeById(id) { return this.nodes.find((n) => n.id === id); }
-    center(n) { return { x: n.x + NW / 2, y: n.y + NH / 2 }; }
+    center(n) { return { x: n.x + this.NW / 2, y: n.y + this.NH / 2 }; }
 
     /* view: world is translated by pan then scaled by z; world = (view - pan) / z */
     setView(x, y, z) {
@@ -231,10 +243,10 @@
       const rows = [0, 1, -1, 2, -2, 3, -3, 4, -4].map((k) => cy + k * 100 * z).filter((v) => v >= top);
       for (let col = 0; col < 8; col++) {
         for (const vy of rows) {
-          const vx = (cl ? Math.max(left, px + cl.x * z) : left) + 170 * z + col * 125 * z;
-          if (vx + NW * z > W - right - 10 || vy + NH * z > H - 70) continue;
+          const vx = (cl ? Math.max(left, px + cl.x * z) : left) + (this.cards ? 240 : 170) * z + col * (this.cards ? 220 : 125) * z;
+          if (vx + this.NW * z > W - right - 10 || vy + this.NH * z > H - 70) continue;
           const x = snap((vx - px) / z), y = snap((vy - py) / z);
-          if (!this.nodes.some((n) => Math.abs(n.x - x) < NW + 8 && Math.abs(n.y - y) < NH + 8)) return { x, y };
+          if (!this.nodes.some((n) => Math.abs(n.x - x) < this.NW + 8 && Math.abs(n.y - y) < this.NH + 8)) return { x, y };
         }
       }
       return { x: snap((left + 150 + Math.random() * 100 - px) / z), y: snap((top + Math.random() * 100 - py) / z) };
@@ -242,11 +254,11 @@
 
     addNode(type, x, y, silent) {
       // x,y (if given) are view-local; convert to world coords
-      const p = x == null ? this.freeSpot() : { x: snap((x - this.pan.x) / this.z - NW / 2), y: snap((y - this.pan.y) / this.z - NH / 2) };
+      const p = x == null ? this.freeSpot() : { x: snap((x - this.pan.x) / this.z - this.NW / 2), y: snap((y - this.pan.y) / this.z - this.NH / 2) };
       const n = { id: 'n' + this.nextNode++, type, x: p.x, y: p.y };
       if (this.mode !== 'edit') {
         const W = this.el.clientWidth || 700, H = this.el.clientHeight || 500;
-        n.x = clamp(p.x, 4, W - NW - 4); n.y = clamp(p.y, 4, H - NH - 4);
+        n.x = clamp(p.x, 4, W - this.NW - 4); n.y = clamp(p.y, 4, H - this.NH - 4);
       }
       this.nodes.push(n);
       this.render();
@@ -418,7 +430,7 @@
       this.changed();
     }
     bounds(onlySel) {
-      const items = this.nodes.filter((n) => !onlySel || this.selN.has(n.id)).map((n) => ({ x: n.x, y: n.y, w: NW, h: NH }))
+      const items = this.nodes.filter((n) => !onlySel || this.selN.has(n.id)).map((n) => ({ x: n.x, y: n.y, w: this.NW, h: this.NH }))
         .concat(this.stickies.filter((t) => !onlySel || this.selS.has(t.id)).map((t) => { const el = this.layer.querySelector('[data-nid="' + t.id + '"]'); return { x: t.x, y: t.y, w: el ? el.offsetWidth : 140, h: el ? el.offsetHeight : 40 }; }));
       if (!items.length) return null;
       const x0 = Math.min(...items.map((i) => i.x)), y0 = Math.min(...items.map((i) => i.y));
@@ -432,7 +444,7 @@
       if (this.nodes.length <= 1 && !this.stickies.length) {
         // empty board: the user (client) always starts on the left
         const c = this.nodes[0], fp = this.fitPad || {};
-        return this.setView((fp.left || 0) + 40 - c.x, Math.round((H - NH) / 2) - c.y, 1);
+        return this.setView((fp.left || 0) + 40 - c.x, Math.round((H - this.NH) / 2) - c.y, 1);
       }
       const padX = (this.fitPad && this.fitPad.x) || 30, padTop = (this.fitPad && this.fitPad.top) || 20, padBot = this.tools === 'full' ? 70 : 20;
       const right = (this.fitPad && this.fitPad.right) || 0, left = (this.fitPad && this.fitPad.left) || 0;
@@ -517,7 +529,11 @@
         el.dataset.testid = 'board-node';
         el.style.left = n.x + 'px';
         el.style.top = n.y + 'px';
-        el.innerHTML = SD.icon(d.icon, 22) + '<span class="nl">' + (n.label || d.label) + '</span><div class="ubar"><i style="width:0"></i></div>' +
+        const name = n.label || d.label;
+        const sub = d.en && d.en !== name ? d.en : CAT_EN[d.cat] || '';
+        el.innerHTML = (this.cards
+          ? '<span class="tile">' + SD.icon(d.icon, 20) + '</span><span class="txt"><span class="nl">' + name + '</span><span class="sub">' + esc(sub) + '</span></span>'
+          : SD.icon(d.icon, 22) + '<span class="nl">' + name + '</span>') + '<div class="ubar"><i style="width:0"></i></div>' +
           (this.mode === 'edit' ? '<div class="port" title="اسحب لتوصيل"></div>' : '') +
           (this.mode === 'edit' && !d.fixed ? '<button class="del" aria-label="حذف">' + SD.icon('x', 14) + '</button>' : '');
         frag.appendChild(el);
@@ -560,13 +576,105 @@
       const ca = this.center(a), cb = this.center(b);
       const dx = cb.x - ca.x, dy = cb.y - ca.y;
       const len = Math.hypot(dx, dy) || 1;
-      const clip = (ux, uy) => Math.min(Math.abs(ux) > 1e-6 ? NW / 2 / Math.abs(ux) : 1e9, Math.abs(uy) > 1e-6 ? NH / 2 / Math.abs(uy) : 1e9);
+      const clip = (ux, uy) => Math.min(Math.abs(ux) > 1e-6 ? this.NW / 2 / Math.abs(ux) : 1e9, Math.abs(uy) > 1e-6 ? this.NH / 2 / Math.abs(uy) : 1e9);
       const ux = dx / len, uy = dy / len;
       const t = clip(ux, uy) + 3;
       return { x1: ca.x + ux * t, y1: ca.y + uy * t, x2: cb.x - ux * (t + 4), y2: cb.y - uy * (t + 4) };
     }
+    /** Which sides an edge leaves and enters: left→right flow when the target is ahead, top/bottom when stacked. */
+    edgeSides(a, b) {
+      if (b.x >= a.x + this.NW * 0.6) return ['r', 'l'];
+      if (b.x + this.NW * 0.6 <= a.x) return ['l', 'r'];
+      return b.y > a.y ? ['b', 't'] : ['t', 'b'];
+    }
+    /**
+     * Card mode: right-angle routes with rounded corners. Edges sharing a side are spread along it (sorted by the
+     * other end) so they never pile into one point, and the bend sits next to the busier end so fan-ins merge
+     * into one trunk. Returns [{ e, i, pts }] where pts is the polyline (port to arrow tip).
+     */
+    cardRoutes() {
+      const W = this.NW, H = this.NH, groups = {}, list = [];
+      const inDeg = {}, outDeg = {};
+      this.edges.forEach((e, i) => {
+        const a = this.nodeById(e.from), b = this.nodeById(e.to);
+        if (!a || !b) return;
+        const [sa, sb] = this.edgeSides(a, b);
+        const r = { e, i, a, b, sa, sb };
+        list.push(r);
+        (groups[e.from + sa] = groups[e.from + sa] || []).push([r, 'a']);
+        (groups[e.to + sb] = groups[e.to + sb] || []).push([r, 'b']);
+        inDeg[e.to] = (inDeg[e.to] || 0) + 1;
+        outDeg[e.from] = (outDeg[e.from] || 0) + 1;
+      });
+      Object.values(groups).forEach((g) => {
+        const side = g[0][1] === 'a' ? g[0][0].sa : g[0][0].sb, vert = side === 'l' || side === 'r';
+        const other = ([r, end]) => (end === 'a' ? r.b : r.a);
+        g.sort((p, q) => (vert ? other(p).y - other(q).y : other(p).x - other(q).x));
+        const span = (vert ? H : W) * 0.56, step = g.length > 1 ? span / (g.length - 1) : 0;
+        g.forEach(([r, end], k) => {
+          const off = g.length > 1 ? -span / 2 + k * step : 0, n = end === 'a' ? r.a : r.b;
+          r[end + 'p'] = side === 'r' ? [n.x + W, n.y + H / 2 + off] : side === 'l' ? [n.x, n.y + H / 2 + off]
+            : side === 'b' ? [n.x + W / 2 + off, n.y + H] : [n.x + W / 2 + off, n.y];
+        });
+      });
+      const DIR = { r: [1, 0], l: [-1, 0], b: [0, 1], t: [0, -1] };
+      return list.map((r) => {
+        const [x1, y1] = r.ap, din = DIR[r.sb];
+        const x2 = r.bp[0] + din[0] * 3, y2 = r.bp[1] + din[1] * 3; // the arrow tip stops just off the card
+        let pts;
+        if (r.sa === 'l' || r.sa === 'r') {
+          const dir = Math.sign(x2 - x1) || 1, ind = inDeg[r.e.to], outd = outDeg[r.e.from];
+          const room = Math.abs(x2 - x1), near = Math.min(34, room / 2);
+          const mx = ind > 1 && ind >= outd ? x2 - dir * near : outd > 1 ? x1 + dir * near : (x1 + x2) / 2;
+          pts = [[x1, y1], [mx, y1], [mx, y2], [x2, y2]];
+        } else {
+          const my = (y1 + y2) / 2;
+          pts = [[x1, y1], [x1, my], [x2, my], [x2, y2]];
+        }
+        return { e: r.e, i: r.i, pts, dir: din };
+      });
+    }
+    focusNode(id) {
+      if (this.running || this.linkFrom) id = null;
+      this._focus = id;
+      this.el.classList.toggle('focus', !!id);
+      const near = new Set(id ? [id] : []);
+      this.eg.querySelectorAll('g.edge').forEach((g) => {
+        const on = !!id && (g.dataset.from === id || g.dataset.to === id);
+        g.classList.toggle('hl', on);
+        if (on) { near.add(g.dataset.from); near.add(g.dataset.to); }
+      });
+      this.layer.querySelectorAll('.node').forEach((el) => el.classList.toggle('near', near.has(el.dataset.id)));
+    }
     renderEdges() {
       let h = '';
+      if (this.cards) {
+        this.routes = {};
+        const ortho = (pts) => {
+          let d = 'M' + pts[0][0] + ' ' + pts[0][1];
+          for (let k = 1; k < pts.length - 1; k++) {
+            const [px, py] = pts[k - 1], [cx, cy] = pts[k], [nx, ny] = pts[k + 1];
+            const l1 = Math.hypot(cx - px, cy - py), l2 = Math.hypot(nx - cx, ny - cy), rr = Math.min(12, l1 / 2, l2 / 2);
+            if (rr < 0.5) { d += 'L' + cx + ' ' + cy; continue; }
+            d += 'L' + (cx - ((cx - px) / l1) * rr) + ' ' + (cy - ((cy - py) / l1) * rr) + 'Q' + cx + ' ' + cy + ' ' + (cx + ((nx - cx) / l2) * rr) + ' ' + (cy + ((ny - cy) / l2) * rr);
+          }
+          const last = pts[pts.length - 1];
+          return d + 'L' + last[0] + ' ' + last[1];
+        };
+        this.cardRoutes().forEach(({ e, i, pts, dir }) => {
+          this.routes[e.from + '>' + e.to] = pts;
+          const [x, y] = pts[pts.length - 1], ux = -dir[0], uy = -dir[1], L = 9, Wd = 5;
+          const bx = x - ux * L, by = y - uy * L;
+          const tip = 'M' + x + ' ' + y + 'L' + (bx - uy * Wd) + ' ' + (by + ux * Wd) + 'L' + (bx + uy * Wd) + ' ' + (by - ux * Wd) + 'Z';
+          // the line stops at the arrow's base so its end doesn't poke through the tip
+          const line = pts.slice(0, -1).concat([[bx + ux * 1, by + uy * 1]]);
+          const ft = ' data-from="' + esc(e.from) + '" data-to="' + esc(e.to) + '"';
+          h += '<g class="edge"' + ft + '><path class="edge-hit" data-i="' + i + '" d="' + ortho(pts) + '"/><path class="edge-line" data-testid="board-edge" d="' + ortho(line) + '"/><path class="edge-head" d="' + tip + '"/></g>';
+        });
+        this.eg.innerHTML = h;
+        if (this._focus) this.focusNode(this._focus);
+        return;
+      }
       this.edges.forEach((e, i) => {
         const a = this.nodeById(e.from), b = this.nodeById(e.to);
         if (!a || !b) return;
@@ -828,7 +936,7 @@
         // to world coords
         const wx0 = (x0 - this.pan.x) / this.z, wy0 = (y0 - this.pan.y) / this.z, wx1 = wx0 + w / this.z, wy1 = wy0 + h / this.z;
         const hit = (x, y, ww, hh) => x < wx1 && x + ww > wx0 && y < wy1 && y + hh > wy0;
-        const ns = this.nodes.filter((n) => hit(n.x, n.y, NW, NH)).map((n) => n.id);
+        const ns = this.nodes.filter((n) => hit(n.x, n.y, this.NW, this.NH)).map((n) => n.id);
         const ss = this.stickies.filter((t) => {
           if (t.kind === 'rect') return t.x >= wx0 && t.y >= wy0 && t.x + t.w <= wx1 && t.y + t.h <= wy1; // frames: only when fully inside
           const el = this.layer.querySelector('[data-nid="' + t.id + '"]');
@@ -1014,9 +1122,18 @@
       const u = an.util[id] || 0;
       const wait = u > 1.02 && n.type !== 'client' ? Math.min(1.4, (u - 1) * 1.2) * Math.random() : 0;
       const cb = this.center(to);
-      const dist = Math.hypot(cb.x - c.x, cb.y - c.y);
+      // card mode: ride the drawn route (port to arrow tip) instead of a straight line between centers
+      const pts = this.cards && this.routes[id + '>' + a.to];
+      let path = null, dist = Math.hypot(cb.x - c.x, cb.y - c.y);
+      if (pts) {
+        const segs = [];
+        let len = 0;
+        for (let k = 1; k < pts.length; k++) { const l = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); segs.push(l); len += l; }
+        path = { pts, segs, len: len || 1 };
+        dist = len;
+      }
       this.dots.push({
-        type: d.type, async: d.async, from: c, to: cb, toId: a.to, parentId: id, t: 0,
+        type: d.type, async: d.async, from: c, to: cb, toId: a.to, parentId: id, t: 0, path,
         speed: (220 + Math.random() * 60) / Math.max(40, dist), wait, jit: { x: (Math.random() - 0.5) * 30, y: (Math.random() - 0.5) * 30 },
       });
     }
@@ -1074,7 +1191,12 @@
     drawDot(ctx, d, col, _unused, waiting) {
       let x, y;
       if (waiting) { x = d.from.x + d.jit.x * 0.0; y = d.from.y; x = d.to.x - (d.to.x - d.from.x) * 0; x = d.from.x + d.jit.x; y = d.from.y + d.jit.y + 10; }
-      else { x = d.from.x + (d.to.x - d.from.x) * d.t; y = d.from.y + (d.to.y - d.from.y) * d.t; }
+      else if (d.path) {
+        let rest = d.t * d.path.len, k = 0;
+        while (k < d.path.segs.length - 1 && rest > d.path.segs[k]) { rest -= d.path.segs[k]; k++; }
+        const a = d.path.pts[k], b = d.path.pts[k + 1], f = d.path.segs[k] ? Math.min(1, rest / d.path.segs[k]) : 1;
+        x = a[0] + (b[0] - a[0]) * f; y = a[1] + (b[1] - a[1]) * f;
+      } else { x = d.from.x + (d.to.x - d.from.x) * d.t; y = d.from.y + (d.to.y - d.from.y) * d.t; }
       const s = d.async ? 6 : 8;
       ctx.fillStyle = col[d.type];
       ctx.strokeStyle = 'hsl(0 0% 5%)';
@@ -1186,9 +1308,11 @@
       moved = true;
       if (!ghost) {
         ghost = document.createElement('div');
-        ghost.className = 'ghost node cat-' + c.cat;
+        ghost.className = 'ghost node cat-' + c.cat + (board.cards ? ' card' : '');
         ghost.style.position = 'fixed';
-        ghost.innerHTML = SD.icon(c.icon, 22) + '<span class="nl">' + c.label + '</span>';
+        ghost.innerHTML = board.cards
+          ? '<span class="tile">' + SD.icon(c.icon, 20) + '</span><span class="txt"><span class="nl">' + c.label + '</span></span>'
+          : SD.icon(c.icon, 22) + '<span class="nl">' + c.label + '</span>';
         document.body.appendChild(ghost);
       }
       ghost.style.left = ev.clientX + 'px';
