@@ -4,15 +4,18 @@
  *   step 3: the Use cases and Help tabs, «بورد فاضية», full screen, toasts.
  *   step 4: the simulation scoreboard (metrics, verdict, notes, cost) and dock (load, live traffic, Chaos).
  *   step 5: saving and restoring (sd2:playground, sd2:playground:ui), custom components (create, edit, delete).
+ *   step 6: the board itself is React (features/board), no legacy adapter any more.
  * Contract: render the same data-testids as legacy/js/playground.js (see e2e/pages/playground.ts)
  * and read/write the same localStorage keys (see e2e/support/fixtures.ts → STORAGE).
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Board } from '@/features/board/Board'
 import { Icon } from '@/features/board/Icon'
-import { paletteDrag, sfx, type LegacyBoard } from '@/features/board/legacyBoard'
+import { paletteDrag } from '@/features/board/paletteDrag'
+import { sfx } from '@/features/board/legacyHelpers'
+import type { BoardApi } from '@/features/board/types'
 import type { CustomComponent, UseCase } from '@/core'
-import { registry } from '@/features/board/legacySD'
+import { registry } from '@/features/board/registry'
 import { CustomComponentModal } from './CustomComponentModal'
 import { usePlaygroundStore, type BoardDesign } from './usePlaygroundStore'
 import { Help } from './Help'
@@ -41,8 +44,8 @@ const typing = (t: EventTarget | null) => {
 
 export function Playground() {
   // the board is an imperative handle (a ref); `ready` re-runs the layout once it exists
-  const board = useRef<LegacyBoard | null>(null)
-  const [inst, setInst] = useState<LegacyBoard | null>(null)
+  const board = useRef<BoardApi | null>(null)
+  const [inst, setInst] = useState<BoardApi | null>(null)
   const ready = !!inst
   // the saved board and load (sd2:playground) and the scoreboard's open state (sd2:playground:ui)
   const { initial, save, ui, setUi } = usePlaygroundStore(registry.comp)
@@ -81,7 +84,7 @@ export function Playground() {
     return () => document.body.classList.remove('pg-app')
   }, [])
 
-  const onReady = useCallback((b: LegacyBoard | null) => {
+  const onReady = useCallback((b: BoardApi | null) => {
     if (b) {
       b.setGraph(initial.design)
       requestAnimationFrame(() => b.fit())

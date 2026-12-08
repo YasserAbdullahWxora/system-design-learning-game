@@ -8,8 +8,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { analyze, chaosVictim, evaluate, type Evaluation, type Graph, type TrafficType } from '@/core'
 import { Icon } from '@/features/board/Icon'
-import { registry } from '@/features/board/legacySD'
-import { sfx, type LegacyBoard } from '@/features/board/legacyBoard'
+import { registry } from '@/features/board/registry'
+import { sfx } from '@/features/board/legacyHelpers'
+import type { BoardApi } from '@/features/board/types'
 import { DOMAIN_USD_YEAR, fmt, money, monthly } from './pricing'
 import { FAR, MIXES, SPIKES, TR, rpsNow, sumTraffic, vOf, withLoad, withMix, type MixId, type SimSettings } from './traffic'
 import { toast } from './toast'
@@ -18,7 +19,7 @@ type Tone = 'good' | 'warn' | 'bad'
 const tone = (ok: boolean, mid: boolean): Tone => (ok ? 'good' : mid ? 'warn' : 'bad')
 
 type Props = {
-  board: LegacyBoard | null
+  board: BoardApi | null
   /** the board's design, a fresh object on every board change */
   design: Graph | null
   sim: SimSettings

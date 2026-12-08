@@ -2,7 +2,7 @@
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
     "target": "es2023",
-    "lib": ["ES2023"],
+    "lib": ["ES2023", "DOM"],
     "module": "esnext",
     "types": ["node"],
     "skipLibCheck": true,
@@ -22,5 +22,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["test", "src/core", "../e2e/support/usecases.ts"]
+  "include": ["test", "src/core", "src/features/board/geometry.ts", "src/features/board/types.ts", "../e2e/support/usecases.ts"]
 }

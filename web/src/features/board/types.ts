@@ -1,0 +1,78 @@
+/*
+ * The board's public surface: the options <Board> takes and the imperative handle (`BoardApi`) the Playground
+ * panels call. Step 2 of the migration defined this surface around the legacy board; step 6 rebuilt the board in
+ * React behind the same surface, so the Playground did not change.
+ */
+import type { Analysis, Evaluation, Graph, Traffic } from '@/core'
+
+export interface BoardOptions {
+  mode?: 'edit' | 'mini'
+  /** 'full' = tldraw-style toolbox with shortcuts (the Playground) */
+  tools?: 'full' | 'basic'
+  /** plain wheel pans (full-screen canvas); otherwise only Ctrl+wheel zooms */
+  wheelPan?: boolean
+  /** wide Ink & Paper cards with rounded right-angle arrows (the Playground) */
+  cards?: boolean
+  traffic?: Traffic
+  farMs?: number
+  /** HTML shown while the board only has the user (client) */
+  emptyText?: string
+  onChange?: (g: Graph) => void
+  onSelect?: (node: BoardNode | null) => void
+  onToast?: (text: string, kind?: string) => void
+}
+
+export interface BoardNode { id: string; type: string; x: number; y: number; label?: string }
+export interface BoardEdge { from: string; to: string }
+/** A note (text) or, with kind 'rect', a frame. */
+export interface Sticky { id: string; kind?: 'rect'; x: number; y: number; w?: number; h?: number; text: string }
+/** A read-only label placed on the board by a level (not editable). */
+export interface BoardLabel { x: number; y: number; text: string }
+export interface BoardPad { top: number; right: number; bottom: number; left: number; x?: number }
+export interface BoardGraph { nodes: BoardNode[]; edges: BoardEdge[]; stickies?: Sticky[]; notes?: BoardLabel[] }
+/** What setGraph accepts: saved designs and use cases may lack positions (they default to 0). */
+export interface BoardInput {
+  nodes?: (Omit<BoardNode, 'x' | 'y'> & { x?: number; y?: number })[]
+  edges?: BoardEdge[]
+  stickies?: Sticky[]
+  notes?: BoardLabel[]
+}
+export type Pins = Record<string, { n: number; sev: string }>
+
+/** What the Playground calls on the board. */
+export interface BoardApi {
+  el: HTMLElement
+  hint: HTMLElement
+  nodes: BoardNode[]
+  running: boolean
+  cards: boolean
+  traffic: Traffic
+  farMs: number
+  fitPad: BoardPad | null
+  /** the .world layer that pans and zooms (glides while jumping to a note) */
+  world: HTMLElement | null
+  z: number
+  getGraph(): Graph
+  nodeById(id: string): BoardNode | undefined
+  center(n: BoardNode): { x: number; y: number }
+  setView(x: number, y: number, z?: number): void
+  burst(x: number, y: number, color: string, n: number): void
+  /** `keepHistory` = keep the undo stack; the caller calls changed() so the previous design is one Ctrl+Z away */
+  setGraph(g: BoardInput, keepHistory?: boolean): void
+  changed(): void
+  clear(): void
+  setSelection(nodeIds: string[], stickyIds: string[]): void
+  deleteSelected(): void
+  fit(): void
+  sizeCanvas(): void
+  render(): void
+  addNode(type: string, x?: number, y?: number): void
+  paint(m: Evaluation): void
+  setPins(pins: Pins): void
+  highlight(ids: string[]): void
+  startLive(an: Analysis): void
+  stopLive(): void
+  setScenario(an: Analysis): void
+  toggleKeys(on?: boolean): void
+  destroy(): void
+}
