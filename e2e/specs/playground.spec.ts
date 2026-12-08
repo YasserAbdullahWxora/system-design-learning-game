@@ -1,0 +1,130 @@
+import { test, expect } from '../support/fixtures';
+import { COMPONENTS } from '../support/usecases';
+
+test.describe('Playground: board and library', () => {
+  test('opens with an empty board that only has the user (client)', async ({ pg }) => {
+    await expect(pg.nodes).toHaveCount(1);
+    await expect(pg.node('client')).toBeVisible();
+    await expect(pg.edges).toHaveCount(0);
+    await expect(pg.library).toBeVisible();
+  });
+
+  test('library lists every component', async ({ pg }) => {
+    await pg.showComponents();
+    for (const c of COMPONENTS) await expect(pg.paletteItem(c.type)).toContainText(c.label);
+  });
+
+  test('search filters the components, and an empty result offers to create one', async ({ pg }) => {
+    await pg.showComponents();
+    await pg.search.fill('redis');
+    await expect(pg.paletteItems).toHaveCount(1);
+    await expect(pg.paletteItem('cache')).toBeVisible();
+    await pg.search.fill('kafka-does-not-exist');
+    await expect(pg.paletteItems).toHaveCount(0);
+    await expect(pg.library.getByRole('button', { name: 'اعمله؟' })).toBeVisible();
+  });
+
+  test('click on a component adds it; drag drops it on the board', async ({ pg }) => {
+    await pg.addComponent('app');
+    await expect(pg.node('app')).toHaveCount(1);
+    await pg.dragComponent('db', { x: 600, y: 400 });
+    await expect(pg.node('db')).toHaveCount(1);
+  });
+
+  test('connect tool links two components', async ({ pg }) => {
+    await pg.addComponent('app');
+    await pg.connect(pg.node('client'), pg.node('app'));
+    await expect(pg.edges).toHaveCount(1);
+  });
+
+  test('clear empties the board and undo brings it back', async ({ pg, page }) => {
+    await pg.addComponent('app');
+    await pg.connect(pg.node('client'), pg.node('app'));
+    await pg.clear.click();
+    await expect(pg.node('app')).toHaveCount(0);
+    await expect(pg.edges).toHaveCount(0);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(pg.node('app')).toHaveCount(1);
+  });
+
+  test('the library panel hides and opens again', async ({ pg, page }) => {
+    await page.getByTestId('pg-library-hide').click();
+    await expect(page.getByTestId('pg-library-open')).toBeVisible();
+    await page.getByTestId('pg-library-open').click();
+    await expect(pg.search).toBeVisible();
+  });
+
+  test('the board survives a reload (saved locally)', async ({ pg, page }) => {
+    await pg.addComponent('app');
+    await pg.addComponent('db');
+    await pg.connect(pg.node('client'), pg.node('app'));
+    await pg.connect(pg.node('app'), pg.node('db'));
+    await page.reload();
+    await expect(pg.shell).toBeVisible();
+    await expect(pg.nodes).toHaveCount(3);
+    await expect(pg.edges).toHaveCount(2);
+    const saved = await pg.savedBoard();
+    expect(saved.nodes.map((n: { type: string }) => n.type).sort()).toEqual(['app', 'client', 'db']);
+  });
+});
+
+test.describe('Playground: simulation', () => {
+  test('metrics stay empty until the user reaches a database', async ({ pg }) => {
+    await pg.openSim();
+    await expect(pg.verdict).toContainText('ابني تصميم');
+    await expect(pg.metric('نجاح الطلبات')).toHaveText('-');
+  });
+
+  test('a working design shows success, latency, cost and a verdict', async ({ pg }) => {
+    await pg.loadUseCase('blog');
+    await pg.openSim();
+    await expect(pg.metric('نجاح الطلبات')).toHaveText(/^\d+%$/);
+    await expect(pg.metric('Latency')).toHaveText(/^(\d+ms|--)$/);
+    await expect(pg.metric('التكلفة')).toHaveText(/^\$/);
+    await expect(pg.verdict.locator('.pg-verdict')).not.toHaveClass(/none/);
+    await expect(pg.cost).toContainText('الإجمالي / شهر');
+  });
+
+  test('more traffic makes a single server choke', async ({ pg }) => {
+    await pg.loadUseCase('blog');
+    await pg.openSim();
+    const before = await pg.metric('نجاح الطلبات').textContent();
+    await pg.traffic.locator('input[type="range"]').first().fill('100'); // 10K req/s
+    await expect(pg.metric('نجاح الطلبات')).not.toHaveText(before!);
+    await expect(pg.verdict.locator('.pg-verdict')).toHaveClass(/bad|warn/);
+    await expect(pg.metric('Bottleneck')).not.toHaveText('مفيش');
+  });
+
+  test('live traffic needs a design first', async ({ pg }) => {
+    await pg.live.click();
+    await expect(pg.toasts.last()).toContainText('ابني تصميم الأول');
+    await expect(pg.chaos).toBeDisabled();
+  });
+
+  test('live traffic starts and stops; Chaos only works while it runs', async ({ pg }) => {
+    await pg.loadUseCase('shortener');
+    await expect(pg.chaos).toBeDisabled();
+    await pg.live.click();
+    await expect(pg.live).toContainText('وقّف');
+    await expect(pg.chaos).toBeEnabled();
+    await pg.chaos.click();
+    await expect(pg.toasts.last()).toContainText('Chaos Monkey');
+    await pg.live.click();
+    await expect(pg.live).toContainText('شغّل');
+    await expect(pg.chaos).toBeDisabled();
+  });
+});
+
+test.describe('Playground: custom components', () => {
+  test('create a custom component, then find it in the library', async ({ pg, page }) => {
+    await pg.showComponents();
+    await page.getByTestId('pg-new-component').click();
+    const form = page.getByTestId('pg-custom-form');
+    await form.locator('#cc-name').fill('Kafka');
+    await form.getByRole('button', { name: /ضيف للـ Components/ }).click();
+    await expect(form).toBeHidden();
+    await pg.search.fill('kafka');
+    await expect(pg.paletteItems).toHaveCount(1);
+    await expect(pg.paletteItems.first()).toContainText('Kafka');
+  });
+});

@@ -1,0 +1,120 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+import { target } from '../support/targets';
+
+/**
+ * Playground page object. Every selector the specs need lives here, and all of them are
+ * `data-testid`s: that is the contract the React port has to keep. If a React component
+ * renders the same test ids, the specs pass unchanged.
+ */
+export class PlaygroundPage {
+  readonly page: Page;
+  readonly shell: Locator;
+  readonly board: Locator;
+  readonly nodes: Locator;
+  readonly edges: Locator;
+  readonly library: Locator;
+  readonly search: Locator;
+  readonly paletteItems: Locator;
+  readonly useCases: Locator;
+  readonly live: Locator;
+  readonly chaos: Locator;
+  readonly clear: Locator;
+  readonly sim: Locator;
+  readonly simToggle: Locator;
+  readonly simStats: Locator;
+  readonly traffic: Locator;
+  readonly verdict: Locator;
+  readonly metrics: Locator;
+  readonly cost: Locator;
+  readonly warnings: Locator;
+  readonly toasts: Locator;
+
+  constructor(page: Page) {
+    this.page = page;
+    const id = (t: string) => page.getByTestId(t);
+    this.shell = id('pg-shell');
+    this.board = id('pg-board');
+    this.nodes = this.board.getByTestId('board-node');
+    this.edges = this.board.getByTestId('board-edge');
+    this.library = id('pg-library');
+    this.search = id('pg-search');
+    this.paletteItems = id('pg-palette-item');
+    this.useCases = id('pg-usecase');
+    this.live = id('pg-live');
+    this.chaos = id('pg-chaos');
+    this.clear = id('pg-clear');
+    this.sim = id('pg-sim');
+    this.simToggle = id('pg-sim-toggle');
+    this.simStats = id('pg-sim-stats');
+    this.traffic = id('pg-traffic');
+    this.verdict = id('pg-verdict');
+    this.metrics = id('pg-metrics');
+    this.cost = id('pg-cost');
+    this.warnings = id('pg-warnings');
+    this.toasts = page.locator('.toast-wrap .toast');
+  }
+
+  async open() {
+    await this.page.goto(target.paths.playground);
+    await expect(this.shell).toBeVisible();
+  }
+
+  node(type: string) { return this.nodes.and(this.page.locator(`[data-type="${type}"]`)); }
+  paletteItem(type: string) { return this.paletteItems.and(this.page.locator(`[data-t="${type}"]`)); }
+  useCase(id: string) { return this.useCases.and(this.page.locator(`[data-id="${id}"]`)); }
+
+  async showComponents() { await this.page.getByTestId('pg-tab-comps').click(); }
+  async showUseCases() { await this.page.getByTestId('pg-tab-usecases').click(); }
+
+  /** Click (no drag) on a palette item adds the component to the board. */
+  async addComponent(type: string) {
+    await this.showComponents();
+    const before = await this.nodes.count();
+    await this.paletteItem(type).click();
+    await expect(this.nodes).toHaveCount(before + 1);
+  }
+
+  /** Drag a palette item onto the board at a point relative to the board's top-left corner. */
+  async dragComponent(type: string, at: { x: number; y: number }) {
+    await this.showComponents();
+    const src = await this.paletteItem(type).boundingBox();
+    const dst = await this.board.boundingBox();
+    if (!src || !dst) throw new Error('palette item or board not visible');
+    const m = this.page.mouse;
+    await m.move(src.x + src.width / 2, src.y + src.height / 2);
+    await m.down();
+    await m.move(src.x + src.width / 2 - 20, src.y + src.height / 2, { steps: 4 });
+    await m.move(dst.x + at.x, dst.y + at.y, { steps: 12 });
+    await m.up();
+  }
+
+  /** Connect tool (C): click the source node, then the target node. Returns to the select tool after. */
+  async connect(from: Locator, to: Locator) {
+    const before = await this.edges.count();
+    await this.board.locator('[data-tool="connect"]').first().click();
+    // overloaded nodes shake (CSS animation), so skip the "stable" wait; the click still lands on the node
+    await from.click({ force: true });
+    await to.click({ force: true });
+    await expect(this.edges).toHaveCount(before + 1);
+    await this.page.keyboard.press('Escape');
+  }
+
+  async loadUseCase(id: string) {
+    await this.showUseCases();
+    await this.useCase(id).click();
+  }
+
+  async openSim() {
+    if (!(await this.metrics.isVisible())) await this.simToggle.click();
+    await expect(this.metrics).toBeVisible();
+  }
+
+  /** The value shown under a metric label in the simulation panel (e.g. "نجاح الطلبات" → "100%"). */
+  metric(label: string) {
+    return this.metrics.locator('.pm', { hasText: label }).locator('b');
+  }
+
+  savedBoard() {
+    return this.page.evaluate(() => JSON.parse(localStorage.getItem('sd2:playground') || 'null'));
+  }
+}

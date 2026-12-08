@@ -42,3 +42,16 @@ Build levels follow the student order: MVP, Cache, CDN, Load Balancer, Scale x10
 - The repo root is **Version 2** (onboarding v2, see `docs/plan-onboarding-v2.md`). It uses `sd2:*` localStorage keys, so its progress is separate from v1 (`sd:*`). Theme, sound and Test Mode are shared.
 - Switch from the header dropdown (mode / version / admin). `SD.VERSIONS` in `js/app.js` is the registry.
 - `assets/companion/*.webp` are the Yehia Tech companion figures (for the v2 guide character and the work simulation).
+
+## E2E tests and the React migration
+
+The game is moving to React screen by screen (`web/`, Vite + React + TypeScript). One Playwright suite runs against both versions:
+
+```bash
+npm install && npx playwright install chromium
+npm --prefix web install
+npm run test:e2e:legacy   # current vanilla-JS game (must stay green)
+npm run test:e2e:react    # React port (a screen is done when its specs pass here too)
+```
+
+Plan and contract (test ids, localStorage keys, routes): [docs/plan-react-migration.md](docs/plan-react-migration.md).

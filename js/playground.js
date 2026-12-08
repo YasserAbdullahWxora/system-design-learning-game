@@ -95,23 +95,23 @@
 
       const H = SD.guide && SD.guide.helpHtml ? SD.guide.helpHtml : () => '';
       root.innerHTML =
-        '<div class="pg-shell" id="shell"><div class="pg-canvas" id="bhost"></div>' +
+        '<div class="pg-shell" id="shell" data-testid="pg-shell"><div class="pg-canvas" id="bhost" data-testid="pg-board"></div>' +
         '<div class="pg-bar fl"><span class="pg-title">' + SD.icon('grid', 18) + '<b class="latin">Playground</b></span><span class="sep"></span>' +
-        '<button class="pbtn accent" id="pg-live">' + SD.icon('play', 15) + '<span>شغّل الـ traffic</span></button>' +
-        '<button class="pbtn" id="pg-chaos" disabled title="Chaos Monkey يوقّع أكتر component عليه ضغط">' + SD.icon('skull', 15) + '<span>Chaos</span></button><span class="sep"></span>' +
-        '<button class="pbtn icon" id="pg-clr" title="مسح الكل" aria-label="مسح الكل">' + SD.icon('trash', 16) + '</button>' +
-        '<button class="pbtn icon" id="pg-fs" title="Full screen (F)" aria-label="Full screen">' + SD.icon('fullscreen', 16) + '</button></div>' +
+        '<button class="pbtn accent" id="pg-live" data-testid="pg-live">' + SD.icon('play', 15) + '<span>شغّل الـ traffic</span></button>' +
+        '<button class="pbtn" id="pg-chaos" data-testid="pg-chaos" disabled title="Chaos Monkey يوقّع أكتر component عليه ضغط">' + SD.icon('skull', 15) + '<span>Chaos</span></button><span class="sep"></span>' +
+        '<button class="pbtn icon" id="pg-clr" data-testid="pg-clear" title="مسح الكل" aria-label="مسح الكل">' + SD.icon('trash', 16) + '</button>' +
+        '<button class="pbtn icon" id="pg-fs" data-testid="pg-fullscreen" title="Full screen (F)" aria-label="Full screen">' + SD.icon('fullscreen', 16) + '</button></div>' +
         // simulation panel (left)
-        '<aside class="pg-sim fl" id="sim"><button class="sim-head" id="simHead" title="الـ traffic والمقاييس"><span class="sim-stats" id="simStats"></span>' + SD.icon('chev', 14, 'chev') + '</button>' +
-        '<div class="sim-body"><div class="sim-sec" id="loadPanel"><h4>' + SD.icon('bolt', 15) + 'الحمل المتوقع' + H('pgload') + '</h4><div class="trf" id="trf"></div></div>' +
-        '<div class="sim-sec" id="analysisPanel"><h4>' + SD.icon('spark', 15) + 'المقاييس (وقت الذروة)' + H('pganalysis') + '</h4><div id="verdict"></div><div class="pg-mets" id="mets"></div></div>' +
-        '<div class="sim-sec" id="costPanel"><h4>' + SD.icon('bolt', 15) + 'التكلفة الشهرية (تقريبية)' + H('pgcost') + '</h4><div id="cost"></div></div>' +
-        '<div class="sim-sec"><h4>' + SD.icon('warn', 15) + 'ملاحظات</h4><div class="warns" id="warns"></div></div></div></aside>' +
+        '<aside class="pg-sim fl" id="sim" data-testid="pg-sim"><button class="sim-head" id="simHead" data-testid="pg-sim-toggle" title="الـ traffic والمقاييس"><span class="sim-stats" id="simStats" data-testid="pg-sim-stats"></span>' + SD.icon('chev', 14, 'chev') + '</button>' +
+        '<div class="sim-body"><div class="sim-sec" id="loadPanel"><h4>' + SD.icon('bolt', 15) + 'الحمل المتوقع' + H('pgload') + '</h4><div class="trf" id="trf" data-testid="pg-traffic"></div></div>' +
+        '<div class="sim-sec" id="analysisPanel"><h4>' + SD.icon('spark', 15) + 'المقاييس (وقت الذروة)' + H('pganalysis') + '</h4><div id="verdict" data-testid="pg-verdict"></div><div class="pg-mets" id="mets" data-testid="pg-metrics"></div></div>' +
+        '<div class="sim-sec" id="costPanel"><h4>' + SD.icon('bolt', 15) + 'التكلفة الشهرية (تقريبية)' + H('pgcost') + '</h4><div id="cost" data-testid="pg-cost"></div></div>' +
+        '<div class="sim-sec"><h4>' + SD.icon('warn', 15) + 'ملاحظات</h4><div class="warns" id="warns" data-testid="pg-warnings"></div></div></div></aside>' +
         // library (right)
-        '<aside class="pg-lib fl" id="lib"><div class="lib-tabs"><button data-tab="comps">' + SD.icon('app', 15) + 'Components</button><button data-tab="uc">' + SD.icon('layers', 15) + 'Use cases</button>' +
-        '<button class="lib-hide" id="libHide" title="اخفي الـ panel" aria-label="اخفي الـ panel">' + SD.icon('chev', 15) + '</button></div>' +
+        '<aside class="pg-lib fl" id="lib" data-testid="pg-library"><div class="lib-tabs"><button data-tab="comps" data-testid="pg-tab-comps">' + SD.icon('app', 15) + 'Components</button><button data-tab="uc" data-testid="pg-tab-usecases">' + SD.icon('layers', 15) + 'Use cases</button>' +
+        '<button class="lib-hide" id="libHide" data-testid="pg-library-hide" title="اخفي الـ panel" aria-label="اخفي الـ panel">' + SD.icon('chev', 15) + '</button></div>' +
         '<div class="lib-body" id="libBody"></div><div class="lib-tip" id="tip"></div></aside>' +
-        '<button class="lib-open fl" id="libOpen">' + SD.icon('panel', 16) + '<span class="latin">Components · Use cases</span></button>' +
+        '<button class="lib-open fl" id="libOpen" data-testid="pg-library-open">' + SD.icon('panel', 16) + '<span class="latin">Components · Use cases</span></button>' +
         '</div>';
 
       const shell = $('#shell');
@@ -195,8 +195,8 @@
 
       function drawComps() {
         const body = $('#libBody');
-        body.innerHTML = '<label class="lib-search">' + SD.icon('search', 15) + '<input id="q" placeholder="دوّر على component..." value="' + esc(query) + '"></label><div id="cats"></div>' +
-          '<button class="yt-btn sm lib-new" id="pg-new">' + SD.icon('plus', 14) + 'اعمل component بتاعك</button>';
+        body.innerHTML = '<label class="lib-search">' + SD.icon('search', 15) + '<input id="q" data-testid="pg-search" placeholder="دوّر على component..." value="' + esc(query) + '"></label><div id="cats"></div>' +
+          '<button class="yt-btn sm lib-new" id="pg-new" data-testid="pg-new-component">' + SD.icon('plus', 14) + 'اعمل component بتاعك</button>';
         const q = $('#q');
         q.oninput = () => { query = q.value; drawCats(); };
         $('#pg-new').onclick = () => customModal(null);
@@ -211,7 +211,7 @@
           return '<div class="pcat"><h4><i style="background:hsl(var(' + CAT_VAR[k.cat] + '))"></i>' + k.label + '</h4><div class="lib-grid">' +
             types.map((t) => {
               const c = SD.COMP[t];
-              return '<div class="litem cat-' + c.cat + (c.custom ? ' custom' : '') + '" data-t="' + t + '" title="' + esc(c.label) + '"><span class="pi">' + SD.icon(c.icon, 18) + '</span><b>' + esc(c.label) + '</b>' +
+              return '<div class="litem cat-' + c.cat + (c.custom ? ' custom' : '') + '" data-testid="pg-palette-item" data-t="' + t + '" title="' + esc(c.label) + '"><span class="pi">' + SD.icon(c.icon, 18) + '</span><b>' + esc(c.label) + '</b>' +
                 (c.custom ? '<span class="pact"><button data-edit="' + t + '" title="تعديل" aria-label="تعديل">' + SD.icon('edit', 12) + '</button><button data-delc="' + t + '" title="حذف" aria-label="حذف">' + SD.icon('trash', 12) + '</button></span>' : '') + '</div>';
             }).join('') + '</div></div>';
         }).join('');
@@ -241,10 +241,10 @@
       function drawUcs() {
         const body = $('#libBody');
         body.innerHTML = '<p class="lib-sub">تصميمات حقيقية جاهزة. افتح واحدة، شغّل عليها الـ traffic، واشرح أو عدّل براحتك.</p>' +
-          '<button class="uc-row blank" data-id="">' + SD.icon('plus', 18) + '<span><b>بورد فاضية</b><small>ابدأ من الصفر</small></span></button>' +
+          '<button class="uc-row blank" data-testid="pg-usecase" data-id="">' + SD.icon('plus', 18) + '<span><b>بورد فاضية</b><small>ابدأ من الصفر</small></span></button>' +
           SD.USECASES.map((u) => {
             const on = u.id === st.uc;
-            return '<div class="uc-row' + (on ? ' on' : '') + '" data-id="' + u.id + '" role="button" tabindex="0"><span class="uc-ic">' + SD.icon('layers', 18) + '</span><span class="uc-txt"><b>' + u.title + '</b><small class="latin">' + u.en + '</small></span>' +
+            return '<div class="uc-row' + (on ? ' on' : '') + '" data-testid="pg-usecase" data-id="' + u.id + '" role="button" tabindex="0"><span class="uc-ic">' + SD.icon('layers', 18) + '</span><span class="uc-txt"><b>' + u.title + '</b><small class="latin">' + u.en + '</small></span>' +
               '<span class="badge ' + LEVEL_CLS[u.level] + '">' + u.level + '</span>' +
               (on ? '<div class="uc-more">' + u.desc + '<ul>' + u.points.map((p) => '<li>' + p + '</li>').join('') + '</ul></div>' : '') + '</div>';
           }).join('');
@@ -464,7 +464,7 @@
         ov.className = 'overlay';
         ov.innerHTML = '<div class="modal"><h2>' + SD.icon(existing ? 'edit' : 'plus', 28) + (existing ? 'تعديل الـ component' : 'Component جديد') + '</h2>' +
           '<p class="cc-help">اختار اسم وcategory. الـ categories ثابتة، وكل component بيتصرف في الـ simulation زي نوع من أنواع الـ category بتاعته.</p>' +
-          '<form class="cc-form" id="ccf"><label>الاسم<input id="cc-name" maxlength="24" required placeholder="مثلا: Kafka، Elasticsearch، Auth Service" value="' + esc(c.label) + '"></label>' +
+          '<form class="cc-form" id="ccf" data-testid="pg-custom-form"><label>الاسم<input id="cc-name" maxlength="24" required placeholder="مثلا: Kafka، Elasticsearch، Auth Service" value="' + esc(c.label) + '"></label>' +
           '<div><b style="font-size:.9rem">الـ Category</b><div class="cc-cats" id="cc-cats" style="margin-top:.25rem"></div></div>' +
           '<label id="cc-base-l">بيتصرف زي<select id="cc-base"></select></label>' +
           '<div class="two"><label>السعة (طلب/ثانية)<input id="cc-cap" type="number" min="1" max="100000" required></label><label>التكلفة ($)<input id="cc-cost" type="number" min="0" max="10000" required></label></div>' +

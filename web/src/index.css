@@ -1,0 +1,9 @@
+:root {
+  font-family: 'Cairo', 'Space Grotesk', system-ui, sans-serif;
+  color: #17131f;
+  background: #fffaf0;
+}
+body { margin: 0; }
+.not-ported { max-width: 640px; margin: 4rem auto; padding: 0 1rem; line-height: 1.8; }
+.pg-shell { position: fixed; inset: 0; }
+.pg-canvas { position: absolute; inset: 0; }

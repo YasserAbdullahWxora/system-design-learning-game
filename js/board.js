@@ -513,6 +513,8 @@
         const el = document.createElement('div');
         el.className = 'node cat-' + d.cat + (d.fixed ? ' fixed' : '') + (this.selN.has(n.id) ? ' sel' : '');
         el.dataset.id = n.id;
+        el.dataset.type = n.type;
+        el.dataset.testid = 'board-node';
         el.style.left = n.x + 'px';
         el.style.top = n.y + 'px';
         el.innerHTML = SD.icon(d.icon, 22) + '<span class="nl">' + (n.label || d.label) + '</span><div class="ubar"><i style="width:0"></i></div>' +
@@ -570,7 +572,7 @@
         if (!a || !b) return;
         const g = this.edgeGeom(a, b);
         const d = 'M' + g.x1 + ' ' + g.y1 + 'L' + g.x2 + ' ' + g.y2;
-        h += '<path class="edge-hit" data-i="' + i + '" d="' + d + '"/><path class="edge-line" d="' + d + '" marker-end="url(#ah' + this.id + ')"/>';
+        h += '<path class="edge-hit" data-i="' + i + '" d="' + d + '"/><path class="edge-line" data-testid="board-edge" d="' + d + '" marker-end="url(#ah' + this.id + ')"/>';
       });
       this.eg.innerHTML = h;
     }
