@@ -151,3 +151,4 @@ body.v3 { --v3-brand: #ffc91f; --v3-client: #3db8f5; --v3-server: #8b6bff; --v3-
   .v3-map .route { grid-template-columns: repeat(4, 1fr); row-gap: 3.2rem; }
   .v3-map .route::before, .v3-map .route .route-fill { display: none; }
 }
+.v3-top #adm { white-space: nowrap; }

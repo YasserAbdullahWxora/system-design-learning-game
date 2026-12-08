@@ -95,7 +95,8 @@
   SD.version = (document.querySelector('meta[name="sd-version"]') || {}).content || 'v1';
   SD.VERSIONS = [
     { id: 'v1', label: 'Version 1 (الأصلية)', href: SD.version === 'v1' ? 'index.html' : 'v1/index.html' },
-    { id: 'v2', label: 'Version 2 (الجديدة)', href: SD.version === 'v2' ? 'index.html' : '../index.html' },
+    { id: 'v2', label: 'Version 2', href: SD.version === 'v2' ? 'index.html' : '../index.html' },
+    { id: 'v3', label: 'Version 3 (ساعة الذروة)', href: '../v3/index.html' },
   ];
 
   /* ---------- header ---------- */
@@ -117,6 +118,7 @@
       '<div class="adm-sec">النسخة</div>' +
       SD.VERSIONS.map((v) => '<button data-a="ver:' + v.id + '" class="' + (v.id === SD.version ? 'cur' : '') + '">' + SD.icon('check', 16) + v.label + '</button>').join('') +
       '<div class="adm-sec">Admin</div>' +
+      '<button data-a="story" title="كوميك «زحمة يا عم حسين!» (v3/comic)">' + SD.icon('book', 16) + 'Story intro POC</button>' +
       '<button data-a="wizard">' + SD.icon('help', 16) + 'اعرض الـ Wizard (اختيار المستوى)</button>' +
       '<button data-a="tour">' + SD.icon('flag', 16) + 'اعرض جولة Build تاني</button>' +
       '<button data-a="progress">' + SD.icon('trophy', 16) + 'امسح التقدم بس (XP والنجوم والدروس)</button>' +
@@ -150,6 +152,9 @@
       } else if (a.indexOf('ver:') === 0) {
         const v = SD.VERSIONS.find((x) => 'ver:' + x.id === a);
         if (v && v.id !== SD.version) location.href = v.href + location.search;
+      } else if (a === 'story') {
+        // the comic intro lives in v3/comic; its skip / last buttons bring you back here
+        location.href = '../v3/comic/index.html?back=' + encodeURIComponent(location.pathname + location.hash);
       } else if (a === 'wizard') SD.wizard(true);
       else if (a === 'tour') { try { localStorage.removeItem('sd:tour:v1'); } catch (e) {} SD.go(SD.LEVELS.length ? 'build/' + SD.LEVELS[0].id : 'build'); if (location.hash === '#/build/' + SD.LEVELS[0].id) render(); }
       else if (a === 'progress') { if (window.confirm('هيتمسح الـ XP والنجوم والدروس المخلصة. التصميمات المحفوظة هتفضل. تكمل؟')) wipe(false); }

@@ -179,7 +179,7 @@
       '<span class="stat" title="XP">' + SD.icon('bolt', 16) + '<span class="latin">' + SD.progress.xp + ' XP</span></span>' +
       '<span class="stat" title="النجوم">' + SD.icon('star', 16) + '<span class="latin">' + SD.totalStars() + '/' + SD.LEVELS.length * 3 + '</span></span>') +
       /* admin tools: only in the admin view */
-      (admin ? '<div class="adm"><button class="top-select' + (SD.dev ? ' test' : '') + '" id="adm" aria-haspopup="true" title="أدوات الأدمن">' + (SD.dev ? 'Test · ' : '') + 'Admin ▾</button><div class="adm-menu" id="admMenu" hidden>' +
+      (admin ? '<div class="adm"><button class="top-select' + (SD.dev ? ' test' : '') + '" id="adm" aria-haspopup="true" title="أدوات الأدمن">' + '<span class="latin">' + SD.version.toUpperCase() + '</span> · ' + (SD.dev ? 'Test · ' : '') + 'Admin ▾</button><div class="adm-menu" id="admMenu" hidden>' +
         '<button data-a="reguide">' + SD.icon('help', 16) + 'أعد التوجيه (الصفحة الحالية)</button>' +
         '<div class="adm-sec">الوضع</div>' +
         '<button data-a="mode:normal" class="' + (SD.dev ? '' : 'cur') + '">' + SD.icon('check', 16) + 'Normal</button>' +
