@@ -85,6 +85,19 @@
 .einsp .ei-del:hover { background: hsl(var(--destructive) / .1); }
 .einsp .ei-note { padding: .35rem .5rem; border: 1.5px solid #000; border-radius: 7px; background: hsl(var(--accent) / .35); font-size: .76rem; font-weight: 700; }
 
+/* ---------- «رسم بس» (R4): a component that is only drawn looks faded and dashed; the bar over the selected one toggles it ---------- */
+.board .node.visual { opacity: .55; border-style: dashed; box-shadow: none; filter: grayscale(.6); }
+.board .node.visual:hover, .board .node.visual.sel { opacity: .85; }
+.board .node .sub.vo { font-family: inherit; font-size: .62rem; font-weight: 800; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+.nbar { position: absolute; z-index: 60; transform: translate(-50%, calc(-100% - 12px)); display: flex; gap: .3rem; padding: .2rem; background: hsl(var(--card)); color: hsl(var(--card-foreground)); border: 2px solid #000; border-radius: 9px; box-shadow: 0 3px 0 #000; direction: rtl; }
+.nbar button { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .5rem; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: .76rem; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.nbar button:hover { background: hsl(var(--muted)); }
+.nbar button.on { background: hsl(var(--accent)); color: #0d0d0d; }
+.board.tidying .nbar, .board.panning .nbar { display: none; }
+/* a frame says what is inside it */
+.srect .owns { position: absolute; bottom: 4px; left: 6px; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .66rem; font-weight: 700; color: hsl(var(--muted-foreground)); pointer-events: none; direction: ltr; }
+.srect .owns b { font-family: var(--font-mono); font-weight: 800; color: hsl(var(--foreground) / .75); margin-inline-end: .2rem; }
+
 .cc-base-desc { display: block; margin-top: .25rem; font-size: .74rem; font-weight: 600; line-height: 1.5; color: hsl(var(--muted-foreground)); }
 .pbtn.on { background: hsl(var(--accent)); color: #0d0d0d; }
 /* the Advanced buttons in the dock (R3) shrink to their icon when the window is narrow; the title still says what they do */

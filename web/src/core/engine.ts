@@ -14,6 +14,9 @@
  *   cron                 makes background work on its own (CRON_RPS, or CRON_BURST when it runs its batch now)
  *   thirdparty           a sync call an App / Worker waits for on every request: EXT_LAT slower, and when it is
  *                        down the request fails (unless a Queue and a Worker stand between them)
+ *
+ * «رسم بس» (R4): a node with `visualOnly: true` is only drawn. Every function here first drops it and its arrows
+ * (simGraph), so it gets no load, no cost, no SPOF and no warning. A graph without one is passed through untouched.
  */
 import { ALL_COMP } from './data.ts';
 import type {
@@ -37,6 +40,16 @@ export const EXT_LAT = 250;
 const FEEDS_SEARCH = new Set(['db', 'replica', 'worker', 'topic', 'storage']);
 /** Who waits for a 3rd-party API it is linked to, on every request it handles. */
 const CALLS_EXTERNAL = new Set(['app', 'worker']);
+/**
+ * The graph the simulation sees: without the «رسم بس» nodes and the arrows to or from them.
+ * With none on the board it returns `G` itself, so every analysis of such a graph stays exactly as it was.
+ */
+export function simGraph<G extends Graph>(G: G): G {
+  if (!G.nodes.some((n) => n.visualOnly)) return G;
+  const nodes = G.nodes.filter((n) => !n.visualOnly);
+  const ids = new Set(nodes.map((n) => n.id));
+  return { ...G, nodes, edges: G.edges.filter((e) => ids.has(e.from) && ids.has(e.to)) };
+}
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const zeroTraffic = (): Traffic => ({ static: 0, read: 0, write: 0, upload: 0 });
 
@@ -75,6 +88,7 @@ const pen = (u: number) => (u <= 0.6 ? 1 : Math.min(12, 1 + (u - 0.6) * 6));
  * opts.dead = node ids that are down, opts.mult = traffic multiplier (spike).
  */
 export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentCatalog = ALL_COMP): Analysis {
+  G = simGraph(G);
   opts = opts || {};
   const dead = opts.dead || new Set<string>();
   const mult = opts.mult || 1;
@@ -303,6 +317,7 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
 
 /** Pick the busiest alive non-client node (Chaos Monkey victim). */
 export function chaosVictim(G: Graph, base: Analysis, onlyType?: ComponentType | null): string | null {
+  G = simGraph(G);
   let best: string | null = null;
   let bu = -1;
   G.nodes.forEach((n) => {
@@ -316,6 +331,7 @@ export function chaosVictim(G: Graph, base: Analysis, onlyType?: ComponentType |
 
 /** Ids of single points of failure: removing the node drops success noticeably. */
 export function findSpofs(G: Graph, base: Analysis, comp: ComponentCatalog = ALL_COMP): string[] {
+  G = simGraph(G);
   const spofIds: string[] = [];
   if (base.success > 0.05) {
     G.nodes.filter((n) => n.type !== 'client').forEach((n) => {
@@ -328,6 +344,7 @@ export function findSpofs(G: Graph, base: Analysis, comp: ComponentCatalog = ALL
 }
 
 export function evaluate(G: Graph, level: EvalLevel, comp: ComponentCatalog = ALL_COMP): Evaluation {
+  G = simGraph(G);
   const base = analyze(G, { mult: 1 }, comp);
   const peak = analyze(G, { mult: level.spike || 1 }, comp);
   const real = G.nodes.filter((n) => n.type !== 'client');
@@ -440,6 +457,7 @@ export function evaluate(G: Graph, level: EvalLevel, comp: ComponentCatalog = AL
 
 /** Full run summary including the chaos phase (Build levels). */
 export function fullRun(G: Graph, level: RunLevel, comp: ComponentCatalog = ALL_COMP): FullRun {
+  G = simGraph(G);
   const m = evaluate(G, level, comp) as FullRun;
   const victim = level.chaos ? chaosVictim(G, m.peak, level.chaosType) : null;
   m.victim = victim;
@@ -472,6 +490,7 @@ export interface PracticeCtx {
 
 /** Context handed to a lesson practice step's test(X): live analysis of the learner's graph + small graph queries. */
 export function practiceCtx(G: Graph, comp: ComponentCatalog = ALL_COMP): PracticeCtx {
+  G = simGraph(G);
   const an = analyze(G, { mult: 1 }, comp);
   const ev = evaluate(G, { goals: [], stars: [], spike: 1 }, comp);
   const type: Record<string, ComponentType> = {};

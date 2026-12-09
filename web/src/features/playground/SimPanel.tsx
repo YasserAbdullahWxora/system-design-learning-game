@@ -7,7 +7,7 @@
  * (utilization colors, numbered pins on problem components) and feeds the live simulation.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
-import { CRON_BURST, analyze, chaosVictim, evaluate, type Evaluation, type Graph, type TrafficType } from '@/core'
+import { CRON_BURST, analyze, chaosVictim, evaluate, simGraph, type Evaluation, type Graph, type TrafficType } from '@/core'
 import { Icon } from '@/features/board/Icon'
 import { RING_COLOR_VAR, TRAFFIC_COLOR_VAR } from '@/features/board/liveTraffic'
 import { registry } from '@/features/board/registry'
@@ -57,8 +57,9 @@ export function SimPanel({ board, design, sim, setSim, open, setOpen, scoreRef, 
   })
   const warnsRef = useRef<HTMLDivElement>(null)
 
-  // the graph the engine sees: the board's design with the panel's load
-  const G = useMemo<Graph | null>(() => (design ? { ...design, traffic: sim.traffic, farMs: sim.farMs } : null), [design, sim.traffic, sim.farMs])
+  // the graph the engine sees: the board's design with the panel's load, without the «رسم بس» components (R4),
+  // so they count nowhere here either (cost, the cron / 3rd-party buttons, "build a design first")
+  const G = useMemo<Graph | null>(() => (design ? simGraph({ ...design, traffic: sim.traffic, farMs: sim.farMs }) : null), [design, sim.traffic, sim.farMs])
   const m = useMemo<Evaluation | null>(() => (G ? evaluate(G, { goals: [], stars: [], spike: sim.spike }, registry.comp) : null), [G, sim.spike])
   const real = !!G && !!m && G.nodes.length > 1 && m.base.success > 0.01
   const warns = useMemo(() => (m ? m.warnings.map((x, i) => ({ ...x, n: i + 1 })) : []), [m])

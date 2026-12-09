@@ -267,3 +267,60 @@ test.describe('Real tool: the Advanced block (R3)', () => {
     expect(saved.at(-1)).toMatchObject({ label: 'Kafka', catId: 'messaging', base: 'topic' });
   });
 });
+
+test.describe('Real tool: «رسم بس» and frames that say who is inside (R4)', () => {
+  test.skip(target.name !== 'react', 'the real-tool features are React only');
+
+  /** The user → App → Database inside an "Order Service" frame, and a Queue on its own (it warns). */
+  const design = {
+    schema: 'sd-design', version: 1, notes: [], custom: [],
+    nodes: [
+      { id: 'c', type: 'client', x: 40, y: 200 }, { id: 'a', type: 'app', x: 300, y: 200 },
+      { id: 'd', type: 'db', x: 560, y: 200 }, { id: 'q', type: 'queue', x: 300, y: 420 },
+    ],
+    edges: [
+      { from: 'c', to: 'a', kind: 'sync', protocol: 'HTTPS', auto: true }, { from: 'a', to: 'd', kind: 'sync', protocol: 'SQL', auto: true },
+    ],
+    frames: [{ id: 's1', x: 270, y: 160, w: 480, h: 140, text: 'Order Service' }],
+  };
+
+  test('a «رسم بس» component stays on the board but counts nowhere in the simulation', async ({ pg, page }) => {
+    await pg.open();
+    await pg.importFile.setInputFiles({ name: 'r4.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(design)) });
+    await expect(pg.nodes).toHaveCount(4);
+    await pg.openSim();
+    const cost = pg.metric('التكلفة');
+    const before = await cost.textContent();
+    await expect(pg.warnings).toContainText('Queue');
+
+    // select the Queue: its bar offers «رسم بس»
+    await pg.node('queue').locator('.nl').click();
+    const toggle = page.getByTestId('node-visual-toggle');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+    await expect(pg.nodes).toHaveCount(4);
+    await expect(pg.node('queue')).toHaveAttribute('data-visual', '1');
+    await expect(pg.node('queue').getByTestId('node-visual')).toHaveText('رسم بس');
+    await expect(pg.warnings).not.toContainText('Queue');
+    await expect(cost).not.toHaveText(before!);
+    const saved = await pg.savedBoard();
+    expect(saved.nodes.find((n: { id: string }) => n.id === 'q')).toMatchObject({ visualOnly: true });
+
+    // Ctrl+Z brings it back into the simulation
+    await page.keyboard.press('Control+z');
+    await expect(pg.node('queue')).not.toHaveAttribute('data-visual', '1');
+    await expect(cost).toHaveText(before!);
+  });
+
+  test('a frame says which components are inside it', async ({ pg }) => {
+    await pg.open();
+    await pg.importFile.setInputFiles({ name: 'r4.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(design)) });
+    const owns = pg.board.locator('.srect').getByTestId('frame-owns');
+    await expect(owns).toContainText('owns');
+    await expect(owns).toContainText('App Server');
+    await expect(owns).toContainText('Database');
+    await expect(owns).not.toContainText('Queue');
+  });
+});

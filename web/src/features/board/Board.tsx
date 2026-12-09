@@ -11,7 +11,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncE
 import { ACTIONS, BoardController, KEY_HELP, TOOLS, type Tool } from './BoardController'
 import { CORNERS, clamp } from './geometry'
 import { ComponentTip, type TipAt } from './ComponentTip'
-import { liveLine, liveRole, nodeLive } from '@/core'
+import { liveLine, liveRole, nodeLive, ownership } from '@/core'
 import { EdgeInspector } from './EdgeInspector'
 import { Icon } from './Icon'
 import { iconHtml, sfx } from './legacyHelpers'
@@ -68,6 +68,9 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
   const full = edit && ctrl.tools === 'full'
   const t = ctrl.tool
   const empty = edit && ctrl.nodes.length <= 1 && !ctrl.stickies.length
+  // frames say what is inside them (R4, Playground only; core/frames.ts decides who is inside)
+  const owns = ctrl.inspectsEdges ? frameOwns(ctrl) : {}
+  const sel = ctrl.inspectsEdges && !ctrl.running && ctrl.selected ? ctrl.nodeById(ctrl.selected) : undefined
   const near = new Set<string>()
   if (ctrl.focus) {
     near.add(ctrl.focus)
@@ -152,7 +155,7 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
               </div>
             ))}
             {ctrl.stickies.map((s) => (
-              <StickyNote key={s.id} ctrl={ctrl} s={s} />
+              <StickyNote key={s.id} ctrl={ctrl} s={s} owns={owns[s.id]} />
             ))}
             {ctrl.drawing && (
               <div className="snote srect drawing" style={{ left: ctrl.drawing.x, top: ctrl.drawing.y, width: ctrl.drawing.w, height: ctrl.drawing.h }} />
@@ -187,6 +190,7 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
           live={tip?.id && ctrl.cards && ctrl.showUtil ? nodeLive(ctrl.liveAn, tip.id, sends(tip.type)) : null}
         />
         {ctrl.inspectsEdges && ctrl.selEdge && !ctrl.running && <EdgeInspector ctrl={ctrl} edgeKey={ctrl.selEdge} />}
+        {sel && sel.type !== 'client' && <NodeBar ctrl={ctrl} n={sel} />}
         {ctrl.marquee && (
           <div className="marquee" style={{ left: ctrl.marquee.x, top: ctrl.marquee.y, width: ctrl.marquee.w, height: ctrl.marquee.h }} />
         )}
@@ -235,7 +239,8 @@ function NodeCard({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; near
   // while the design is analyzed the card shows its live numbers inside (req/s, %, a bar), like the POC's Live card
   // the user and a Scheduler send work: their card shows how much, with no % and no bar
   const client = sends(n.type)
-  const live = ctrl.cards && ctrl.showUtil ? nodeLive(ctrl.liveAn, n.id, client) : null
+  // a «رسم بس» component is only drawn: no live numbers, its card says so instead
+  const live = ctrl.cards && ctrl.showUtil && !n.visualOnly ? nodeLive(ctrl.liveAn, n.id, client) : null
   const barColor = m.u > 1.02 ? 'hsl(var(--destructive))' : m.u > 0.75 ? 'hsl(var(--accent))' : 'hsl(var(--success))'
   return (
     <div
@@ -252,8 +257,10 @@ function NodeCard({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; near
         ctrl.hot.has(n.id) && 'hot',
         near && 'near',
         ctrl.linkFrom === n.id && 'src',
+        n.visualOnly && 'visual',
       )}
       data-id={n.id}
+      data-visual={n.visualOnly ? '1' : undefined}
       data-type={n.type}
       data-testid="board-node"
       style={{ left: n.x, top: n.y }}
@@ -265,6 +272,8 @@ function NodeCard({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; near
             <span className="nl">{name}</span>
             {live ? (
               <span className={'sub live st-' + live.state} data-testid="node-live">{liveLine(live, client)}</span>
+            ) : n.visualOnly ? (
+              <span className="sub vo" data-testid="node-visual" title="رسم بس: مش بيدخل في الـ simulation">رسم بس</span>
             ) : (
               <span className="sub">{sub}</span>
             )}
@@ -301,7 +310,7 @@ function NodeCard({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; near
   )
 }
 
-function StickyNote({ ctrl, s }: { ctrl: BoardController; s: Sticky }) {
+function StickyNote({ ctrl, s, owns }: { ctrl: BoardController; s: Sticky; owns?: string }) {
   const edit = ctrl.mode === 'edit'
   const editing = ctrl.editing === s.id
   const rect = s.kind === 'rect'
@@ -321,12 +330,58 @@ function StickyNote({ ctrl, s }: { ctrl: BoardController; s: Sticky }) {
         </>
       )}
       <NoteText key={s.id + ':' + ctrl.editRev} ctrl={ctrl} text={s.text} editing={editing} />
+      {rect && owns && (
+        <span className="owns" data-testid="frame-owns" title="الحاجات اللي جوه الإطار ده">
+          <b>owns</b> {owns}
+        </span>
+      )}
       {edit && rect && CORNERS.map((c) => <i key={c} className={'rz ' + c} data-c={c} title="اسحب علشان تغيّر المقاس" />)}
       {edit && (
         <button className="del" aria-label="حذف">
           <Icon name="x" size={12} />
         </button>
       )}
+    </div>
+  )
+}
+
+/** What each frame owns, as a line: "App Server ×2 · Database". Frames with nothing inside get no line. */
+function frameOwns(ctrl: BoardController): Record<string, string> {
+  const frames = ctrl.stickies.filter((t) => t.kind === 'rect').map((t) => ({ id: t.id, x: t.x, y: t.y, w: t.w || 0, h: t.h || 0 }))
+  if (!frames.length) return {}
+  const own = ownership(frames, ctrl.nodes, ctrl.size)
+  const out: Record<string, string> = {}
+  for (const id in own) {
+    const count = new Map<string, number>()
+    own[id].forEach((nid) => {
+      const n = ctrl.nodeById(nid)
+      const name = (n && (n.label || registry.comp[n.type]?.label)) || nid
+      count.set(name, (count.get(name) || 0) + 1)
+    })
+    if (count.size) out[id] = [...count].map(([name, k]) => (k > 1 ? name + ' ×' + k : name)).join(' · ')
+  }
+  return out
+}
+
+/** The bar over the selected component (Playground): «رسم بس» = drawn on the board, left out of the simulation. */
+function NodeBar({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
+  const on = !!n.visualOnly
+  const left = (n.x + ctrl.size.w / 2) * ctrl.z + ctrl.pan.x
+  const top = n.y * ctrl.z + ctrl.pan.y
+  return (
+    <div className="nbar" role="toolbar" aria-label="الـ component" data-testid="node-bar" style={{ left, top }}>
+      <button
+        className={cx('nb-vo', on && 'on')}
+        aria-pressed={on}
+        data-testid="node-visual-toggle"
+        title={on ? 'رجّعه يتحسب في الـ simulation' : 'رسم بس: يفضل مرسوم على البورد، بس مش بيدخل في الـ simulation (لا حمل ولا تكلفة ولا SPOF)'}
+        onClick={() => ctrl.setVisualOnly(n.id, !on)}
+      >
+        <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="2" strokeDasharray="4 3" />
+        </svg>
+        رسم بس
+      </button>
     </div>
   )
 }
