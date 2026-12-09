@@ -5,6 +5,7 @@
  *   step 4: the simulation scoreboard (metrics, verdict, notes, cost) and dock (load, live traffic, Chaos).
  *   step 5: saving and restoring (sd2:playground, sd2:playground:ui), custom components (create, edit, delete).
  *   step 6: the board itself is React (features/board), no legacy adapter any more.
+ *   R1 (real tool): Export / Import the design as a JSON file (core/schema.ts decides, app/files.ts touches the browser).
  * Contract: render the same data-testids as legacy/js/playground.js (see e2e/pages/playground.ts)
  * and read/write the same localStorage keys (see e2e/support/fixtures.ts → STORAGE).
  */
@@ -22,7 +23,8 @@ import { Help } from './Help'
 import { Library } from './Library'
 import { SimPanel } from './SimPanel'
 import { type SimSettings } from './traffic'
-import { CATS, type Graph } from '@/core'
+import { CATS, fromBoard, fromJSON, missingCustom, toBoard, toJSON, type BoardLike, type Graph } from '@/core'
+import { datedName, downloadText, readText } from '@/app/files'
 import { UseCases } from './UseCases'
 import { spread } from './cards'
 import { toast } from './toast'
@@ -235,6 +237,33 @@ export function Playground() {
     setLibRev((r) => r + 1)
     setTip(null)
   }
+  /* ---------- the design as a file (R1) ---------- */
+  const fileInput = useRef<HTMLInputElement>(null)
+  const exportJson = () => {
+    const b = board.current
+    if (!b) return
+    const d = fromBoard(b.getGraph() as unknown as BoardLike, registry.comp, registry.custom)
+    downloadText(datedName('system-design', 'json'), toJSON(d))
+    toast('اتحفظ الملف (JSON).', 'good')
+  }
+  const importJson = async (file: File | undefined) => {
+    const b = board.current
+    if (!b || !file || b.running) return
+    const r = fromJSON(await readText(file), registry.comp)
+    if (!r.ok) {
+      toast('مش قادر أفتح الملف: ' + r.errors[0] + (r.errors.length > 1 ? ` (و${r.errors.length - 1} مشاكل تانية)` : ''), 'bad')
+      return
+    }
+    // custom components from another machine are saved first, so their nodes are known
+    const added = missingCustom(r.design, registry.comp)
+    added.forEach((c) => registry.saveCustom({ ...c }))
+    if (added.length) setLibRev((n) => n + 1)
+    b.setGraph(toBoard(r.design), true)
+    b.changed()
+    b.fit()
+    setUc(null)
+    toast('اتفتح الملف. Ctrl+Z يرجّع تصميمك القديم.', 'good')
+  }
   const head = TABS[tab]
 
   return (
@@ -292,6 +321,23 @@ export function Playground() {
         >
           <Icon name={full ? 'exitfs' : 'fullscreen'} size={18} />
         </button>
+        <button className="rb sm" data-testid="pg-export" title="نزّل التصميم كملف JSON" aria-label="Export JSON" onClick={exportJson}>
+          <FileIcon dir="down" />
+        </button>
+        <button className="rb sm" data-testid="pg-import" title="افتح ملف JSON" aria-label="Import JSON" onClick={() => fileInput.current?.click()}>
+          <FileIcon dir="up" />
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          data-testid="pg-import-file"
+          onChange={(e) => {
+            void importJson(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
         <button className="rb sm danger" data-testid="pg-clear" title="امسح البورد (Ctrl+Z يرجّعها)" aria-label="امسح البورد" onClick={clear}>
           <Icon name="trash" size={18} />
         </button>
@@ -336,6 +382,16 @@ export function Playground() {
 
       {cc && <CustomComponentModal existing={cc.existing} presetName={cc.name} onSave={saveCustom} onClose={() => setCc(null)} />}
     </div>
+  )
+}
+
+/** Download (down) / open (up) a file. The legacy icon set has neither, and legacy is frozen. */
+function FileIcon({ dir }: { dir: 'down' | 'up' }) {
+  return (
+    <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
+      {dir === 'down' ? <path d="M12 4v11m-4-4 4 4 4-4" /> : <path d="M12 15V4m-4 4 4-4 4 4" />}
+    </svg>
   )
 }
 
