@@ -130,3 +130,30 @@ npm run serve:legacy                              # النسخة الحالية 
 - **فرقين صغيرين عن القديم:** زرار الـ 100% في الـ zoom بقى شغال (في القديم كان مش مربوط بحاجة)، والضغط على الـ zoom box ما بقاش بيبدأ تحديد بمربع.
 - **الـ tests:** e2e `react` لسه 28/28، و`legacy` لسه 28/28. اتضاف `test/parity.board.test.ts` (42 test): بيحمّل `board.js` القديم في Node VM وبيتأكد إن مسارات الأسهم هي هي حرف بحرف، في الـ cards وفي الـ tiles، على الـ 5 use cases و8 graphs عشوائية. الـ unit tests بقت 197/197، والـ build والـ lint نضاف.
 - **جربتها باليد كمان** (الـ e2e مش بيغطوها): التحديد بمربع، والسحب، وDuplicate، والحذف، وundo/redo، والملاحظات والكتابة فيها، والإطارات، والممحاة، والتوصيل بالسحب من الـ port، والـ zoom، وقايمة الاختصارات، والـ pins، والـ traffic وهو شغال.
+
+## بعد الـ Playground: يبقى أداة حقيقية (Real tool)
+
+الـ UI بتاعه متصمم في POC: `legacy/design-poc/real-tool/index.html` (افتحه بـ `npm run serve:legacy` وروح على `/design-poc/real-tool/`، وتقدر تفتح أي شاشة بـ `?s=`).
+الهدف: الـ Playground يبقى أداة نرسم عليها system design حقيقي كل يوم، مش ساحة تجارب بس.
+
+**قرارات اتاخدت:**
+- **الـ components والـ experience الموجودين يفضلوا زي ما هما.** الحاجات الجديدة بتتحط في category لوحدها اسمها **Advanced**، تحت الأساسيات وبشكل مختلف، علشان العين تفرّق بينهم.
+- **الوصلات:** لو الوصلة بين حاجتين معروفين (service ← DB، DB ← replica، topic ← worker…)، السيستم يختارها لوحده من غير ما يسأل. اليوزر بيختار بس في الوصلات اللي هي قرار design: service ↔ service، و service ↔ 3rd party. والبداية فيهم `HTTP API · sync`.
+- **المقابلة والتقييم في الـ use cases بس**، مش في الـ Playground الحر.
+- **Queue و Topic اتنين مختلفين:** في الـ Queue كل رسالة ياخدها worker واحد. في الـ Topic كل رسالة بتوصل لكل المشتركين.
+
+**التاسكات** (واحدة واحدة: كل تاسك PR لوحده، ومعاه specs على `react`. والـ `data-testid` الجديدة إضافة بس، يعني الـ 28 test القدام يفضلوا زي ما هما):
+
+| # | التاسك | الناتج | الـ specs |
+|---|---|---|---|
+| R1 | **Design schema v1:** كل node ليها `behavior`، وكل وصلة ليها `kind` (sync / async / replication) و`protocol`. ومعاها الإطارات (مين owns إيه)، والملاحظات، و`visualOnly`. ومعاه Export و Import للـ JSON | `core/schema.ts` و migration للبوردات المحفوظة في `sd2:playground` | export ثم import بيرجّع نفس البورد، والبوردات القديمة بتفتح |
+| R2 | **الوصلات:** auto للحاجات المعروفة (الكلمة اللي عليها باهتة)، واختيار في الوصلات اللي هي قرار design | `features/board/edgeRules.ts` و inspector | الوصلة المعروفة بتاخد النوع بتاعها لوحدها، والـ service ↔ external بتفتح الاختيار |
+| R3 | **Advanced category:** API Gateway، و Web Frontend، و Search Index (derived)، و Topic، و Scheduler/Cron (trigger)، و 3rd-party API (external). كل واحد منهم ليه سلوك في الـ engine | `core/data.ts` و `core/engine.ts` ومعاهم unit tests جديدة | ظهورهم في الدرج، وإضافتهم، والـ simulation عليهم (الـ cron بيولّد شغل، والـ topic بيعمل fan-out) |
+| R4 | **«رسم بس» والإطارات اللي بتقول مين owns إيه:** أي حاجة الـ engine مش فاهمها تترسم وتعدّي من غير ما توقف الرسم | `BoardController` و `Board.tsx` | node «رسم بس» مش بتتحسب في الـ simulation |
+| R5 | **أكتر من بورد:** قايمة البوردات، وعمل نسخة من بورد، ونسخ قديمة بتتحفظ لوحدها، وكلمة «اتحفظ». ومعاهم Export للـ PNG والـ SVG | `usePlaygroundStore` وشريط الملف (file bar) | تعمل بورد جديدة وتبدّل بين البوردات، والـ reload بيرجّع آخر بورد |
+| R6 | **مود تصميم و مود Simulation، والـ minimap:** في مود التصميم الـ scoreboard والـ dock بيستخبوا | `Playground.tsx` | التبديل بين المودين |
+| R7 | **Companion contextual:** hint أول مرة بس، زي البحث عن cron، أو أول derived store، أو أول custom component | `features/companion/*` | الـ hint بيظهر مرة واحدة وبيتحفظ إنه ظهر |
+| R8 | **Use cases: requirements مستخبية + المقابلة (AI):** اليوزر بيسأل بكلامه هو، والـ AI بيطابق السؤال على fact ويكشفه | `core/usecases.ts` (facts) و `features/usecase/Interview.tsx` | الـ facts بتتكشف، والـ AI متعمله mock في الـ tests |
+| R9 | **Use cases: التقييم والـ score:** RULES (أسئلة اتسألت، و components مطلوبة) و SIM و AI، وأهم 3 ملاحظات بس | `core/review.ts` و `features/usecase/Review.tsx` | الـ score من الـ rules ثابت لنفس البورد |
+
+**الترتيب:** R1 الأول، لأن كل حاجة بعده بتقرا الـ schema بتاعه. بعده R2 و R3 و R4 (دول بيخلّوا الأداة تنفع للرسم الحقيقي). وبعدين R5 و R6 و R7. وفي الآخر R8 و R9، ودول محتاجين نحدد قايمة الـ use cases بتاعة الكورس الأول.
