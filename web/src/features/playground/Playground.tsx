@@ -6,6 +6,7 @@
  *   step 5: saving and restoring (sd2:playground, sd2:playground:ui), custom components (create, edit, delete).
  *   step 6: the board itself is React (features/board), no legacy adapter any more.
  *   R1 (real tool): Export / Import the design as a JSON file (core/schema.ts decides, app/files.ts touches the browser).
+ *   R5: many boards and their versions (core/boards.ts) in the file bar, and Export SVG (core/exportSvg.ts).
  * Contract: render the same data-testids as legacy/js/playground.js (see e2e/pages/playground.ts)
  * and read/write the same localStorage keys (see e2e/support/fixtures.ts → STORAGE).
  */
@@ -18,12 +19,13 @@ import type { BoardApi } from '@/features/board/types'
 import type { CustomComponent, UseCase } from '@/core'
 import { registry } from '@/features/board/registry'
 import { CustomComponentModal } from './CustomComponentModal'
-import { usePlaygroundStore, type BoardDesign } from './usePlaygroundStore'
+import { blankBoard, fromSaved, usePlaygroundStore, type BoardDesign, type Opened } from './usePlaygroundStore'
+import { FileBar } from './FileBar'
 import { Help } from './Help'
 import { Library } from './Library'
 import { SimPanel } from './SimPanel'
 import { type SimSettings } from './traffic'
-import { CATS, fromBoard, fromJSON, missingCustom, toBoard, toJSON, type BoardLike, type Graph } from '@/core'
+import { CATS, fileSlug, fromBoard, fromJSON, missingCustom, toBoard, toJSON, toSVG, type BoardData, type BoardLike, type Graph } from '@/core'
 import { datedName, downloadText, readText } from '@/app/files'
 import { UseCases } from './UseCases'
 import { spread } from './cards'
@@ -50,7 +52,10 @@ export function Playground() {
   const [inst, setInst] = useState<BoardApi | null>(null)
   const ready = !!inst
   // the saved board and load (sd2:playground) and the scoreboard's open state (sd2:playground:ui)
-  const { initial, save, ui, setUi } = usePlaygroundStore(registry.comp)
+  const { initial, boards, save, ui, setUi } = usePlaygroundStore(registry.comp)
+  // the file bar re-reads the boards after each save or board change (`boardsRev`); `saves` flashes «اتحفظ»
+  const [boardsRev, setBoardsRev] = useState(0)
+  const [saves, setSaves] = useState(0)
   // the drawer starts open on an empty board (you need components), except on phones; a design gets the screen
   const [libOpen, setLibOpen] = useState(() => window.innerWidth >= 600 && initial.design.nodes.length <= 1)
   const [tab, setTab] = useState<Tab>('comps')
@@ -100,7 +105,10 @@ export function Playground() {
   useEffect(() => {
     const b = board.current
     if (!ready || !b || !design) return
-    save(b.getGraph() as unknown as BoardDesign, sim, uc)
+    if (save(b.getGraph() as unknown as BoardDesign, sim, uc)) {
+      setSaves((n) => n + 1)
+      setBoardsRev((n) => n + 1)
+    }
   }, [ready, design, sim, uc, save])
 
   // the board animates live traffic with the same load the panel analyzes
@@ -242,7 +250,7 @@ export function Playground() {
   const exportJson = () => {
     const b = board.current
     if (!b) return
-    const d = fromBoard(b.getGraph() as unknown as BoardLike, registry.comp, registry.custom)
+    const d = fromBoard(b.getGraph() as unknown as BoardLike, registry.comp, registry.custom, boards.current.name)
     downloadText(datedName('system-design', 'json'), toJSON(d))
     toast('اتحفظ الملف (JSON).', 'good')
   }
@@ -264,6 +272,71 @@ export function Playground() {
     setUc(null)
     toast('اتفتح الملف. Ctrl+Z يرجّع تصميمك القديم.', 'good')
   }
+  /* ---------- boards and versions (R5): core/boards.ts keeps them, the board shows the current one ---------- */
+  /** Put a saved board on the canvas with its own load and use case. `keepHistory`: one Ctrl+Z brings back what was there. */
+  const show = (data: BoardData, keepHistory = false) => {
+    const b = board.current
+    if (!b) return
+    const o: Opened = fromSaved(data as never, registry.comp)
+    b.setGraph(o.design, keepHistory)
+    if (keepHistory) b.changed()
+    setSim(o.sim)
+    setUc(o.uc)
+    setDesign(b.getGraph())
+    setBoardsRev((n) => n + 1)
+    requestAnimationFrame(() => b.fit())
+  }
+  const switchBoard = (id: string) => {
+    if (board.current?.running) return
+    show(boards.switchTo(id))
+    toast('اتفتحت: ' + boards.current.name, 'good')
+  }
+  const newBoard = () => {
+    if (board.current?.running) return
+    boards.create(blankBoard())
+    show(boards.load())
+    toast('بورد جديدة: ' + boards.current.name + '. بورداتك التانية في القايمة فوق.', 'good')
+  }
+  const copyBoard = () => {
+    if (board.current?.running) return
+    const from = boards.current.name
+    boards.duplicate(boards.current.id)
+    show(boards.load())
+    toast('اتعملت نسخة من ' + from + '. إنت بتعدّل في النسخة دلوقتي.', 'good')
+  }
+  const renameBoard = (id: string, name: string) => {
+    if (boards.rename(id, name)) setBoardsRev((n) => n + 1)
+  }
+  const deleteBoard = (id: string) => {
+    const b = boards.list().find((x) => x.id === id)
+    if (!b || !window.confirm('تمسح البورد "' + b.name + '" ونسخها؟ مش هتقدر ترجّعها.')) return
+    const wasCurrent = id === boards.current.id
+    if (!boards.remove(id)) return
+    if (wasCurrent) show(boards.load())
+    else setBoardsRev((n) => n + 1)
+    toast('اتمسحت ' + b.name + '.')
+  }
+  const restoreVersion = (vid: string) => {
+    if (board.current?.running) return
+    const data = boards.restore(vid)
+    if (!data) return
+    show(data, true)
+    toast('رجعت للنسخة دي. Ctrl+Z يرجّع اللي كان موجود.', 'good')
+  }
+  const nameVersion = (name: string) => {
+    const v = boards.nameVersion(name)
+    if (!v) return
+    setBoardsRev((n) => n + 1)
+    toast('اتحفظت النسخة: ' + v.name, 'good')
+  }
+  const exportSvg = () => {
+    const b = board.current
+    if (!b) return
+    const name = boards.current.name
+    const d = fromBoard(b.getGraph() as unknown as BoardLike, registry.comp, registry.custom, name)
+    downloadText(fileSlug(name) + '.svg', toSVG(d, registry.comp), 'image/svg+xml')
+    toast('اتحفظت الصورة (SVG).', 'good')
+  }
   const head = TABS[tab]
 
   return (
@@ -280,6 +353,21 @@ export function Playground() {
         onChange={() => setDesign(board.current!.getGraph())}
         onSelect={(n) => n && n.type !== 'client' && setTip(n.type)}
         onToast={toast}
+      />
+
+      <FileBar
+        boards={boards}
+        rev={boardsRev}
+        saves={saves}
+        onSwitch={switchBoard}
+        onNew={newBoard}
+        onCopy={copyBoard}
+        onRename={renameBoard}
+        onDelete={deleteBoard}
+        onRestore={restoreVersion}
+        onNameVersion={nameVersion}
+        onImport={() => fileInput.current?.click()}
+        onExportSvg={exportSvg}
       />
 
       <SimPanel
