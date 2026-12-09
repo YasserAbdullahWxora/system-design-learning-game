@@ -9,7 +9,9 @@
  */
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ACTIONS, BoardController, KEY_HELP, TOOLS, type Tool } from './BoardController'
-import { clamp } from './geometry'
+import { CORNERS, clamp } from './geometry'
+import { ComponentTip, type TipAt } from './ComponentTip'
+import { liveLine, nodeLive } from '@/core'
 import { Icon } from './Icon'
 import { iconHtml, sfx } from './legacyHelpers'
 import { registry } from './registry'
@@ -46,6 +48,18 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
     }
   }, [ctrl])
 
+  // hovering a card shows what the component is (cards boards only); any press hides it
+  const [tip, setTip] = useState<TipAt | null>(null)
+  const hoverTip = (e: React.PointerEvent) => {
+    if (!ctrl.cards || e.buttons || ctrl.panning) return
+    const el = (e.target as HTMLElement).closest<HTMLElement>('.node')
+    const hit = el && !(e.target as HTMLElement).closest('.del, .port, .pin')
+    if (!hit) return tip && setTip(null)
+    const n = ctrl.nodeById(el.dataset.id!)
+    if (!n || (tip && tip.type === n.type && tip.label === n.label && el.dataset.id === tip.id)) return
+    setTip({ type: n.type, label: n.label, rect: el.getBoundingClientRect(), side: 'below', id: n.id })
+  }
+
   const arrowId = 'ah' + useId().replace(/:/g, '')
   const edit = ctrl.mode === 'edit'
   const full = edit && ctrl.tools === 'full'
@@ -79,8 +93,13 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
           ctrl.showUtil && 'show-util',
           ctrl.running && 'running',
           ctrl.panning && 'panning',
+          ctrl.tidying && 'tidying',
           ctrl.narrow && 'narrow',
         )}
+        onPointerOver={hoverTip}
+        onPointerLeave={() => setTip(null)}
+        onPointerDownCapture={() => setTip(null)}
+        onWheelCapture={() => tip && setTip(null)}
         style={{
           backgroundPosition: `${ctrl.pan.x}px ${ctrl.pan.y}px`,
           backgroundSize: `${22 * ctrl.z}px ${22 * ctrl.z}px`,
@@ -157,6 +176,7 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
             </button>
           </div>
         )}
+        <ComponentTip at={tip} />
         {ctrl.marquee && (
           <div className="marquee" style={{ left: ctrl.marquee.x, top: ctrl.marquee.y, width: ctrl.marquee.w, height: ctrl.marquee.h }} />
         )}
@@ -173,6 +193,10 @@ function NodeCard({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; near
   const sub = d.en && d.en !== name ? d.en : CAT_EN[d.cat] || ''
   const m = ctrl.marks(n.id)
   const pin = ctrl.pins[n.id]
+  // while the design is analyzed the card shows its live numbers inside (req/s, %, a bar), like the POC's Live card
+  const client = n.type === 'client'
+  const live = ctrl.cards && ctrl.showUtil ? nodeLive(ctrl.liveAn, n.id, client) : null
+  const barColor = m.u > 1.02 ? 'hsl(var(--destructive))' : m.u > 0.75 ? 'hsl(var(--accent))' : 'hsl(var(--success))'
   return (
     <div
       className={cx(
@@ -199,7 +223,16 @@ function NodeCard({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; near
           <span className="tile" dangerouslySetInnerHTML={{ __html: iconHtml(d.icon, 20) }} />
           <span className="txt">
             <span className="nl">{name}</span>
-            <span className="sub">{sub}</span>
+            {live ? (
+              <span className={'sub live st-' + live.state} data-testid="node-live">{liveLine(live, client)}</span>
+            ) : (
+              <span className="sub">{sub}</span>
+            )}
+            {live && !client && (
+              <span className="meter">
+                <i style={{ width: clamp(m.u * 100, 0, 100) + '%', background: barColor }} />
+              </span>
+            )}
           </span>
         </>
       ) : (
@@ -208,14 +241,11 @@ function NodeCard({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; near
           <span className="nl">{name}</span>
         </>
       )}
-      <div className="ubar">
-        <i
-          style={{
-            width: clamp(m.u * 100, 0, 100) + '%',
-            background: m.u > 1.02 ? 'hsl(var(--destructive))' : m.u > 0.75 ? 'hsl(var(--accent))' : 'hsl(var(--success))',
-          }}
-        />
-      </div>
+      {!ctrl.cards && (
+        <div className="ubar">
+          <i style={{ width: clamp(m.u * 100, 0, 100) + '%', background: barColor }} />
+        </div>
+      )}
       {edit && <div className="port" title="اسحب لتوصيل" />}
       {edit && !d.fixed && (
         <button className="del" aria-label="حذف">
@@ -251,7 +281,7 @@ function StickyNote({ ctrl, s }: { ctrl: BoardController; s: Sticky }) {
         </>
       )}
       <NoteText key={s.id + ':' + ctrl.editRev} ctrl={ctrl} text={s.text} editing={editing} />
-      {edit && rect && <i className="rz" title="غيّر المقاس" />}
+      {edit && rect && CORNERS.map((c) => <i key={c} className={'rz ' + c} data-c={c} title="اسحب علشان تغيّر المقاس" />)}
       {edit && (
         <button className="del" aria-label="حذف">
           <Icon name="x" size={12} />

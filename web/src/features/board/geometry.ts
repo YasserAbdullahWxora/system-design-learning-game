@@ -25,6 +25,32 @@ export function indexById(nodes: BoardNode[]) {
   return m
 }
 
+/** A frame's corner: north-west, north-east, south-west, south-east. */
+export type Corner = 'nw' | 'ne' | 'sw' | 'se'
+export const CORNERS: readonly Corner[] = ['nw', 'ne', 'sw', 'se']
+export const FRAME_MIN = { w: 60, h: 40 }
+
+/**
+ * Resize a frame by dragging one corner (dx, dy = how far the mouse moved). The opposite corner stays put,
+ * the moving edges snap to the grid, and the frame never gets smaller than FRAME_MIN.
+ */
+export function resizeBox(b: { x: number; y: number; w: number; h: number }, c: Corner, dx: number, dy: number, min = FRAME_MIN) {
+  let { x, y, w, h } = b
+  if (c === 'ne' || c === 'se') w = Math.max(min.w, snap(b.w + dx))
+  else {
+    const right = b.x + b.w
+    x = Math.min(snap(b.x + dx), right - min.w)
+    w = right - x
+  }
+  if (c === 'sw' || c === 'se') h = Math.max(min.h, snap(b.h + dy))
+  else {
+    const bottom = b.y + b.h
+    y = Math.min(snap(b.y + dy), bottom - min.h)
+    h = bottom - y
+  }
+  return { x, y, w, h }
+}
+
 export const center = (n: { x: number; y: number }, s: Size) => ({ x: n.x + s.w / 2, y: n.y + s.h / 2 })
 
 /** Tile mode: a straight line between the two boxes, clipped to their borders. */
