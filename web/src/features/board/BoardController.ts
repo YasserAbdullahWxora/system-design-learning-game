@@ -10,7 +10,7 @@
  * .snote[data-nid], .edge-hit[data-i]...), exactly like the legacy board, so behavior and CSS stay identical.
  */
 import type { Evaluation, Analysis, Graph, Traffic } from '@/core'
-import { CARD, TILE, ZOOM_MAX, ZOOM_MIN, center, clamp, edgePaths, snap, type EdgePaths, type Size } from './geometry'
+import { CARD, TILE, ZOOM_MAX, ZOOM_MIN, center, clamp, edgePaths, resizeBox, snap, type Corner, type EdgePaths, type Size } from './geometry'
 import { sfx } from './legacyHelpers'
 import { LiveTraffic } from './liveTraffic'
 import { registry } from './registry'
@@ -745,8 +745,10 @@ export class BoardController implements BoardApi {
     if (this.tool === 'eraser') return this.beginErase(e)
     const nodeEl = closest(t, '.node')
     const noteEl = closest(t, '.snote')
+    // a frame's corner resizes it, even with the frame tool still on
+    const rz = noteEl && closest(t, '.rz')
+    if (rz) return this.beginResize(e, noteEl.dataset.nid!, ((rz as HTMLElement).dataset.c || 'se') as Corner)
     if (this.tool === 'rect' && !nodeEl) return this.beginRect(e)
-    if (noteEl && closest(t, '.rz')) return this.beginResize(e, noteEl.dataset.nid!)
     if (this.tool === 'note' && !nodeEl && !noteEl) {
       const p = this.local(e)
       e.preventDefault()
@@ -818,17 +820,17 @@ export class BoardController implements BoardApi {
       this.changed()
     })
   }
-  private beginResize(e: PointerEvent, id: string) {
+  /** Drag a frame's corner: the opposite corner stays put (geometry.resizeBox decides the new box). */
+  private beginResize(e: PointerEvent, id: string, corner: Corner) {
     e.preventDefault()
     const t = this.stickies.find((x) => x.id === id)
     if (!t) return
     this.selectNote(id)
-    const p0 = this.local(e), w0 = t.w || 0, h0 = t.h || 0
+    const p0 = this.local(e), b0 = { x: t.x, y: t.y, w: t.w || 0, h: t.h || 0 }
     let moved = false
     track((ev) => {
       const p = this.local(ev)
-      t.w = Math.max(60, snap(w0 + p.x - p0.x))
-      t.h = Math.max(40, snap(h0 + p.y - p0.y))
+      Object.assign(t, resizeBox(b0, corner, p.x - p0.x, p.y - p0.y))
       moved = true
       this.emit()
     }, () => { if (moved) this.changed() })

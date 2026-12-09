@@ -9,7 +9,7 @@
  */
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ACTIONS, BoardController, KEY_HELP, TOOLS, type Tool } from './BoardController'
-import { clamp } from './geometry'
+import { CORNERS, clamp } from './geometry'
 import { Icon } from './Icon'
 import { iconHtml, sfx } from './legacyHelpers'
 import { registry } from './registry'
@@ -251,7 +251,7 @@ function StickyNote({ ctrl, s }: { ctrl: BoardController; s: Sticky }) {
         </>
       )}
       <NoteText key={s.id + ':' + ctrl.editRev} ctrl={ctrl} text={s.text} editing={editing} />
-      {edit && rect && <i className="rz" title="غيّر المقاس" />}
+      {edit && rect && CORNERS.map((c) => <i key={c} className={'rz ' + c} data-c={c} title="اسحب علشان تغيّر المقاس" />)}
       {edit && (
         <button className="del" aria-label="حذف">
           <Icon name="x" size={12} />

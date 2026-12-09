@@ -10,3 +10,17 @@
 .t-legend .lg-dot { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid hsl(0 0% 6%); box-sizing: border-box; flex: none; }
 .t-legend .lg-ring { width: 13px; height: 13px; border-radius: 50%; border: 2px solid; box-sizing: border-box; flex: none; }
 .t-legend .lg-ring.bold { border-width: 3px; }
+
+/* frame corners: all four resize. The cursor changes as soon as you hover a corner; the square shows on hover
+   (or while the frame is selected). Overrides the legacy single bottom-right handle. */
+.srect .rz { display: block; width: 18px; height: 18px; right: auto; bottom: auto; background: transparent; border: 0; z-index: 2; }
+.srect .rz::after { content: ''; position: absolute; inset: 3px; background: hsl(var(--primary)); border: 2px solid #000; opacity: 0; transition: opacity .12s; }
+.srect .rz.nw { top: -10px; left: -10px; cursor: nwse-resize; }
+.srect .rz.se { bottom: -10px; right: -10px; cursor: nwse-resize; }
+.srect .rz.ne { top: -10px; right: -10px; cursor: nesw-resize; }
+.srect .rz.sw { bottom: -10px; left: -10px; cursor: nesw-resize; }
+.srect .rz:hover::after, .srect.sel .rz::after { opacity: 1; }
+.board.multi .srect .rz, .board.t-eraser .srect .rz { display: none; }
+/* the edges layer covers the whole board: only the arrows' hit strokes catch the mouse (.edge-hit sets its own
+   pointer-events), so a frame's border and corners under it can still be grabbed */
+.board svg.edges { pointer-events: none; }
