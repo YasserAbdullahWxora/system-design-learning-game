@@ -6,8 +6,14 @@ const e = { from: 'a', to: 'b' };
 
 describe('edgeInfo', () => {
   it('a known pair follows the rule: auto, faded label is just the protocol', () => {
-    const i = edgeInfo(e, 'app', 'db');
-    expect(i).toMatchObject({ kind: 'sync', protocol: 'SQL', auto: true, decision: false, overridden: false, label: 'SQL' });
+    const i = edgeInfo(e, 'app', 'queue');
+    expect(i).toMatchObject({ kind: 'async', protocol: 'Enqueue', auto: true, decision: false, overridden: false, label: 'Enqueue' });
+  });
+  it('an obvious pair (App → Database / Cache) keeps its protocol but shows no word', () => {
+    expect(edgeInfo(e, 'app', 'db')).toMatchObject({ kind: 'sync', protocol: 'SQL', auto: true, label: '' });
+    expect(edgeInfo(e, 'app', 'replica')).toMatchObject({ protocol: 'SQL', label: '' });
+    expect(edgeInfo(e, 'worker', 'cache')).toMatchObject({ protocol: 'Cache', label: '' });
+    expect(edgeInfo(e, 'cache', 'db').label).toBe('Read-through'); // unusual: still said
   });
   it('a decision pair starts as HTTP API · sync', () => {
     const i = edgeInfo(e, 'app', 'app');
@@ -20,7 +26,7 @@ describe('edgeInfo', () => {
   it('overriding an auto pair («غيّرها برضه») is marked as overridden', () => {
     const i = edgeInfo(chooseEdge(e, { kind: 'sync', protocol: 'gRPC' }), 'app', 'db');
     expect(i).toMatchObject({ protocol: 'gRPC', auto: false, decision: false, overridden: true, label: 'gRPC · sync' });
-    expect(i.rule).toEqual({ kind: 'sync', protocol: 'SQL', auto: true });
+    expect(i.rule).toMatchObject({ kind: 'sync', protocol: 'SQL', auto: true });
   });
   it('a half-saved or broken choice is ignored', () => {
     expect(edgeInfo({ ...e, auto: false, kind: 'sync' }, 'app', 'db').protocol).toBe('SQL');

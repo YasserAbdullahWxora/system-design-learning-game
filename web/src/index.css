@@ -50,9 +50,11 @@
 .ctip-desc { margin-top: .15rem; }
 
 /* ---------- arrow labels (R2): faded when the system picked it, solid when it is a decision or a choice ---------- */
-.board .elab { position: absolute; z-index: 2; transform: translate(-50%, -50%); padding: 0 .3rem; border: 0; border-radius: 5px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font-mono); font-size: .58rem; font-weight: 700; line-height: 1.5; white-space: nowrap; direction: ltr; cursor: pointer; pointer-events: auto; }
-.board .elab.auto { opacity: .5; }
-.board .elab.auto:hover { opacity: .9; }
+/* the arrow's word sits above the line (beside it when the line is vertical), so the line stays clear */
+.board .elab { position: absolute; z-index: 2; transform: translate(-50%, calc(-100% - 4px)); padding: .05rem .35rem; border: 0; border-radius: 5px; background: hsl(var(--background) / .85); color: hsl(var(--foreground)); font-family: var(--font-mono); font-size: .68rem; font-weight: 700; line-height: 1.4; white-space: nowrap; direction: ltr; cursor: pointer; pointer-events: auto; }
+.board .elab.v { transform: translate(6px, -50%); }
+.board .elab.auto { opacity: .78; }
+.board .elab.auto:hover { opacity: 1; }
 .board .elab.chosen { border: 1.5px solid #000; background: hsl(var(--card)); font-weight: 800; box-shadow: 0 2px 0 #000; }
 .board .elab.sel { opacity: 1; outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
 .board.running .elab { pointer-events: none; }

@@ -39,13 +39,17 @@ describe('ruleFor: known pairs are auto', () => {
     ['worker', 'storage', 'sync', 'Object API'],
     ['db', 'replica', 'replication', 'Replication'],
   ];
+  it('only a caller → database / cache is quiet (no word on the arrow)', () => {
+    const quiet = cases.filter(([f, t]) => ruleFor(f, t).quiet).map(([f, t]) => f + '>' + t);
+    expect(quiet.sort()).toEqual(cases.filter(([, , , p]) => p === 'SQL' || p === 'Cache').map(([f, t]) => f + '>' + t).sort());
+  });
   it.each(cases)('%s → %s = %s %s', (from, to, kind, protocol) => {
-    expect(ruleFor(from, to)).toEqual({ kind, protocol, auto: true });
+    expect(ruleFor(from, to)).toMatchObject({ kind, protocol, auto: true });
   });
   it('a custom component gets the rule of its base', () => {
     const comp = builtinCatalog();
     comp.xpg = customDef({ id: 'xpg', label: 'Postgres', catId: 'database', base: 'db', cap: 300, cost: 90 }, comp);
-    expect(ruleFor('app', 'xpg', comp)).toEqual({ kind: 'sync', protocol: 'SQL', auto: true });
+    expect(ruleFor('app', 'xpg', comp)).toEqual({ kind: 'sync', protocol: 'SQL', auto: true, quiet: true });
   });
 });
 

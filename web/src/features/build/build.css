@@ -227,3 +227,31 @@ button.sb-card:hover { transform: translateY(-2px); box-shadow: 0 4px 0 var(--in
 .gr-ov.still *, .gr-ov.still .gr { animation: none !important; } .gr-ov.still .gr-conf { display: none; }
 @media (max-width: 640px) { .gr-stats { grid-template-columns: repeat(3, 1fr); } .gr-fig { display: none; } }
 @media (prefers-reduced-motion: reduce) { .bx *, .bx *::before { animation: none !important; transition: none !important; } .gr-conf { display: none; } }
+
+/* the chat drawer (the POC's «Chat جنب البورد»): a full-height side panel that slides in from the left over the
+   board («اسأل يحيى أو شوف اللي فات») and away again with «خلاص فهمت» */
+.bx-drawer { position: absolute; left: 0; top: 0; bottom: 0; z-index: 12; width: min(360px, 92vw); display: flex; flex-direction: column; min-height: 0; background: var(--bx-card); color: var(--bx-fg, inherit); border-inline-start: 2.5px solid var(--ink); transform: translateX(-102%); transition: transform .35s cubic-bezier(.2, .9, .3, 1), box-shadow .35s; }
+.bx-drawer.open { transform: none; box-shadow: 6px 0 0 #0d0d0d22; }
+.bx-dr-brief { padding: 12px 14px; border-bottom: 2px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.bx-dr-brief .who { display: flex; gap: 8px; align-items: center; position: relative; padding-inline-end: 66px; }
+.bx-dr-brief .who b { font-weight: 900; }
+.bx-dr-brief p { margin: 0; font-size: 13.5px; line-height: 1.6; }
+.bx-dr-x { position: absolute; left: 0; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
+.bx-dr-x:hover { background: #0d0d0d12; }
+.bx-dr-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 14px; }
+.bx-dr-chat .bx-chat { flex: 1; min-height: 0; }
+.bx-dr-ask { padding: 10px 14px 12px; border-top: 2px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.bx-dr-ask > .bx-btn { justify-content: center; }
+.bx-mini { transition: opacity .2s; }
+.bx-mini.gone { opacity: 0; pointer-events: none; }
+/* pin: the chat stays docked beside the board, which moves over; Yehia's help shows next to it */
+.bx-dr-pin { position: absolute; left: 32px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid transparent; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
+.bx-dr-pin:hover { background: #0d0d0d12; }
+.bx-dr-pin.on { border-color: var(--ink); background: var(--yellow, #fcd12a); color: #0d0d0d; }
+.bx-dr-pin.on svg { transform: rotate(-30deg); }
+.bx-cv .bx-canvas.pg-canvas { transition: left .35s cubic-bezier(.2, .9, .3, 1); }
+.bx-cv.docked .bx-canvas.pg-canvas { left: min(360px, 92vw); }
+.bx-cv.docked .bx-drawer.open { box-shadow: none; }
+.bx-helper, .bx-peekbtn { transition: transform .4s cubic-bezier(.2, 1.25, .4, 1), left .35s, opacity .2s; }
+.bx-cv.docked .bx-helper { left: calc(min(360px, 92vw) + 24px); }
+.bx-cv.docked .bx-peekbtn { left: calc(min(360px, 92vw) + 14px); }
