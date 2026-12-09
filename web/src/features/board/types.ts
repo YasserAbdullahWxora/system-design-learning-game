@@ -23,7 +23,8 @@ export interface BoardOptions {
 }
 
 export interface BoardNode { id: string; type: string; x: number; y: number; label?: string }
-export interface BoardEdge { from: string; to: string }
+/** An arrow. `kind` / `protocol` / `auto: false` only when the student chose (core/edges.ts). */
+export interface BoardEdge { from: string; to: string; kind?: 'sync' | 'async' | 'replication'; protocol?: string; auto?: boolean }
 /** A note (text) or, with kind 'rect', a frame. */
 export interface Sticky { id: string; kind?: 'rect'; x: number; y: number; w?: number; h?: number; text: string }
 /** A read-only label placed on the board by a level (not editable). */

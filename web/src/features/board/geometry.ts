@@ -51,6 +51,16 @@ export function resizeBox(b: { x: number; y: number; w: number; h: number }, c: 
   return { x, y, w, h }
 }
 
+/** Where an arrow's label sits: the middle of its longest straight piece (room for the text, away from corners). */
+export function labelPoint(pts: [number, number][]): { x: number; y: number; along: 'h' | 'v' } {
+  let best = 0, at = { x: pts[0][0], y: pts[0][1], along: 'h' as 'h' | 'v' }
+  for (let k = 1; k < pts.length; k++) {
+    const [ax, ay] = pts[k - 1], [bx, by] = pts[k], len = Math.hypot(bx - ax, by - ay)
+    if (len > best) { best = len; at = { x: (ax + bx) / 2, y: (ay + by) / 2, along: Math.abs(bx - ax) >= Math.abs(by - ay) ? 'h' : 'v' } }
+  }
+  return at
+}
+
 export const center = (n: { x: number; y: number }, s: Size) => ({ x: n.x + s.w / 2, y: n.y + s.h / 2 })
 
 /** Tile mode: a straight line between the two boxes, clipped to their borders. */

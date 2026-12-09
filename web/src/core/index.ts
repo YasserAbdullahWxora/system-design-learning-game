@@ -16,3 +16,5 @@ export { BUSY_AT, OVER_AT, formatRps, liveLine, nodeLive } from './live.ts';
 export type { LiveState, NodeLive } from './live.ts';
 export { depthFromClient, tidyLayout } from './layout.ts';
 export type { LayoutEdge, LayoutNode, TidyOptions } from './layout.ts';
+export { choicesFor, chooseEdge, edgeInfo, edgeToSave, labelOf, resetEdge } from './edges.ts';
+export type { EdgeChoice, EdgeInfo, EdgeLike } from './edges.ts';

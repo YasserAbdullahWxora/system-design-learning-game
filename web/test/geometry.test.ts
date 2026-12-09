@@ -29,3 +29,11 @@ describe('resizeBox', () => {
     expect(nw.y + nw.h).toBe(220);
   });
 });
+
+describe('labelPoint', () => {
+  it('sits in the middle of the longest straight piece of the arrow', async () => {
+    const { labelPoint } = await import('@/features/board/geometry.ts');
+    expect(labelPoint([[0, 0], [30, 0], [30, 100], [200, 100]])).toEqual({ x: 115, y: 100, along: 'h' });
+    expect(labelPoint([[0, 0], [10, 0], [10, 300], [20, 300]])).toEqual({ x: 10, y: 150, along: 'v' });
+  });
+});

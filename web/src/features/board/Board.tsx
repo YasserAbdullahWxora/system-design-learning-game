@@ -12,6 +12,7 @@ import { ACTIONS, BoardController, KEY_HELP, TOOLS, type Tool } from './BoardCon
 import { CORNERS, clamp } from './geometry'
 import { ComponentTip, type TipAt } from './ComponentTip'
 import { liveLine, nodeLive } from '@/core'
+import { EdgeInspector } from './EdgeInspector'
 import { Icon } from './Icon'
 import { iconHtml, sfx } from './legacyHelpers'
 import { registry } from './registry'
@@ -137,6 +138,7 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
             )}
           </svg>
           <div className="layer">
+            {ctrl.cards && <EdgeLabels ctrl={ctrl} />}
             {ctrl.nodes.map((n) => (
               <NodeCard key={n.id} ctrl={ctrl} n={n} near={near.has(n.id)} />
             ))}
@@ -177,11 +179,40 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
           </div>
         )}
         <ComponentTip at={tip} />
+        {ctrl.inspectsEdges && ctrl.selEdge && !ctrl.running && <EdgeInspector ctrl={ctrl} edgeKey={ctrl.selEdge} />}
         {ctrl.marquee && (
           <div className="marquee" style={{ left: ctrl.marquee.x, top: ctrl.marquee.y, width: ctrl.marquee.w, height: ctrl.marquee.h }} />
         )}
       </div>
     </div>
+  )
+}
+
+/** The word on each arrow: faded when the system picked it, solid when it is a design decision or the student's choice. */
+function EdgeLabels({ ctrl }: { ctrl: BoardController }) {
+  return (
+    <>
+      {ctrl.edges.map((e, i) => {
+        const key = e.from + '>' + e.to
+        const at = ctrl.labelAt[key]
+        if (!at) return null
+        const info = ctrl.infoOf(e)
+        return (
+          <button
+            key={key}
+            className={cx('elab', info.auto ? 'auto' : 'chosen', info.decision && 'decision', at.along === 'v' && 'v', ctrl.selEdge === key && 'sel')}
+            data-i={i}
+            data-testid="edge-label"
+            data-from={e.from}
+            data-to={e.to}
+            style={{ left: at.x, top: at.y }}
+            tabIndex={-1}
+          >
+            {info.label}
+          </button>
+        )
+      })}
+    </>
   )
 }
 

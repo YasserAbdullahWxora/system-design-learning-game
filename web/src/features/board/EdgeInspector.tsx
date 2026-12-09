@@ -1,0 +1,89 @@
+/*
+ * The arrow inspector (R2): opens when you click an arrow (or its label) in the Playground.
+ * A design decision (service ↔ service, service ↔ 3rd party) shows the choices right away; an arrow the system
+ * picked says so and offers «غيّرها برضه». core/edges.ts decides everything; this only shows it and reports clicks.
+ */
+import { useState } from 'react'
+import { choicesFor, labelOf } from '@/core'
+import type { BoardController } from './BoardController'
+import { Icon } from './Icon'
+import { registry } from './registry'
+
+const KIND_HINT: Record<string, string> = {
+  sync: 'Sync: اللي بيطلب واقف مستني الرد. لو التاني بطّأ، هو كمان بيبطّأ.',
+  async: 'Async: بيبعت ويكمّل شغله. الرد (لو فيه) بييجي بعدين.',
+  replication: 'Replication: نسخة من الداتا بتتنقل لوحدها.',
+}
+
+export function EdgeInspector({ ctrl, edgeKey }: { ctrl: BoardController; edgeKey: string }) {
+  // «غيّرها برضه» opens the choices on an arrow the system picked; a new arrow starts closed again
+  const [open, setOpen] = useState<string | null>(null)
+  const e = ctrl.edgeByKey(edgeKey)
+  const at = ctrl.labelAt[edgeKey]
+  if (!e || !at) return null
+  const info = ctrl.infoOf(e)
+  const showChoices = info.decision || info.overridden || open === edgeKey
+  const name = (id: string) => {
+    const n = ctrl.nodeById(id)
+    return (n && (n.label || registry.comp[n.type]?.label)) || id
+  }
+  const left = at.x * ctrl.z + ctrl.pan.x
+  const top = at.y * ctrl.z + ctrl.pan.y
+  const canReset = !info.auto && (info.overridden || (info.decision && (e.kind !== info.rule.kind || e.protocol !== info.rule.protocol)))
+
+  return (
+    <div className="einsp" role="dialog" aria-label="نوع الوصلة" data-testid="edge-inspector" style={{ left, top }}>
+      <div className="ei-head">
+        <b>{name(e.from)}</b>
+        <span className="ei-arrow">←</span>
+        <b>{name(e.to)}</b>
+        <button className="ei-x" aria-label="اقفل" onClick={() => ctrl.selectEdge(null)}>
+          <Icon name="x" size={14} />
+        </button>
+      </div>
+
+      {!showChoices ? (
+        <div className="ei-auto">
+          <span className="ei-now latin" data-testid="edge-current">{labelOf({ ...info, auto: false })}</span>
+          <span className="ei-why">السيستم اختارها لوحده: الوصلة دي بين حاجتين معروفين.</span>
+          <button className="ei-link" data-testid="edge-override" onClick={() => setOpen(edgeKey)}>
+            غيّرها برضه
+          </button>
+        </div>
+      ) : (
+        <>
+          <p className="ei-q">{info.decision ? 'دي قرار design: الاتنين بيكلّموا بعض إزاي؟' : 'اختار نوع تاني للوصلة دي:'}</p>
+          <div className="ei-opts" role="radiogroup">
+            {choicesFor(info).map((c) => {
+              const on = c.kind === info.kind && c.protocol === info.protocol
+              return (
+                <button
+                  key={c.kind + c.protocol}
+                  role="radio"
+                  aria-checked={on}
+                  className={'ei-opt' + (on ? ' on' : '')}
+                  data-testid="edge-choice"
+                  data-protocol={c.protocol}
+                  onClick={() => ctrl.setEdgeChoice(edgeKey, c)}
+                >
+                  <b className="latin">{c.protocol}</b>
+                  <span className={'ei-kind k-' + c.kind}>{c.kind}</span>
+                </button>
+              )
+            })}
+          </div>
+          <p className="ei-hint">{KIND_HINT[info.kind]}</p>
+          {canReset && (
+            <button className="ei-link" data-testid="edge-reset" onClick={() => { setOpen(null); ctrl.setEdgeChoice(edgeKey, null) }}>
+              {info.decision ? 'رجّعها HTTP API · sync' : 'رجّعها زي ما السيستم اختار (' + info.rule.protocol + ')'}
+            </button>
+          )}
+        </>
+      )}
+
+      <button className="ei-del" data-testid="edge-delete" onClick={() => ctrl.deleteEdge(edgeKey)}>
+        <Icon name="trash" size={13} /> احذف الوصلة
+      </button>
+    </div>
+  )
+}
