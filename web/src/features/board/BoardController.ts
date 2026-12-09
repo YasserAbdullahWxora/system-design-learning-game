@@ -830,12 +830,14 @@ export class BoardController implements BoardApi {
       this.cancelLink()
       return this.beginMove(e, null, noteEl.dataset.nid!)
     }
-    const hit = closest(t, '.edge-hit, .elab')
-    if (hit) {
-      const e = this.edges[parseInt(hit.dataset.i!, 10)]
-      if (!this.inspectsEdges || !e) return this.removeEdge(parseInt(hit.dataset.i!, 10))
-      return this.selectEdge(e.from + '>' + e.to)
+    // the arrow's word opens its inspector; the line itself (red on hover) removes the arrow
+    const lab = closest(t, '.elab')
+    if (lab) {
+      const e = this.edges[parseInt(lab.dataset.i!, 10)]
+      return e && this.selectEdge(e.from + '>' + e.to)
     }
+    const hit = closest(t, '.edge-hit')
+    if (hit) return this.removeEdge(parseInt(hit.dataset.i!, 10))
     if (closest(t, '.del') && nodeEl) return this.removeNode(nodeEl.dataset.id!)
     if (closest(t, '.port') && nodeEl) return this.beginLink(nodeEl.dataset.id!, e)
     if (this.linkFrom) {

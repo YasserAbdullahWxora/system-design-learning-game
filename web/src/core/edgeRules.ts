@@ -31,6 +31,8 @@ export interface EdgeRule {
   protocol: string;
   /** true = the system picked it; false = a design decision the student makes. */
   auto: boolean;
+  /** A short note for the inspector when the arrow is unusual (e.g. a cache calling the database). */
+  note?: string;
 }
 
 export const EDGE_KINDS: readonly EdgeKind[] = ['sync', 'async', 'replication'];
@@ -78,6 +80,8 @@ const FROM_CALLER: Partial<Record<Behavior, EdgeRule>> = {
   topic: rule('async', 'Publish'),
 };
 
+export const CACHE_NOTE = 'كده الـ Cache هو اللي بيروح للـ Database لما ميلاقيش الحاجة (read-through). المعتاد (cache-aside): الـ App Server يكلّم الـ Cache والـ Database هو بنفسه.';
+
 const isCaller = (b: Behavior) => b === 'service' || b === 'worker';
 
 /** The connection an arrow from `from` to `to` gets, by the two behaviors. */
@@ -90,6 +94,8 @@ export function ruleForBehaviors(from: Behavior, to: Behavior): EdgeRule {
   if (from === 'edge') return rule('sync', 'HTTP');
   if (from === 'store' && to === 'store') return rule('replication', 'Replication');
   if ((from === 'store' || from === 'blob') && (to === 'store' || to === 'cache' || to === 'blob')) return rule('async', 'Sync');
+  // cache-aside is the usual way: the app reads the cache, and on a miss reads the database itself
+  if (from === 'cache' && (to === 'store' || to === 'blob')) return { ...rule('sync', 'Read-through'), note: CACHE_NOTE };
   if (from === 'queue' || from === 'topic') return rule('async', 'Consume');
   if (from === 'trigger') return rule('async', 'Schedule');
   if (isCaller(from) && FROM_CALLER[to]) return { ...FROM_CALLER[to] };

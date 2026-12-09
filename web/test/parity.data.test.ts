@@ -7,7 +7,7 @@ import { BUILTIN_COMP, CATS, PALETTE, builtinCatalog, catOf } from '@/core/data.
 import { LEVELS } from '@/core/levels.ts';
 import { USECASES } from '@/core/usecases.ts';
 import { COMPONENTS, USE_CASES } from '../../e2e/support/usecases.ts';
-import { loadLegacy } from './legacy.ts';
+import { cacheAside, loadLegacy, sortedEdges } from './legacy.ts';
 import { plain } from './normalize.ts';
 
 const SD = loadLegacy();
@@ -77,9 +77,18 @@ describe('Build levels', () => {
 });
 
 describe('use cases', () => {
-  it('USECASES equal legacy SD.USECASES (copy byte-identical)', () => {
-    expect(USECASES).toEqual(SD.USECASES);
-    expect(strings(USECASES)).toEqual(strings(SD.USECASES));
+  it('USECASES equal legacy SD.USECASES (copy byte-identical), except the cache is cache-aside', () => {
+    const mine = USECASES.map((u) => ({ ...u, edges: sortedEdges(u.edges) }));
+    expect(mine).toEqual(SD.USECASES.map(cacheAside));
+    // the copy (titles, descriptions, notes) byte for byte; the arrows differ on purpose (checked above)
+    const copy = (list: { edges?: unknown }[]) => strings(list.map(({ edges: _e, ...rest }) => rest));
+    expect(copy(USECASES)).toEqual(copy(SD.USECASES));
+  });
+  it('no use case has the cache calling the database (cache-aside)', () => {
+    for (const u of USECASES) {
+      const type = new Map(u.nodes.map((n) => [n.id, n.type]));
+      for (const e of u.edges) expect(type.get(e.from) === 'cache' && ['db', 'replica'].includes(type.get(e.to)!), `${u.id}: ${e.from}->${e.to}`).toBe(false);
+    }
   });
   it('match the e2e contract (ids, titles, node/edge counts, types)', () => {
     expect(USECASES.map((u) => u.id)).toEqual(USE_CASES.map((u) => u.id));

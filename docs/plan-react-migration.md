@@ -163,6 +163,7 @@ npm run serve:legacy                              # النسخة الحالية 
 ### القرارات
 - **الـ components والـ experience الموجودين يفضلوا زي ما هما.** الحاجات الجديدة بتتحط في block لوحده اسمه **Advanced**، تحت الأساسيات وبشكل مختلف، علشان العين تفرّق بينهم.
 - **الوصلات:** لو الوصلة بين حاجتين معروفين (service ← DB، و DB ← replica، و topic ← worker…)، السيستم يختارها لوحده، والكلمة اللي عليها بتبقى باهتة. اليوزر بيختار بس في الوصلات اللي هي قرار design: service ↔ service، و service ↔ 3rd party. والبداية فيهم `HTTP API · sync`.
+- **ناحية الداتا (cache-aside):** الـ App Server هو اللي بيكلّم الـ Cache والـ Database والـ Replica بنفسه. الـ Cache مابيكلّمش الـ Database. والـ Database هي اللي بتبعت التغييرات للـ Replica (`Database → Replica`، replication). الـ use cases في React اتعدّلت كده، والـ legacy فاضل زي ما هو. ولو حد رسم `Cache → Database`، الكلمة بتبقى `Read-through` ومعاها ملاحظة.
 - **Queue و Topic اتنين مختلفين:** في الـ Queue كل رسالة ياخدها worker واحد. في الـ Topic كل رسالة بتوصل لكل المشتركين.
 - **المقابلة والتقييم في الـ use cases بس**، مش في الـ Playground الحر. وبيتبنوا على الـ model اللي موجود في الـ Build (`core/work.ts`)، مش model جديد:
   - `Question` بـ `reveal`: سؤال بيكشف requirement مستخبي.
