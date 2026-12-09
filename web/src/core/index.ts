@@ -8,3 +8,7 @@ export { USECASES } from './usecases.ts';
 export { TYPES, analyze, chaosVictim, findSpofs, evaluate, fullRun, practiceCtx } from './engine.ts';
 export type { PracticeCtx } from './engine.ts';
 export * from './work.ts';
+export { DECISION_DEFAULT, DECISION_PROTOCOLS, EDGE_KINDS, behaviorOf, ruleFor, ruleForBehaviors } from './edgeRules.ts';
+export type { Behavior, EdgeKind, EdgeRule } from './edgeRules.ts';
+export { DESIGN_SCHEMA, DESIGN_VERSION, fromBoard, fromJSON, isDesignFile, migrate, missingCustom, toBoard, toJSON, validate } from './schema.ts';
+export type { BoardLike, Design, DesignEdge, DesignFrame, DesignNode, DesignNote, Parsed } from './schema.ts';

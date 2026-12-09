@@ -1,0 +1,103 @@
+/*
+ * What kind of connection an arrow is (Real tool, R1). Pure: no React, no DOM.
+ *
+ * Every component has a behavior. For a known pair of behaviors (service → database, database → replica,
+ * queue → worker…) the connection is decided by the system (`auto: true`) and shown as a faded label.
+ * The pairs that are a real design decision (service ↔ service, service ↔ 3rd party) start as `HTTP API · sync`
+ * and the student picks (`auto: false`).
+ */
+import { BUILTIN_COMP } from './data.ts';
+import type { BuiltinType, ComponentCatalog } from './types.ts';
+
+/** How a component acts on the board, whatever it is called. */
+export type Behavior =
+  | 'client' // the user: sends requests
+  | 'edge' // CDN, load balancer: passes requests on
+  | 'service' // runs logic
+  | 'store' // database, replica: the data
+  | 'cache'
+  | 'blob' // object storage: files
+  | 'queue' // each message goes to one worker
+  | 'topic' // each message goes to every subscriber (R3)
+  | 'worker' // background work
+  | 'trigger' // cron / scheduler (R3)
+  | 'external'; // 3rd-party API (R3)
+
+export type EdgeKind = 'sync' | 'async' | 'replication';
+
+export interface EdgeRule {
+  kind: EdgeKind;
+  /** The label on the arrow: `SQL`, `HTTP API`, `Consume`… */
+  protocol: string;
+  /** true = the system picked it; false = a design decision the student makes. */
+  auto: boolean;
+}
+
+export const EDGE_KINDS: readonly EdgeKind[] = ['sync', 'async', 'replication'];
+
+/** The start of a design decision (service ↔ service, service ↔ 3rd party). */
+export const DECISION_DEFAULT: EdgeRule = { kind: 'sync', protocol: 'HTTP API', auto: false };
+
+/** The choices offered for a decision edge (R2 shows them). */
+export const DECISION_PROTOCOLS: readonly { kind: EdgeKind; protocol: string }[] = [
+  { kind: 'sync', protocol: 'HTTP API' },
+  { kind: 'sync', protocol: 'gRPC' },
+  { kind: 'async', protocol: 'Event' },
+  { kind: 'async', protocol: 'Webhook' },
+];
+
+const BUILTIN_BEHAVIOR: Readonly<Record<BuiltinType, Behavior>> = {
+  client: 'client',
+  cdn: 'edge',
+  lb: 'edge',
+  app: 'service',
+  cache: 'cache',
+  db: 'store',
+  replica: 'store',
+  queue: 'queue',
+  worker: 'worker',
+  storage: 'blob',
+};
+
+/** The behavior of a component type. A custom component behaves like its `base`; an unknown type like a service. */
+export function behaviorOf(type: string, comp: ComponentCatalog = BUILTIN_COMP): Behavior {
+  const own = BUILTIN_BEHAVIOR[type as BuiltinType];
+  if (own) return own;
+  const base = comp[type]?.base;
+  return (base && BUILTIN_BEHAVIOR[base]) || 'service';
+}
+
+const rule = (kind: EdgeKind, protocol: string): EdgeRule => ({ kind, protocol, auto: true });
+
+/** What a caller (service or worker) uses to reach each kind of data / async component. */
+const FROM_CALLER: Partial<Record<Behavior, EdgeRule>> = {
+  store: rule('sync', 'SQL'),
+  cache: rule('sync', 'Cache'),
+  blob: rule('sync', 'Object API'),
+  queue: rule('async', 'Enqueue'),
+  topic: rule('async', 'Publish'),
+};
+
+const isCaller = (b: Behavior) => b === 'service' || b === 'worker';
+
+/** The connection an arrow from `from` to `to` gets, by the two behaviors. */
+export function ruleForBehaviors(from: Behavior, to: Behavior): EdgeRule {
+  // design decisions: the student picks
+  if (from === 'service' && to === 'service') return { ...DECISION_DEFAULT };
+  if ((isCaller(from) && to === 'external') || (from === 'external' && isCaller(to))) return { ...DECISION_DEFAULT };
+
+  if (from === 'client') return rule('sync', 'HTTPS');
+  if (from === 'edge') return rule('sync', 'HTTP');
+  if (from === 'store' && to === 'store') return rule('replication', 'Replication');
+  if ((from === 'store' || from === 'blob') && (to === 'store' || to === 'cache' || to === 'blob')) return rule('async', 'Sync');
+  if (from === 'queue' || from === 'topic') return rule('async', 'Consume');
+  if (from === 'trigger') return rule('async', 'Schedule');
+  if (isCaller(from) && FROM_CALLER[to]) return { ...FROM_CALLER[to] };
+  if (from === 'worker' && to === 'service') return rule('sync', 'HTTP API');
+  return rule('sync', 'HTTP');
+}
+
+/** The connection an arrow between two component types gets (custom components follow their base). */
+export function ruleFor(fromType: string, toType: string, comp: ComponentCatalog = BUILTIN_COMP): EdgeRule {
+  return ruleForBehaviors(behaviorOf(fromType, comp), behaviorOf(toType, comp));
+}

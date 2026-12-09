@@ -21,6 +21,9 @@ export class PlaygroundPage {
   /** the dot/ring color legend above the dock while traffic runs (React only) */
   readonly legend: Locator;
   readonly clear: Locator;
+  /** Export / Import the design as a JSON file (React only, real tool R1) */
+  readonly exportJson: Locator;
+  readonly importFile: Locator;
   readonly sim: Locator;
   readonly simToggle: Locator;
   readonly simStats: Locator;
@@ -46,6 +49,8 @@ export class PlaygroundPage {
     this.chaos = id('pg-chaos');
     this.legend = id('pg-legend');
     this.clear = id('pg-clear');
+    this.exportJson = id('pg-export');
+    this.importFile = id('pg-import-file');
     this.sim = id('pg-sim');
     this.simToggle = id('pg-sim-toggle');
     this.simStats = id('pg-sim-stats');

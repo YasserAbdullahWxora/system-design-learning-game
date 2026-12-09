@@ -18,7 +18,11 @@ npm run test:e2e:react    # نسخة React: كل شاشة بتتنقل بتخض�
 - **الشاشة بتتحسب «اتنقلت»** لما الـ specs بتاعتها تعدي على الـ target التاني (`react`) **من غير ما نغيّر سطر في الـ specs**.
 - **الوضع النهارده:**
   - `legacy`: الـ 28 test كلهم بيعدوا.
-  - `react`: الـ 28 كلهم بيعدوا. الـ Playground اتنقل كله، والبورد نفسها بقت React (الخطوة 6).
+  - `react`: الـ 29 كلهم بيعدوا (28 مشتركين، وواحد React بس للـ legend). الـ Playground اتنقل كله، والبورد نفسها بقت React (الخطوة 6).
+
+> **الـ legacy اتجمّد (2026-12-09).** الـ migration اللي محتاجينه خلص. `legacy/` بيفضل زي ما هو كمرجع، ومفيش شغل جديد فيه.
+> كل الحاجات الجديدة React بس، وليها unit tests و specs خاصة بيها. العقد اللي تحت بيفضل للحاجات اللي اتنقلت:
+> الـ 28 test المشتركين لازم يفضلوا خضرا، والـ parity tests تفضل على الـ 9 components الأساسية. أي حاجة جديدة مش مطلوب يكون ليها مقابل في الـ legacy.
 
 ## العقد (Contract) اللي نسخة React لازم تحافظ عليه
 
@@ -133,27 +137,58 @@ npm run serve:legacy                              # النسخة الحالية 
 
 ## بعد الـ Playground: يبقى أداة حقيقية (Real tool)
 
-الـ UI بتاعه متصمم في POC: `legacy/design-poc/real-tool/index.html` (افتحه بـ `npm run serve:legacy` وروح على `/design-poc/real-tool/`، وتقدر تفتح أي شاشة بـ `?s=`).
+الـ UI متصمم في POC: `legacy/design-poc/real-tool/index.html`. افتحه بـ `npm run serve:legacy` وروح على `/design-poc/real-tool/`، وتقدر تفتح أي شاشة بـ `?s=`.
 الهدف: الـ Playground يبقى أداة نرسم عليها system design حقيقي كل يوم، مش ساحة تجارب بس.
 
-**قرارات اتاخدت:**
-- **الـ components والـ experience الموجودين يفضلوا زي ما هما.** الحاجات الجديدة بتتحط في category لوحدها اسمها **Advanced**، تحت الأساسيات وبشكل مختلف، علشان العين تفرّق بينهم.
-- **الوصلات:** لو الوصلة بين حاجتين معروفين (service ← DB، DB ← replica، topic ← worker…)، السيستم يختارها لوحده من غير ما يسأل. اليوزر بيختار بس في الوصلات اللي هي قرار design: service ↔ service، و service ↔ 3rd party. والبداية فيهم `HTTP API · sync`.
-- **المقابلة والتقييم في الـ use cases بس**، مش في الـ Playground الحر.
-- **Queue و Topic اتنين مختلفين:** في الـ Queue كل رسالة ياخدها worker واحد. في الـ Topic كل رسالة بتوصل لكل المشتركين.
+### المرحلتين
+- **مرحلة 1 (دلوقتي): الـ UI والـ logic الأساسي في React بس.** بنكمّل الـ design والـ concept لحد ما نوصل لرضا كافي، وفي المرحلة دي مفيش AI ولا backend. أي حاجة هتحتاج AI بعدين بيتعملها دلوقتي نسخة scripted: أسئلة مكتوبة، ومراجعة بالـ rules والـ simulation.
+- **مرحلة 2 (بعدين): نربطها بمنصة Yehia Tech.** هنا بندخّل الـ harness والـ AI: المقابلة بالأسئلة الحرة، وجزء الـ AI في التقييم، والتخزين والـ auth بتوع المنصة. مش هنبدأها غير لما مرحلة 1 تبقى شبه كاملة.
 
-**التاسكات** (واحدة واحدة: كل تاسك PR لوحده، ومعاه specs على `react`. والـ `data-testid` الجديدة إضافة بس، يعني الـ 28 test القدام يفضلوا زي ما هما):
+### القاعدة الأساسية: الـ logic منفصل عن الـ UI
+ليه؟ علشان نغيّر في الـ UI كتير ونفك ونركّب براحتنا من غير bugs، والـ logic نبقى متأكدين منه بالـ unit tests لوحده، من غير UI.
 
-| # | التاسك | الناتج | الـ specs |
+| الطبقة | فين | فيها إيه | ممنوع فيها |
 |---|---|---|---|
-| R1 | **Design schema v1:** كل node ليها `behavior`، وكل وصلة ليها `kind` (sync / async / replication) و`protocol`. ومعاها الإطارات (مين owns إيه)، والملاحظات، و`visualOnly`. ومعاه Export و Import للـ JSON | `core/schema.ts` و migration للبوردات المحفوظة في `sd2:playground` | export ثم import بيرجّع نفس البورد، والبوردات القديمة بتفتح |
-| R2 | **الوصلات:** auto للحاجات المعروفة (الكلمة اللي عليها باهتة)، واختيار في الوصلات اللي هي قرار design | `features/board/edgeRules.ts` و inspector | الوصلة المعروفة بتاخد النوع بتاعها لوحدها، والـ service ↔ external بتفتح الاختيار |
-| R3 | **Advanced category:** API Gateway، و Web Frontend، و Search Index (derived)، و Topic، و Scheduler/Cron (trigger)، و 3rd-party API (external). كل واحد منهم ليه سلوك في الـ engine | `core/data.ts` و `core/engine.ts` ومعاهم unit tests جديدة | ظهورهم في الدرج، وإضافتهم، والـ simulation عليهم (الـ cron بيولّد شغل، والـ topic بيعمل fan-out) |
-| R4 | **«رسم بس» والإطارات اللي بتقول مين owns إيه:** أي حاجة الـ engine مش فاهمها تترسم وتعدّي من غير ما توقف الرسم | `BoardController` و `Board.tsx` | node «رسم بس» مش بتتحسب في الـ simulation |
-| R5 | **أكتر من بورد:** قايمة البوردات، وعمل نسخة من بورد، ونسخ قديمة بتتحفظ لوحدها، وكلمة «اتحفظ». ومعاهم Export للـ PNG والـ SVG | `usePlaygroundStore` وشريط الملف (file bar) | تعمل بورد جديدة وتبدّل بين البوردات، والـ reload بيرجّع آخر بورد |
-| R6 | **مود تصميم و مود Simulation، والـ minimap:** في مود التصميم الـ scoreboard والـ dock بيستخبوا | `Playground.tsx` | التبديل بين المودين |
-| R7 | **Companion contextual:** hint أول مرة بس، زي البحث عن cron، أو أول derived store، أو أول custom component | `features/companion/*` | الـ hint بيظهر مرة واحدة وبيتحفظ إنه ظهر |
-| R8 | **Use cases: requirements مستخبية + المقابلة (AI):** اليوزر بيسأل بكلامه هو، والـ AI بيطابق السؤال على fact ويكشفه | `core/usecases.ts` (facts) و `features/usecase/Interview.tsx` | الـ facts بتتكشف، والـ AI متعمله mock في الـ tests |
-| R9 | **Use cases: التقييم والـ score:** RULES (أسئلة اتسألت، و components مطلوبة) و SIM و AI، وأهم 3 ملاحظات بس | `core/review.ts` و `features/usecase/Review.tsx` | الـ score من الـ rules ثابت لنفس البورد |
+| **core** | `web/src/core/` | كل قرار: الـ schema والـ migration، وقواعد الوصلات، وسلوك كل component في الـ simulation، والبوردات والنسخ، والـ hints، والـ requirements والتقييم. functions بتاخد data وترجّع data | React، و DOM، و `window`، و `localStorage` |
+| **features** | `web/src/features/` | الـ UI: بيرسم الـ state، وبيبعت أفعال اليوزر للـ core | أي business logic. لو فيه `if` بتقرر حاجة في الـ design، مكانها في الـ core |
+| **adapters** | `web/src/app/` | الحاجات اللي بتتبدّل: التخزين (`usePersistedState`، وإنترفيس `getItem` / `setItem`)، وبعدين الـ AI ومنصة Yehia Tech | منطق اللعبة |
 
-**الترتيب:** R1 الأول، لأن كل حاجة بعده بتقرا الـ schema بتاعه. بعده R2 و R3 و R4 (دول بيخلّوا الأداة تنفع للرسم الحقيقي). وبعدين R5 و R6 و R7. وفي الآخر R8 و R9، ودول محتاجين نحدد قايمة الـ use cases بتاعة الكورس الأول.
+- الحاجات اللي هتتغير في مرحلة 2 بتدخل من **interface**، وليها دلوقتي نسخة محلية: `Storage` (localStorage دلوقتي، والمنصة بعدين)، و `Interviewer` و `Reviewer` (scripted دلوقتي، و AI بعدين). الـ UI ما يعرفش أنهي نسخة شغالة.
+- **ترتيب كل تاسك:**
+  1. الـ core ومعاه unit tests (Vitest) الأول.
+  2. بعدين الـ UI.
+  3. وفي الآخر spec أو اتنين e2e على `react` للـ flow بس، لأن التفاصيل متغطية في الـ unit tests.
+- كل تاسك PR لوحده. والـ `data-testid` الجديدة إضافة بس، والـ 28 test المشتركين يفضلوا خضرا.
+
+### القرارات
+- **الـ components والـ experience الموجودين يفضلوا زي ما هما.** الحاجات الجديدة بتتحط في block لوحده اسمه **Advanced**، تحت الأساسيات وبشكل مختلف، علشان العين تفرّق بينهم.
+- **الوصلات:** لو الوصلة بين حاجتين معروفين (service ← DB، و DB ← replica، و topic ← worker…)، السيستم يختارها لوحده، والكلمة اللي عليها بتبقى باهتة. اليوزر بيختار بس في الوصلات اللي هي قرار design: service ↔ service، و service ↔ 3rd party. والبداية فيهم `HTTP API · sync`.
+- **Queue و Topic اتنين مختلفين:** في الـ Queue كل رسالة ياخدها worker واحد. في الـ Topic كل رسالة بتوصل لكل المشتركين.
+- **المقابلة والتقييم في الـ use cases بس**، مش في الـ Playground الحر. وبيتبنوا على الـ model اللي موجود في الـ Build (`core/work.ts`)، مش model جديد:
+  - `Question` بـ `reveal`: سؤال بيكشف requirement مستخبي.
+  - `Requirement` بـ `test(graph)`: بيتشيك على البورد.
+  - `StarRule`: نجوم على الـ requirements وعلى الأسئلة اللي اتسألت.
+- **الـ use cases في الـ Playground والتاسكات في الـ Build حاجتين منفصلين.** كل واحدة ليها قايمتها ومحتواها. اللي مشترك بينهم الأنواع بس (`Question` و `Requirement` و `StarRule`)، وأي تغيير في واحدة مايأثرش على التانية.
+- **الـ Export بيبقى SVG عادي، واحنا اللي بنرسمه.** مفيش library ومفيش PNG. `core/exportSvg.ts` فيها `toSVG(design)`: function خالصة بتاخد الـ design وبترجّع string، وبترسم الـ nodes والوصلات والكلام اللي عليها والإطارات والملاحظات، فينفع نعملها unit tests لوحدها.
+- **البوردات الجديدة بتتحفظ في key جديد** (`sd3:boards`)، و `sd2:playground` بنقراه مرة واحدة بس كـ migration. ده ينفع لأن الـ legacy اتجمّد.
+
+### التاسكات (مرحلة 1)
+
+| # | التاسك | core (logic + unit tests) | UI | e2e |
+|---|---|---|---|---|
+| R1 | **Design schema v1 وقواعد الوصلات و JSON** | `core/schema.ts`: الأنواع (`behavior` لكل node، و `kind` و `protocol` لكل وصلة، والإطارات ومين جواها، والملاحظات، و `visualOnly`)، و `toJSON` و `fromJSON` مع validation، و `migrate()` للبوردات القديمة. و `core/edgeRules.ts`: `ruleFor(from, to)` بترجّع `{ kind, protocol, auto }`. الـ migration بتستخدمها علشان تدي كل وصلة قديمة نوعها | زرارين Export و Import (JSON بس) | export ثم import بيرجّع نفس البورد، والبورد القديمة بتفتح |
+| R2 | **الوصلات** | مفيش جديد: بتستخدم `edgeRules` من R1 | الكلمة الباهتة على الوصلات الـ auto، والـ inspector في الوصلات اللي هي قرار design، و«غيّرها برضه» | الوصلة المعروفة بتاخد نوعها لوحدها، والـ service ↔ external بتفتح الاختيار |
+| R3 | **Advanced** | `core/data.ts`: الـ 6 components وكل واحد بالـ behavior بتاعه (API Gateway، و Web Frontend، و Search Index، و Topic، و Scheduler/Cron، و 3rd-party API). والـ engine: الـ trigger بيولّد حمل في ميعاده، والـ topic بيدي نسخة لكل مشترك، والـ derived store بيتملي من وصلة async، والـ external ليه latency وممكن يقع. والـ custom ينفع يتصرف زي behavior من Advanced | الـ Advanced block في الدرج، و«بيتصرف زي إيه؟» في الـ custom modal، وزرارين في الـ Simulation: «شغّل الـ cron دلوقتي» و«وقّع الـ 3rd party» | إضافة كل واحد، وأرقام الـ simulation عليه |
+| R4 | **«رسم بس» والإطارات اللي بتقول مين جواها** | الـ engine بيعدّي الـ `visualOnly` من غير ما يحسبه، و `ownership(frames, nodes)` بترجّع مين جوه أنهي إطار. الإطارات نفسها موجودة أصلاً (`kind: 'rect'`) | اختيار «رسم بس» على الـ node، وكلمة owns على الإطار | node «رسم بس» مش بتتحسب |
+| R5 | **أكتر من بورد، والنسخ، و SVG** | `core/boards.ts`: قايمة البوردات (جديدة، ونسخة، وتغيير اسم، ومسح)، ولقطات النسخ (بتتحفظ لوحدها كل فترة، أو بنسمّيها)، وكلها فوق إنترفيس الـ `Storage`. و `core/exportSvg.ts`: `toSVG(design)` | شريط الملف، وقايمة البوردات، وكلمة «اتحفظ»، وزرار Export SVG بينزّل الملف | بورد جديدة، والتبديل بين البوردات، والـ reload بيرجّع آخر بورد، والـ SVG بينزل |
+| R6 | **مود تصميم ومود Simulation، والـ minimap** | المود حالة UI بس. مفيش logic جديد | في مود التصميم الـ scoreboard والـ dock بيستخبوا، والـ minimap سطر لوحده | التبديل بين المودين |
+| R7 | **Companion contextual** | `core/hints.ts`: `nextHint(event, seen)` قواعد خالصة، زي البحث عن cron، أو أول derived store، أو أول custom component، أو تاني service من غير إطار | فقاعة يحيى، بنستخدم `Yehia` من الـ Build | الـ hint بيظهر مرة واحدة بس |
+| R8 | **Use case: المقابلة (scripted)** | قايمة الـ use cases بتاعة الـ Playground (منفصلة عن تاسكات الـ Build، وبنفس الأنواع). وإنترفيس `Interviewer`، ونسخته scripted بتختار من الـ `Question` بتاعة الـ use case | درج المقابلة: الحاجات اللي عرفتها كـ chips، والشات، واقتراحات أسئلة | السؤال بيكشف الـ requirement |
+| R9 | **Use case: التقييم (rules و sim)** | إنترفيس `Reviewer`، ونسخته بتحسب الـ score من الـ `StarRule` والـ `Requirement` والـ simulation، وبترجّع أهم 3 ملاحظات | درج التقييم: الـ score، و3 ملاحظات، و«الـ score جاي منين؟» | نفس البورد بتاخد نفس الـ score |
+
+**الترتيب:** R1 الأول، لأن كل حاجة بعده بتقرا الـ schema بتاعه. بعده R2 و R3 و R4، ودول اللي بيخلّوا الأداة تنفع للرسم الحقيقي. وبعدين R5 و R6 و R7. وفي الآخر R8 و R9، ودول محتاجين قايمة الـ use cases بتاعة الكورس.
+
+### مرحلة 2 (بعدين، مش دلوقتي)
+- نسخة AI من `Interviewer`: اليوزر يسأل أي سؤال بكلامه، والـ AI يطابقه على `Question`.
+- جزء الـ AI في `Reviewer`: الشرح والـ tradeoffs.
+- `Storage` والـ auth بتوع منصة Yehia Tech، وننقل الـ components لـ Next.js (القواعد اللي فوق).
