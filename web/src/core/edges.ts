@@ -21,7 +21,8 @@ export interface EdgeInfo extends EdgeRule {
   overridden: boolean;
   /** What the rule says for this pair. */
   rule: EdgeRule;
-  /** The label on the arrow: `SQL` when auto, `HTTP API · sync` when chosen or a decision. */
+  /** The label on the arrow: `Enqueue` when auto, `HTTP API · sync` when chosen or a decision, empty when obvious
+   *  (an auto SQL / Cache arrow: the protocol is still kept, the board just shows no word). */
   label: string;
 }
 
@@ -36,7 +37,7 @@ export function edgeInfo(e: EdgeLike, fromType: string, toType: string, comp: Co
   const decision = !rule.auto;
   const r: EdgeRule = chosen(e) ? { kind: e.kind, protocol: e.protocol, auto: false } : rule;
   const overridden = !decision && chosen(e) && (e.kind !== rule.kind || e.protocol !== rule.protocol);
-  return { ...r, decision, overridden, rule, label: labelOf(r) };
+  return { ...r, decision, overridden, rule, label: r.auto && rule.quiet ? '' : labelOf(r) };
 }
 
 /** What the inspector offers: the decision protocols, plus (for an auto pair) what the rule says, first. */

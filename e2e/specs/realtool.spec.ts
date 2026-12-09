@@ -124,18 +124,20 @@ test.describe('Real tool: arrows (R2)', () => {
   test('a known pair gets its kind on its own (faded label), and «غيّرها برضه» opens the choices', async ({ pg, page }) => {
     await pg.open();
     await pg.loadUseCase('blog');
-    const sql = page.locator('[data-testid="edge-label"][data-from="a1"][data-to="d1"]');
-    await expect(sql).toHaveText('SQL');
-    await expect(sql).toHaveClass(/auto/);
-    await sql.click();
+    // App → Database is obvious: no word on it
+    await expect(page.locator('[data-testid="edge-label"][data-from="a1"][data-to="d1"]')).toHaveCount(0);
+    const https = page.locator('[data-testid="edge-label"][data-to="a1"]');
+    await expect(https).toHaveText('HTTPS');
+    await expect(https).toHaveClass(/auto/);
+    await https.click();
     const insp = page.getByTestId('edge-inspector');
     await expect(insp).toBeVisible();
     await expect(page.getByTestId('edge-choice')).toHaveCount(0);
     await page.getByTestId('edge-override').click();
     await page.locator('[data-testid="edge-choice"][data-protocol="gRPC"]').click();
-    await expect(sql).toHaveText('gRPC · sync');
+    await expect(https).toHaveText('gRPC · sync');
     await page.getByTestId('edge-reset').click();
-    await expect(sql).toHaveText('SQL');
+    await expect(https).toHaveText('HTTPS');
     await page.keyboard.press('Escape');
     await expect(insp).toHaveCount(0);
   });
@@ -162,7 +164,7 @@ test.describe('Real tool: arrows (R2)', () => {
   test('clicking the arrow\'s word opens the inspector; clicking the line itself deletes the arrow', async ({ pg, page }) => {
     await pg.open();
     await pg.loadUseCase('blog');
-    await page.locator('[data-testid="edge-label"][data-to="d1"]').click();
+    await page.locator('[data-testid="edge-label"][data-to="a1"]').click();
     await expect(page.getByTestId('edge-inspector')).toBeVisible();
     await expect(pg.edges).toHaveCount(2);
     await page.keyboard.press('Escape');
@@ -189,7 +191,7 @@ test.describe('Real tool: arrows (R2)', () => {
     await pg.open();
     await pg.loadUseCase('blog');
     await expect(pg.edges).toHaveCount(2);
-    await page.locator('[data-testid="edge-label"][data-to="d1"]').click();
+    await page.locator('[data-testid="edge-label"][data-to="a1"]').click();
     await page.getByTestId('edge-delete').click();
     await expect(pg.edges).toHaveCount(1);
     await page.keyboard.press('Control+z');

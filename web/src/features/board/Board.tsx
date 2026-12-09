@@ -199,6 +199,7 @@ function EdgeLabels({ ctrl }: { ctrl: BoardController }) {
         const at = ctrl.labelAt[key]
         if (!at) return null
         const info = ctrl.infoOf(e)
+        if (!info.label) return null // obvious (App → Database / Cache): no word, the line says it
         return (
           <button
             key={key}

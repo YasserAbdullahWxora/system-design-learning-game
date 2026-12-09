@@ -33,6 +33,8 @@ export interface EdgeRule {
   auto: boolean;
   /** A short note for the inspector when the arrow is unusual (e.g. a cache calling the database). */
   note?: string;
+  /** The word is obvious (an app server talking SQL to the database, or to the cache): no word on the arrow. */
+  quiet?: boolean;
 }
 
 export const EDGE_KINDS: readonly EdgeKind[] = ['sync', 'async', 'replication'];
@@ -73,8 +75,8 @@ const rule = (kind: EdgeKind, protocol: string): EdgeRule => ({ kind, protocol, 
 
 /** What a caller (service or worker) uses to reach each kind of data / async component. */
 const FROM_CALLER: Partial<Record<Behavior, EdgeRule>> = {
-  store: rule('sync', 'SQL'),
-  cache: rule('sync', 'Cache'),
+  store: { ...rule('sync', 'SQL'), quiet: true },
+  cache: { ...rule('sync', 'Cache'), quiet: true },
   blob: rule('sync', 'Object API'),
   queue: rule('async', 'Enqueue'),
   topic: rule('async', 'Publish'),
