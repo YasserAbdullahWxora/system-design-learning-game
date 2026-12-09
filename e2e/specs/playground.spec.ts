@@ -1,5 +1,6 @@
 import { test, expect } from '../support/fixtures';
 import { COMPONENTS } from '../support/usecases';
+import { target } from '../support/targets';
 
 test.describe('Playground: board and library', () => {
   test('opens with an empty board that only has the user (client)', async ({ pg }) => {
@@ -112,6 +113,20 @@ test.describe('Playground: simulation', () => {
     await pg.live.click();
     await expect(pg.live).toContainText('شغّل');
     await expect(pg.chaos).toBeDisabled();
+  });
+
+  test('a legend explains the traffic colors only while it runs', async ({ pg }) => {
+    test.skip(target.name !== 'react', 'the legend is new in the React version');
+    await pg.loadUseCase('shortener');
+    await expect(pg.legend).toHaveCount(0);
+    await pg.live.click();
+    await expect(pg.legend).toBeVisible();
+    for (const kind of ['read', 'write', 'static', 'upload', 'hit', 'fail']) {
+      await expect(pg.legend.locator(`[data-kind="${kind}"]`)).toBeVisible();
+    }
+    await expect(pg.legend).toContainText('اتخدم من الكاش');
+    await pg.live.click();
+    await expect(pg.legend).toHaveCount(0);
   });
 });
 

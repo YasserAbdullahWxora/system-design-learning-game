@@ -18,6 +18,8 @@ export class PlaygroundPage {
   readonly useCases: Locator;
   readonly live: Locator;
   readonly chaos: Locator;
+  /** the dot/ring color legend above the dock while traffic runs (React only) */
+  readonly legend: Locator;
   readonly clear: Locator;
   readonly sim: Locator;
   readonly simToggle: Locator;
@@ -42,6 +44,7 @@ export class PlaygroundPage {
     this.useCases = id('pg-usecase');
     this.live = id('pg-live');
     this.chaos = id('pg-chaos');
+    this.legend = id('pg-legend');
     this.clear = id('pg-clear');
     this.sim = id('pg-sim');
     this.simToggle = id('pg-sim-toggle');
