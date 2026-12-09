@@ -10,8 +10,8 @@
  * .snote[data-nid], .edge-hit[data-i]...), exactly like the legacy board, so behavior and CSS stay identical.
  */
 import type { Evaluation, Analysis, Graph, Traffic } from '@/core'
-import { tidyLayout } from '@/core'
-import { CARD, TILE, ZOOM_MAX, ZOOM_MIN, center, clamp, edgePaths, resizeBox, snap, type Corner, type EdgePaths, type Size } from './geometry'
+import { chooseEdge, edgeInfo, edgeToSave, resetEdge, tidyLayout, type EdgeChoice } from '@/core'
+import { CARD, TILE, ZOOM_MAX, ZOOM_MIN, center, clamp, edgePaths, labelPoint, resizeBox, snap, type Corner, type EdgePaths, type Size } from './geometry'
 import { sfx } from './legacyHelpers'
 import { LiveTraffic } from './liveTraffic'
 import { registry } from './registry'
@@ -121,6 +121,10 @@ export class BoardController implements BoardApi {
   /** components added since the last full load: they pop in */
   popped = new Set<string>()
   routes: Record<string, [number, number][]> = {}
+  /** Arrow labels (cards boards): key `from>to` → where the label sits */
+  labelAt: Record<string, { x: number; y: number; along: 'h' | 'v' }> = {}
+  /** The selected arrow (`from>to`), whose inspector is open (Playground only) */
+  selEdge: string | null = null
   edgeList: EdgePaths[] = []
 
   /* ---------- DOM (set by <Board> on mount) ---------- */
@@ -170,6 +174,9 @@ export class BoardController implements BoardApi {
     const { paths, routes } = edgePaths(this.nodes, this.edges, this.size, this.cards)
     this.edgeList = paths
     this.routes = routes
+    this.labelAt = {}
+    if (this.cards) for (const k in routes) this.labelAt[k] = labelPoint(routes[k])
+    if (this.selEdge && !this.edgeByKey(this.selEdge)) this.selEdge = null
   }
   /** The model changed shape (nodes/edges moved, added, removed): re-route and re-render. */
   private redraw() {
@@ -265,7 +272,7 @@ export class BoardController implements BoardApi {
   getGraph(): Graph {
     return {
       nodes: this.nodes.map((n) => ({ id: n.id, type: n.type, x: n.x, y: n.y })),
-      edges: this.edges.map((e) => ({ from: e.from, to: e.to })),
+      edges: this.edges.map(edgeToSave),
       stickies: this.stickies.map(stickyShape),
       traffic: this.traffic,
       farMs: this.farMs,
@@ -401,6 +408,33 @@ export class BoardController implements BoardApi {
     this.changed()
     return true
   }
+  /* ---------- arrows: kind and protocol (R2, core/edges.ts decides) ---------- */
+  /** Arrows can be selected and inspected (the Playground); elsewhere a click on an arrow removes it. */
+  get inspectsEdges() { return this.cards && this.tools === 'full' && this.mode === 'edit' }
+  edgeByKey(key: string) { return this.edges.find((e) => e.from + '>' + e.to === key) }
+  /** The connection an arrow shows: the student's choice, else the rule for its two components. */
+  infoOf(e: BoardEdge) {
+    return edgeInfo(e, this.nodeById(e.from)?.type || '', this.nodeById(e.to)?.type || '', registry.comp)
+  }
+  selectEdge(key: string | null) {
+    if (key === this.selEdge) return
+    if (key) this.setSelection([], [])
+    this.selEdge = key
+    this.emit()
+  }
+  /** Save the student's choice on an arrow (null = back to what the rule says). One undo step. */
+  setEdgeChoice(key: string, c: EdgeChoice | null) {
+    const i = this.edges.findIndex((e) => e.from + '>' + e.to === key)
+    if (i < 0 || this.running) return
+    this.edges[i] = c ? chooseEdge(this.edges[i], c) : resetEdge(this.edges[i])
+    sfx('click')
+    this.redraw()
+    this.changed()
+  }
+  deleteEdge(key: string) {
+    const i = this.edges.findIndex((e) => e.from + '>' + e.to === key)
+    if (i >= 0) this.removeEdge(i)
+  }
   private removeEdge(i: number) {
     this.edges.splice(i, 1)
     sfx('cut')
@@ -422,7 +456,7 @@ export class BoardController implements BoardApi {
   private snapshot() {
     return JSON.stringify({
       nodes: this.nodes.map((n) => ({ id: n.id, type: n.type, x: n.x, y: n.y })),
-      edges: this.edges.map((e) => ({ from: e.from, to: e.to })),
+      edges: this.edges.map(edgeToSave),
       stickies: this.stickies.map(stickyShape),
     })
   }
@@ -472,6 +506,7 @@ export class BoardController implements BoardApi {
   setSelection(nids: string[], sids: string[]) {
     this.selN = new Set((nids || []).filter((id) => this.nodeById(id)))
     this.selS = new Set((sids || []).filter((id) => this.stickies.some((t) => t.id === id)))
+    if (this.selN.size || this.selS.size) this.selEdge = null
     this.emit()
     const one = this.selected
     this.opts.onSelect?.(one ? this.nodeById(one) ?? null : null)
@@ -488,7 +523,7 @@ export class BoardController implements BoardApi {
       return c
     })
     // keep the links between the copied components
-    const ne = this.edges.filter((e) => map[e.from] && map[e.to]).map((e) => ({ from: map[e.from], to: map[e.to] }))
+    const ne = this.edges.filter((e) => map[e.from] && map[e.to]).map((e) => ({ ...edgeToSave(e), from: map[e.from], to: map[e.to] }))
     const ns = this.stickies.filter((t) => this.selS.has(t.id)).map((t) => ({ ...t, x: t.x + 30, y: t.y + 30 }))
     ns.forEach((t) => { t.id = this.newNoteId(); this.stickies.push(t) })
     if (!nn.length && !ns.length) return
@@ -703,6 +738,7 @@ export class BoardController implements BoardApi {
       this.cancelLink()
       this.toggleKeys(false)
       if (full && this.tool !== 'select') this.setTool('select')
+      else if (this.selEdge) this.selectEdge(null)
       else if (this.selCount()) this.setSelection([], [])
       return
     }
@@ -710,6 +746,7 @@ export class BoardController implements BoardApi {
     if (mod && !e.altKey && e.code === 'KeyZ') { e.preventDefault(); if (e.shiftKey) this.redo(); else this.undo(); return }
     if (mod && !e.altKey && e.code === 'KeyY') { e.preventDefault(); this.redo(); return }
     if (full && mod && e.code === 'KeyD') { e.preventDefault(); this.duplicate(); return }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && this.selEdge) { e.preventDefault(); this.deleteEdge(this.selEdge); return }
     if ((e.key === 'Delete' || e.key === 'Backspace') && this.selCount()) { e.preventDefault(); this.deleteSelected(); return }
     if (full && mod && e.code === 'KeyA') { e.preventDefault(); this.selectAll(); return }
     if (full && (e.code === 'Equal' || e.code === 'NumpadAdd')) { e.preventDefault(); this.zoomAt(this.z * 1.2); return }
@@ -767,7 +804,10 @@ export class BoardController implements BoardApi {
   }
   private onPointerDown(e: PointerEvent) {
     const t = e.target
-    if (closest(t, '.btools, .tbox, .zbox, .kbd-panel')) return
+    if (closest(t, '.btools, .tbox, .zbox, .kbd-panel, .einsp')) return
+    // anything but an arrow (or its label) closes the arrow inspector
+    const onEdge = closest(t, '.edge-hit, .elab')
+    if (!onEdge && this.selEdge) this.selectEdge(null)
     if (closest(t, '.snote.editing')) return
     if (e.button === 1 || (e.button === 0 && (this.tool === 'hand' || this.space))) return this.beginPan(e)
     if (e.button !== 0 || this.running) return
@@ -790,8 +830,12 @@ export class BoardController implements BoardApi {
       this.cancelLink()
       return this.beginMove(e, null, noteEl.dataset.nid!)
     }
-    const hit = closest(t, '.edge-hit')
-    if (hit) return this.removeEdge(parseInt(hit.dataset.i!, 10))
+    const hit = closest(t, '.edge-hit, .elab')
+    if (hit) {
+      const e = this.edges[parseInt(hit.dataset.i!, 10)]
+      if (!this.inspectsEdges || !e) return this.removeEdge(parseInt(hit.dataset.i!, 10))
+      return this.selectEdge(e.from + '>' + e.to)
+    }
     if (closest(t, '.del') && nodeEl) return this.removeNode(nodeEl.dataset.id!)
     if (closest(t, '.port') && nodeEl) return this.beginLink(nodeEl.dataset.id!, e)
     if (this.linkFrom) {

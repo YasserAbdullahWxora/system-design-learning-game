@@ -9,7 +9,8 @@
  *   toJSON / fromJSON the file
  */
 import { BUILTIN_COMP, CATS } from './data.ts';
-import { EDGE_KINDS, ruleFor, type EdgeKind } from './edgeRules.ts';
+import { EDGE_KINDS, type EdgeKind } from './edgeRules.ts';
+import { edgeInfo } from './edges.ts';
 import type { ComponentCatalog, CustomComponent } from './types.ts';
 
 export const DESIGN_SCHEMA = 'sd-design';
@@ -71,13 +72,10 @@ const num = (v: unknown, d = 0) => (isNum(v) ? v : d);
 
 /* ---------- board ↔ design ---------- */
 
-/** Fill in an arrow's kind: a saved choice stays, everything else follows the rule for the two component types. */
+/** Fill in an arrow's kind: a saved choice stays, everything else follows the rule (core/edges.ts decides). */
 function edgeOf(e: BoardLike['edges'][number], types: Map<string, string>, comp: ComponentCatalog): DesignEdge {
-  const rule = ruleFor(types.get(e.from) || '', types.get(e.to) || '', comp);
-  if (e.auto === false && e.kind && EDGE_KINDS.includes(e.kind) && e.protocol) {
-    return { from: e.from, to: e.to, kind: e.kind, protocol: e.protocol, auto: false };
-  }
-  return { from: e.from, to: e.to, ...rule };
+  const i = edgeInfo(e, types.get(e.from) || '', types.get(e.to) || '', comp);
+  return { from: e.from, to: e.to, kind: i.kind, protocol: i.protocol, auto: i.auto };
 }
 
 /**

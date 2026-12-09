@@ -117,3 +117,56 @@ test.describe('Real tool: live cards, hover card, tidy', () => {
     await expect.poll(xs).toEqual(before);
   });
 });
+
+test.describe('Real tool: arrows (R2)', () => {
+  test.skip(target.name !== 'react', 'the real-tool features are React only');
+
+  test('a known pair gets its kind on its own (faded label), and «غيّرها برضه» opens the choices', async ({ pg, page }) => {
+    await pg.open();
+    await pg.loadUseCase('blog');
+    const sql = page.locator('[data-testid="edge-label"][data-from="a1"][data-to="d1"]');
+    await expect(sql).toHaveText('SQL');
+    await expect(sql).toHaveClass(/auto/);
+    await sql.click();
+    const insp = page.getByTestId('edge-inspector');
+    await expect(insp).toBeVisible();
+    await expect(page.getByTestId('edge-choice')).toHaveCount(0);
+    await page.getByTestId('edge-override').click();
+    await page.locator('[data-testid="edge-choice"][data-protocol="gRPC"]').click();
+    await expect(sql).toHaveText('gRPC · sync');
+    await page.getByTestId('edge-reset').click();
+    await expect(sql).toHaveText('SQL');
+    await page.keyboard.press('Escape');
+    await expect(insp).toHaveCount(0);
+  });
+
+  test('service ↔ service is a decision: starts as HTTP API · sync, the choice survives a reload and goes in the export', async ({ pg, page }) => {
+    await pg.open();
+    await pg.addComponent('app');
+    await pg.addComponent('app');
+    await pg.connect(pg.node('app').nth(0), pg.node('app').nth(1));
+    const label = page.getByTestId('edge-label');
+    await expect(label).toHaveText('HTTP API · sync');
+    await label.click();
+    await expect(page.getByTestId('edge-choice')).toHaveCount(4); // the choices show right away
+    await page.locator('[data-testid="edge-choice"][data-protocol="Event"]').click();
+    await expect(label).toHaveText('Event · async');
+
+    await page.reload();
+    await expect(page.getByTestId('edge-label')).toHaveText('Event · async');
+    const [download] = await Promise.all([page.waitForEvent('download'), pg.exportJson.click()]);
+    const file = JSON.parse(await readFile(await download.path(), 'utf8'));
+    expect(file.edges).toContainEqual(expect.objectContaining({ kind: 'async', protocol: 'Event', auto: false }));
+  });
+
+  test('the inspector deletes an arrow; Ctrl+Z brings it back', async ({ pg, page }) => {
+    await pg.open();
+    await pg.loadUseCase('blog');
+    await expect(pg.edges).toHaveCount(2);
+    await page.locator('[data-testid="edge-label"][data-to="d1"]').click();
+    await page.getByTestId('edge-delete').click();
+    await expect(pg.edges).toHaveCount(1);
+    await page.keyboard.press('Control+z');
+    await expect(pg.edges).toHaveCount(2);
+  });
+});

@@ -48,3 +48,34 @@
 .ctip-tx b { font-weight: 900; font-size: .9rem; }
 .ctip-en { font-family: var(--font-mono); font-size: .66rem; font-weight: 700; color: hsl(var(--muted-foreground)); }
 .ctip-desc { margin-top: .15rem; }
+
+/* ---------- arrow labels (R2): faded when the system picked it, solid when it is a decision or a choice ---------- */
+.board .elab { position: absolute; z-index: 2; transform: translate(-50%, -50%); padding: 0 .3rem; border: 0; border-radius: 5px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font-mono); font-size: .58rem; font-weight: 700; line-height: 1.5; white-space: nowrap; direction: ltr; cursor: pointer; pointer-events: auto; }
+.board .elab.auto { opacity: .5; }
+.board .elab.auto:hover { opacity: .9; }
+.board .elab.chosen { border: 1.5px solid #000; background: hsl(var(--card)); font-weight: 800; box-shadow: 0 2px 0 #000; }
+.board .elab.sel { opacity: 1; outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
+.board.running .elab { pointer-events: none; }
+.board.tidying .elab { opacity: 0; }
+
+/* ---------- arrow inspector ---------- */
+.einsp { position: absolute; z-index: 60; transform: translate(-50%, 16px); width: 280px; display: grid; gap: .5rem; padding: .65rem .75rem; background: hsl(var(--card)); color: hsl(var(--card-foreground)); border: 2px solid #000; border-radius: 10px; box-shadow: 0 4px 0 #000; font-size: .82rem; line-height: 1.55; direction: rtl; cursor: default; }
+.einsp .ei-head { display: flex; align-items: center; gap: .35rem; padding-inline-end: 1.5rem; font-size: .84rem; }
+.einsp .ei-head b { font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.einsp .ei-arrow { color: hsl(var(--muted-foreground)); }
+.einsp .ei-x { position: absolute; top: .45rem; left: .45rem; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.einsp .ei-x:hover { background: hsl(var(--muted)); }
+.einsp .ei-auto { display: grid; gap: .3rem; justify-items: start; }
+.einsp .ei-now { font-family: var(--font-mono); font-size: .78rem; font-weight: 800; border: 1.5px solid #000; border-radius: 6px; padding: 0 .4rem; direction: ltr; }
+.einsp .ei-why, .einsp .ei-hint, .einsp .ei-q { margin: 0; color: hsl(var(--muted-foreground)); font-size: .78rem; }
+.einsp .ei-q { color: hsl(var(--foreground)); font-weight: 800; }
+.einsp .ei-opts { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
+.einsp .ei-opt { display: flex; align-items: center; justify-content: space-between; gap: .3rem; padding: .3rem .45rem; border: 2px solid #000; border-radius: 8px; background: hsl(var(--card)); color: inherit; cursor: pointer; direction: ltr; }
+.einsp .ei-opt b { font-size: .74rem; font-weight: 900; }
+.einsp .ei-opt:hover { background: hsl(var(--muted)); }
+.einsp .ei-opt.on { background: hsl(var(--accent)); box-shadow: 0 2px 0 #000; }
+.einsp .ei-kind { font-family: var(--font-mono); font-size: .6rem; font-weight: 800; padding: 0 .3rem; border-radius: 4px; background: hsl(var(--foreground) / .08); }
+.einsp .ei-kind.k-async { background: hsl(78 78% 66% / .7); }
+.einsp .ei-link { justify-self: start; padding: 0; border: 0; background: none; color: hsl(var(--primary)); font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }
+.einsp .ei-del { justify-self: start; display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .5rem; border: 1.5px solid hsl(var(--destructive)); border-radius: 6px; background: none; color: hsl(var(--destructive)); font: inherit; font-size: .76rem; font-weight: 800; cursor: pointer; }
+.einsp .ei-del:hover { background: hsl(var(--destructive) / .1); }
