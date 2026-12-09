@@ -1,3 +1,12 @@
 /* The legacy stylesheet (@legacy/css/styles.css) carries the design tokens and every component style for now;
    it gets split into CSS Modules per component later (docs/plan-react-migration.md). Only React-only rules here. */
 .not-ported { max-width: 640px; margin: 4rem auto; padding: 0 1rem; line-height: 1.8; }
+
+/* live traffic legend: floats above the dock while traffic runs (what the dots and rings on the board mean) */
+.pg-dock .t-legend { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: .35rem .7rem; flex-wrap: wrap; justify-content: center; width: max-content; max-width: min(100vw - 24px, 720px); padding: .4rem .75rem; background: hsl(var(--card)); color: hsl(var(--card-foreground)); border: 2px solid #000; border-radius: 10px; box-shadow: 0 3px 0 #000; font-size: .8rem; font-weight: 800; line-height: 1.2; white-space: nowrap; pointer-events: auto; }
+.t-legend .lg-h { font-weight: 900; color: hsl(var(--muted-foreground)); }
+.t-legend .lg-i { display: inline-flex; align-items: center; gap: .3rem; cursor: help; }
+.t-legend .lg-sep { width: 2px; height: 16px; background: hsl(var(--foreground) / .15); }
+.t-legend .lg-dot { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid hsl(0 0% 6%); box-sizing: border-box; flex: none; }
+.t-legend .lg-ring { width: 13px; height: 13px; border-radius: 50%; border: 2px solid; box-sizing: border-box; flex: none; }
+.t-legend .lg-ring.bold { border-width: 3px; }

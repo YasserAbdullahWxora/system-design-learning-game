@@ -8,6 +8,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { analyze, chaosVictim, evaluate, type Evaluation, type Graph, type TrafficType } from '@/core'
 import { Icon } from '@/features/board/Icon'
+import { RING_COLOR_VAR, TRAFFIC_COLOR_VAR } from '@/features/board/liveTraffic'
 import { registry } from '@/features/board/registry'
 import { sfx } from '@/features/board/legacyHelpers'
 import type { BoardApi } from '@/features/board/types'
@@ -268,6 +269,7 @@ export function SimPanel({ board, design, sim, setSim, open, setOpen, scoreRef, 
       </aside>
 
       <div className="pg-dock fl" ref={dockRef}>
+        {live && <TrafficLegend />}
         <button className={'pbtn big ' + (live ? 'danger' : 'accent')} id="pg-live" data-testid="pg-live" onClick={toggleLive}>
           <Icon name={live ? 'stop' : 'play'} size={18} />
           <span>{live ? 'وقّف الـ traffic' : 'شغّل الـ traffic'}</span>
@@ -288,6 +290,41 @@ export function SimPanel({ board, design, sim, setSim, open, setOpen, scoreRef, 
         </button>
       </div>
     </>
+  )
+}
+
+/** What a hover on each legend entry says (the dots are kinds of request, the rings are how a request ended). */
+const LEGEND_HINT: Record<TrafficType | 'hit' | 'fail', string> = {
+  read: 'طلب بيقرا داتا، زي حد بيفتح صفحة منتج. بيعدّي على الكاش الأول، ولو مش لاقيه يكمّل للداتابيز',
+  write: 'طلب بيكتب داتا، زي أوردر أو تعديل. لازم يوصل للداتابيز، والكاش مش بيشيله',
+  static: 'صور و CSS و JS. الـ CDN بيخدمها من غير ما توصل للسيرفرات',
+  upload: 'شغل تقيل زي رفع فيديو. بيروح للـ Queue، والـ Worker يخلّصه في الخلفية',
+  hit: 'الطلب لقى اللي عايزه في الكاش (CDN أو Redis) ورجع من غير ما يكمّل لجوه',
+  fail: 'الطلب فشل: الـ component واقع أو مضغوط، أو مفيش طريق يكمّل منه',
+}
+
+/* While traffic runs: what the dot colors and the rings on the board mean. */
+function TrafficLegend() {
+  return (
+    <div className="t-legend" data-testid="pg-legend">
+      <span className="lg-h">الكور</span>
+      {TR.map(([t, label]) => (
+        <span key={t} className="lg-i" title={LEGEND_HINT[t]} data-kind={t}>
+          <i className="lg-dot" style={{ background: `hsl(var(${TRAFFIC_COLOR_VAR[t]}))` }} />
+          {label}
+        </span>
+      ))}
+      <span className="lg-sep" />
+      <span className="lg-h">الدواير</span>
+      <span className="lg-i" title={LEGEND_HINT.hit} data-kind="hit">
+        <i className="lg-ring bold" style={{ borderColor: `hsl(var(${RING_COLOR_VAR.hit}))` }} />
+        اتخدم من الكاش
+      </span>
+      <span className="lg-i" title={LEGEND_HINT.fail} data-kind="fail">
+        <i className="lg-ring" style={{ borderColor: `hsl(var(${RING_COLOR_VAR.fail}))` }} />
+        فشل
+      </span>
+    </div>
   )
 }
 

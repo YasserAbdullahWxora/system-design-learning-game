@@ -224,8 +224,6 @@ export const taskById = (id: string | undefined) => TASKS.find((t) => t.id === i
 
 /* ---------- the sprint board ---------- */
 export type Status = 'backlog' | 'todo' | 'doing' | 'done'
-export const STORY_POINTS: Record<Task['diff'], number> = { 1: 1, 2: 3, 3: 5 }
-export const PRIORITY: Record<Task['diff'], [string, string]> = { 1: ['low', 'Low'], 2: ['med', 'Medium'], 3: ['high', 'High'] }
 
 /**
  * Backlog = its lesson isn't done yet · To do = open, untouched · In progress = you asked or drew something ·

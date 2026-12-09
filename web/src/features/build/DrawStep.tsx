@@ -191,7 +191,7 @@ export function DrawStep({ t, w, store, typing }: { t: Task; w: Work; store: Bui
                   {help.label}
                 </button>
               )}
-              <button className="bx-btn ghost" onClick={dismiss} data-testid="build-help-dismiss">
+              <button className="bx-btn" onClick={dismiss} data-testid="build-help-dismiss">
                 {help.label ? 'لا، سيبني أحاول' : 'تمام'}
               </button>
             </div>

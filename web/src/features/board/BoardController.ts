@@ -228,7 +228,9 @@ export class BoardController implements BoardApi {
   }
   sizeCanvas() {
     if (!this.el || !this.canvas) return
-    const dpr = window.devicePixelRatio || 1
+    // the traffic canvas covers the whole board and is cleared every frame: past 1.5x the extra pixels cost more
+    // than they show on small round dots
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1)
     const w = this.el.clientWidth, h = this.el.clientHeight
     if (!w || !h) return
     this.canvas.width = w * dpr
