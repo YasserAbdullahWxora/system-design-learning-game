@@ -74,6 +74,7 @@ export class BoardController implements BoardApi {
   readonly mode: 'edit' | 'mini'
   readonly tools: 'full' | 'basic'
   readonly cards: boolean
+  readonly tips: boolean
   readonly wheelPan: boolean
   readonly emptyText: string
   readonly size: Size
@@ -149,6 +150,7 @@ export class BoardController implements BoardApi {
     this.mode = opts.mode || 'edit'
     this.tools = opts.tools || 'basic'
     this.cards = !!opts.cards
+    this.tips = opts.tips !== false
     this.wheelPan = !!opts.wheelPan
     this.emptyText = opts.emptyText || ''
     this.size = this.cards ? CARD : TILE
@@ -700,7 +702,7 @@ export class BoardController implements BoardApi {
 
   /* ---------- metrics on the components ---------- */
   /** Paint the analysis (util bars, SPOF and warning marks). */
-  paint(m: Evaluation) {
+  paint(m: Evaluation | null) {
     this.analysis = m
     this.emit()
   }

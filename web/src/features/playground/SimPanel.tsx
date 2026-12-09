@@ -1,20 +1,20 @@
 /*
  * The Playground simulation (docs/plan-react-migration.md, step 4), ported from legacy/js/playground.js:
- *   scoreboard (top-left): the key numbers + verdict; it expands into the notes and the monthly cost.
- *   dock (bottom): run live traffic, the load (req/s + usage mix + advanced: peak, distance, per kind), Chaos, and
+ *   side panel (top-left, only while live traffic runs): the verdict, the key numbers, and the notes.
+ *   dock (bottom): run live traffic, Chaos, and
  *   for the Advanced block (R3): «شغّل الـ cron دلوقتي» and «وقّع الـ 3rd party», shown when the board has one.
- * The analysis is recomputed whenever the board changes (`rev`) or the load settings change; it paints the board
- * (utilization colors, numbered pins on problem components) and feeds the live simulation.
+ * The analysis is recomputed whenever the board changes or the load changes (a use case or a saved board brings its
+ * own load). While traffic is off the board stays clean; while it runs the analysis paints it (utilization colors,
+ * numbered pins on problem components) and feeds the live simulation.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { CRON_BURST, analyze, chaosVictim, evaluate, simGraph, type Evaluation, type Graph, type TrafficType } from '@/core'
 import { Icon } from '@/features/board/Icon'
 import { RING_COLOR_VAR, TRAFFIC_COLOR_VAR } from '@/features/board/liveTraffic'
 import { registry } from '@/features/board/registry'
 import { sfx } from '@/features/board/legacyHelpers'
 import type { BoardApi } from '@/features/board/types'
-import { DOMAIN_USD_YEAR, fmt, money, monthly } from './pricing'
-import { FAR, MIXES, SPIKES, TR, rpsNow, sumTraffic, vOf, withLoad, withMix, type MixId, type SimSettings } from './traffic'
+import { TR, type SimSettings } from './traffic'
 import { toast } from './toast'
 
 type Tone = 'good' | 'warn' | 'bad'
@@ -33,17 +33,16 @@ type Props = {
   /** the board's design, a fresh object on every board change */
   design: Graph | null
   sim: SimSettings
-  setSim: (s: SimSettings) => void
-  /** the scoreboard is expanded (notes + cost); the shell carries `sim-open` */
+  /** the notes in the side panel are open; the shell carries `sim-open` */
   open: boolean
   setOpen: (open: boolean) => void
   /** measured by the Playground layout (fit padding, tools position) */
-  scoreRef?: Ref<HTMLDivElement>
-  headRef?: Ref<HTMLButtonElement>
+  scoreRef?: Ref<HTMLElement>
   dockRef?: Ref<HTMLDivElement>
 }
 
-export function SimPanel({ board, design, sim, setSim, open, setOpen, scoreRef, headRef, dockRef }: Props) {
+export function SimPanel({ board, design, sim, open, setOpen, scoreRef, dockRef }: Props) {
+  // live traffic runs; the side panel only shows then
   const [live, setLive] = useState(false)
   const scn = useRef<Scenario>(CALM)
   // the scenario as the buttons show it, and the design it was set on (a board edit brings everything back)
@@ -58,7 +57,7 @@ export function SimPanel({ board, design, sim, setSim, open, setOpen, scoreRef, 
   const warnsRef = useRef<HTMLDivElement>(null)
 
   // the graph the engine sees: the board's design with the panel's load, without the «رسم بس» components (R4),
-  // so they count nowhere here either (cost, the cron / 3rd-party buttons, "build a design first")
+  // so they count nowhere here either (the cron / 3rd-party buttons, "build a design first")
   const G = useMemo<Graph | null>(() => (design ? simGraph({ ...design, traffic: sim.traffic, farMs: sim.farMs }) : null), [design, sim.traffic, sim.farMs])
   const m = useMemo<Evaluation | null>(() => (G ? evaluate(G, { goals: [], stars: [], spike: sim.spike }, registry.comp) : null), [G, sim.spike])
   const real = !!G && !!m && G.nodes.length > 1 && m.base.success > 0.01
@@ -85,18 +84,24 @@ export function SimPanel({ board, design, sim, setSim, open, setOpen, scoreRef, 
   }, [design])
   useEffect(() => () => clearTimeout(cronT.current), [])
 
-  /* paint the board: utilization, pins on the problem components, and the live scenario */
+  /* paint the board while traffic runs: utilization, pins on the problem components, and the live scenario;
+     with traffic off the board stays clean */
   useEffect(() => {
     if (!board || !G || !m) return
+    if (!live) {
+      board.setPins({})
+      board.paint(null)
+      return
+    }
     const pins: Record<string, { n: number; sev: string }> = {}
     warns.forEach((x) => {
       if (x.sev !== 'info') (x.ids || []).forEach((id) => (pins[id] ??= { n: x.n, sev: x.sev === 'bad' ? 'bad' : 'warn' }))
     })
     board.setPins(real ? pins : {})
     board.paint(m)
-    if (liveRef.current) board.setScenario(scenarioAn())
+    board.setScenario(scenarioAn())
     // eslint-disable-next-line react-hooks/exhaustive-deps -- scenarioAn reads G and sim.spike, both listed
-  }, [board, G, m, warns, real, sim.spike])
+  }, [board, G, m, warns, real, sim.spike, live])
 
   /* a pin on a component opens the notes on its line (capture: the board must not start a drag) */
   useEffect(() => {
@@ -158,7 +163,6 @@ export function SimPanel({ board, design, sim, setSim, open, setOpen, scoreRef, 
       board.startLive(analyze(G, { mult: sim.spike }, registry.comp))
     } else {
       board.stopLive()
-      board.paint(m)
     }
     setLive(!live)
   }
@@ -205,127 +209,90 @@ export function SimPanel({ board, design, sim, setSim, open, setOpen, scoreRef, 
     toast('الـ 3rd-party API وقع. اللي مستنيه في كل طلب هيقع معاه.', 'bad')
   }
 
-  /* ---------- scoreboard ---------- */
+  /* ---------- side panel ---------- */
   const comp = registry.comp
   const p = m?.peak
   const bn = p && p.bottleneck && p.util[p.bottleneck] > 1.02 ? board?.nodeById(p.bottleneck) : undefined
   const bnLabel = bn ? comp[bn.type].label : ''
-  const bill = G ? monthly(G, comp) : { rows: [], total: DOMAIN_USD_YEAR / 12 }
-  const per1m = bill.total / (((sumTraffic(sim.traffic) || 1) * 2592000) / 1e6)
   const probs = warns.filter((x) => x.sev !== 'info').length
   const okP = !!p && p.success >= 0.97 && p.maxUtil <= 1.02
   const mid = !!p && p.success >= 0.8
-
-  const pm = (label: string, val: React.ReactNode, cls: string, extra?: boolean) => (
-    <div className={'pm ' + (real ? cls : '') + (extra ? ' x' : '')}>
-      <small>{label}</small>
-      <b>{real ? val : '-'}</b>
-    </div>
-  )
+  const verdictTone: Tone | 'none' = !real ? 'none' : okP ? 'good' : mid ? 'warn' : 'bad'
 
   return (
     <>
-      <aside className="pg-sim fl" data-testid="pg-sim">
-        <div ref={scoreRef}>
-          <div className="sim-stats" data-testid="pg-sim-stats">
-            <div className="pg-mets" data-testid="pg-metrics">
-              {p && m && (
-                <>
-                  {pm('نجاح الطلبات', Math.round(p.success * 100) + '%', tone(p.success >= 0.97, p.success >= 0.85))}
-                  {pm('Latency', p.latency > 9000 ? '--' : Math.round(p.latency) + 'ms', tone(p.latency <= 120, p.latency <= 250))}
-                  {pm('SPOF', m.spof, tone(m.spof === 0, m.spof <= 2))}
-                  {pm('التكلفة', money(bill.total), '')}
-                  {pm('Bottleneck', bn ? <span className="ar">{bnLabel}</span> : 'مفيش', bn ? 'bad' : 'good', true)}
-                  {pm('التعقيد', m.complexity, tone(m.complexity <= 35, m.complexity <= 60), true)}
-                </>
-              )}
-            </div>
-          </div>
-          <div id="verdict" data-testid="pg-verdict">
-            {!real ? (
-              <div className="pg-verdict none">ابني تصميم ووصّل المستخدم بـ Database علشان يبان التحليل.</div>
-            ) : (
-              <div className={'pg-verdict ' + (okP ? 'good' : mid ? 'warn' : 'bad')}>
-                {okP
-                  ? 'تصميمك مستحمل حتى الذروة (x' + sim.spike + ').'
+      <aside className="pg-run fl" data-testid="pg-sim" ref={scoreRef} hidden={!live} aria-label="نتيجة التشغيل">
+        <header className="run-head">
+          <span className="run-live">
+            <i />
+            شغال دلوقتي
+          </span>
+          <span className="run-peak">
+            الذروة <b className="latin">x{sim.spike}</b>
+          </span>
+        </header>
+
+        <div id="verdict" data-testid="pg-verdict">
+          <div className={'pg-verdict run-verdict ' + verdictTone}>
+            <Icon name={verdictTone === 'good' ? 'check' : 'warn'} size={18} />
+            <span>
+              {!real
+                ? 'وصّل المستخدم بـ Database علشان يبان التحليل.'
+                : okP
+                  ? 'تصميمك مستحمل حتى الذروة.'
                   : mid
-                    ? 'بيتعب وقت الذروة' + (bn ? ': ' + bnLabel + ' هو الاختناق.' : '.')
-                    : 'هيقع تحت الحمل ده' + (bn ? '. الاختناق: ' + bnLabel + '.' : '.')}
-              </div>
+                    ? <>بيتعب وقت الذروة{bn ? <>: <bdi>{bnLabel}</bdi> هو الاختناق.</> : '.'}</>
+                    : <>هيقع تحت الحمل ده.{bn ? <> الاختناق: <bdi>{bnLabel}</bdi>.</> : ''}</>}
+            </span>
+          </div>
+        </div>
+
+        <div className="run-stats" data-testid="pg-sim-stats">
+          <div className="run-mets" data-testid="pg-metrics">
+            {p && m && (
+              <>
+                <Metric real={real} label="نجاح الطلبات" tone={tone(p.success >= 0.97, p.success >= 0.85)} value={Math.round(p.success * 100) + '%'} />
+                <Metric real={real} label="Latency" tone={tone(p.latency <= 120, p.latency <= 250)} value={p.latency > 9000 ? '--' : Math.round(p.latency) + 'ms'} />
+                <Metric real={real} label="SPOF" tone={tone(m.spof === 0, m.spof <= 2)} value={m.spof} />
+                <Metric real={real} label="التعقيد" tone={tone(m.complexity <= 35, m.complexity <= 60)} value={m.complexity} />
+              </>
             )}
           </div>
-        </div>
-        <button ref={headRef} className="sim-head" data-testid="pg-sim-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <span>الملاحظات والتكلفة</span>
-          <span className={'wcnt' + (probs ? ' has-probs' : '')}>{warns.length || ''}</span>
-          <Icon name="chev" size={14} className="chev" />
-        </button>
-        <div className="sim-body">
-          <div className="sim-sec">
-            <h4>
-              <Icon name="warn" size={15} />
-              ملاحظات<small>دوس على أي ملاحظة توديك للمكان</small>
-            </h4>
-            <div className="warns" data-testid="pg-warnings" ref={warnsRef}>
-              {warns.length ? (
-                warns.map((x) => (
-                  <button
-                    key={x.n}
-                    className={'warn ' + x.sev}
-                    data-n={x.n}
-                    onMouseEnter={() => board?.highlight(x.ids || [])}
-                    onMouseLeave={() => board?.highlight([])}
-                    onClick={() => jumpTo(x.ids || [])}
-                  >
-                    <span className="wn latin">{x.n}</span>
-                    <span>{x.text}</span>
-                  </button>
-                ))
-              ) : (
-                <div className="muted" style={{ fontSize: '.82rem', fontWeight: 700 }}>
-                  مفيش ملاحظات.
-                </div>
-              )}
+          {real && p && (
+            <div className={'run-bn ' + (bn ? 'bad' : 'good')}>
+              <span>الاختناق (Bottleneck)</span>
+              <b>{bn ? <bdi>{bnLabel}</bdi> : 'مفيش'}</b>
             </div>
-          </div>
-          <div className="sim-sec">
-            <h4>
-              <Icon name="bolt" size={15} />
-              التكلفة الشهرية (تقريبية)
-            </h4>
-            <div data-testid="pg-cost">
-              <table className="res-table pg-cost">
-                <tbody>
-                  <tr>
-                    <td>دومين ({DOMAIN_USD_YEAR}$ في السنة)</td>
-                    <td className="latin">{money(DOMAIN_USD_YEAR / 12)}</td>
-                  </tr>
-                  {bill.rows.map(([n, t, c]) => (
-                    <tr key={t}>
-                      <td>
-                        {n} × {comp[t].label}
-                      </td>
-                      <td className="latin">{money(c)}</td>
-                    </tr>
-                  ))}
-                  <tr>
-                    <td>
-                      <b>الإجمالي / شهر</b>
-                    </td>
-                    <td className="latin">
-                      <b>{money(bill.total)}</b>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>تكلفة كل مليون طلب</td>
-                    <td className="latin">{money(per1m)}</td>
-                  </tr>
-                </tbody>
-              </table>
-              <p className="cc-help">أرقام تقريبية للتوضيح (مش عروض أسعار). الدومين من Namecheap/GoDaddy، والباقي إيجار شهري من AWS أو GCP.</p>
-            </div>
-          </div>
+          )}
         </div>
+
+        <section className="run-notes">
+          <button className="run-notes-head" data-testid="pg-sim-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <span>ملاحظات</span>
+            <span className={'wcnt' + (probs ? ' has-probs' : '')}>{warns.length || '0'}</span>
+            <Icon name="chev" size={14} className="chev" />
+          </button>
+          <div className="warns" data-testid="pg-warnings" ref={warnsRef} hidden={!open}>
+            {warns.length ? (
+              warns.map((x) => (
+                <button
+                  key={x.n}
+                  className={'warn ' + x.sev}
+                  data-n={x.n}
+                  onMouseEnter={() => board?.highlight(x.ids || [])}
+                  onMouseLeave={() => board?.highlight([])}
+                  onClick={() => jumpTo(x.ids || [])}
+                >
+                  <span className="wn latin">{x.n}</span>
+                  <span>{x.text}</span>
+                </button>
+              ))
+            ) : (
+              <p className="run-empty">مفيش ملاحظات. تمام كده.</p>
+            )}
+            {warns.length > 0 && <p className="run-hint">دوس على ملاحظة توديك للمكان على البورد.</p>}
+          </div>
+        </section>
       </aside>
 
       <div className="pg-dock fl" ref={dockRef}>
@@ -334,8 +301,6 @@ export function SimPanel({ board, design, sim, setSim, open, setOpen, scoreRef, 
           <Icon name={live ? 'stop' : 'play'} size={18} />
           <span>{live ? 'وقّف الـ traffic' : 'شغّل الـ traffic'}</span>
         </button>
-        <span className="vsep" />
-        <TrafficControls sim={sim} setSim={setSim} />
         <span className="vsep" />
         <button
           className="pbtn"
@@ -412,109 +377,15 @@ function TrafficLegend() {
   )
 }
 
-/* The load chips of the dock (drawTraffic in the legacy file). */
-function TrafficControls({ sim, setSim }: { sim: SimSettings; setSim: (s: SimSettings) => void }) {
-  const [adv, setAdv] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  const custom = sim.mix === 'custom'
-  const rps = rpsNow(sim)
-  const usersText = '≈ ' + fmt(rps * 10) + ' مستخدم في نفس الوقت · الذروة ' + fmt(Math.round(rps * sim.spike)) + '/s'
-
-  // a click anywhere outside closes the advanced popover
-  useEffect(() => {
-    if (!adv) return
-    const onDown = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setAdv(false)
-    document.addEventListener('pointerdown', onDown)
-    return () => document.removeEventListener('pointerdown', onDown)
-  }, [adv])
-
-  const spikes = SPIKES.includes(sim.spike) ? SPIKES : [...SPIKES, sim.spike]
+/* One number in the side panel: a small colored dot says good / so-so / bad, the number stays ink. */
+function Metric({ real, label, value, tone }: { real: boolean; label: string; value: ReactNode; tone: Tone }) {
   return (
-    <div className="trf" data-testid="pg-traffic">
-      <div className="d-load chip" title={usersText + ' (كل مستخدم بيبعت طلب كل ~10 ثواني)'}>
-        <label className="d-lbl" htmlFor="rps">
-          الحمل
-        </label>
-        <input
-          type="range"
-          id="rps"
-          min={0}
-          max={100}
-          step={1}
-          value={custom ? vOf(rps) : sim.v}
-          aria-label="طلبات في الثانية"
-          onChange={(e) => setSim(withLoad(sim, +e.target.value))}
-        />
-        <output className="latin d-val">{fmt(rps)}/s</output>
-        <span className="d-sub" hidden>
-          {usersText}
-        </span>
-      </div>
-      <label className="d-mix chip">
-        <span className="d-lbl">الاستخدام</span>
-        <select value={sim.mix} onChange={(e) => setSim(withMix(sim, e.target.value as MixId))}>
-          {(Object.keys(MIXES) as MixId[]).map((k) => (
-            <option key={k} value={k}>
-              {MIXES[k].label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="d-adv" ref={box}>
-        <button className="pbtn" aria-expanded={adv} title="الذروة، بُعد المستخدمين، وكل نوع طلب لوحده" onClick={() => setAdv(!adv)}>
-          <Icon name="bolt" size={15} />
-          <span>
-            ذروة <b className="latin">x{sim.spike}</b>
-          </span>
-          <Icon name="chev" size={12} className="chev" />
-        </button>
-        <div className="adv-pop fl" hidden={!adv}>
-          <b className="adv-t">إعدادات متقدمة</b>
-          <div className="row2">
-            <label>
-              الذروة{' '}
-              <select value={sim.spike} onChange={(e) => setSim({ ...sim, spike: +e.target.value })}>
-                {spikes.map((v) => (
-                  <option key={v} value={v}>
-                    x{v}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              المستخدمين{' '}
-              <select value={sim.farMs} onChange={(e) => setSim({ ...sim, farMs: +e.target.value })}>
-                {FAR.map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          {custom ? (
-            <>
-              {TR.map(([k, l]) => (
-                <label className="tr-k" key={k}>
-                  {l}
-                  <input
-                    type="range"
-                    min={0}
-                    max={800}
-                    step={10}
-                    value={sim.traffic[k]}
-                    onChange={(e) => setSim({ ...sim, traffic: { ...sim.traffic, [k as TrafficType]: +e.target.value } })}
-                  />
-                  <output className="latin">{Math.round(sim.traffic[k])}/s</output>
-                </label>
-              ))}
-              <p className="cc-help">"شغل تقيل" زي رفع الفيديو والصور: محتاج Queue وWorkers.</p>
-            </>
-          ) : (
-            <p className="cc-help">اختار «مخصص» من نوع الاستخدام علشان تتحكم في كل نوع طلب لوحده.</p>
-          )}
-        </div>
-      </div>
+    <div className={'pm ' + (real ? tone : '')}>
+      <small>
+        <i className="tone-dot" />
+        {label}
+      </small>
+      <b>{real ? value : '-'}</b>
     </div>
   )
 }

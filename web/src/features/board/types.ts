@@ -13,6 +13,8 @@ export interface BoardOptions {
   wheelPan?: boolean
   /** wide Ink & Paper cards with rounded right-angle arrows (the Playground) */
   cards?: boolean
+  /** hovering a card shows what the component is (default on; the Playground turns it off for a clean board) */
+  tips?: boolean
   traffic?: Traffic
   farMs?: number
   /** HTML shown while the board only has the user (client) */
@@ -76,7 +78,8 @@ export interface BoardApi {
   sizeCanvas(): void
   render(): void
   addNode(type: string, x?: number, y?: number): void
-  paint(m: Evaluation): void
+  /** null clears the marks (the Playground keeps the board clean while traffic is off) */
+  paint(m: Evaluation | null): void
   setPins(pins: Pins): void
   highlight(ids: string[]): void
   startLive(an: Analysis): void

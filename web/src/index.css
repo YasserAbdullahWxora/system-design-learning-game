@@ -141,3 +141,63 @@
 .fb-act:hover { background: hsl(var(--muted)); }
 @media (max-width: 900px) { .pg-filebar .fb-pick { max-width: 140px; } .pg-filebar .fb-saved { display: none; } }
 .pg-filebar .fb-chev { transform: rotate(-90deg); transition: transform .15s; } .pg-filebar .fb-pick.on .fb-chev { transform: rotate(90deg); }
+
+/* ---------- Playground side panel (only while live traffic runs) ----------
+   One calm card: the verdict first, four big numbers on hairlines (a small dot carries the tone, the number stays
+   ink so it reads), the bottleneck, then the notes as plain rows. No boxes inside boxes. */
+.pg-run { top: 10px; left: 10px; width: 300px; direction: rtl; display: flex; flex-direction: column; max-height: calc(100% - 120px); overflow: hidden; animation: run-in .18s ease-out; }
+.pg-run[hidden] { display: none; }
+@keyframes run-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.pg-run .run-head { display: flex; align-items: center; justify-content: space-between; padding: .6rem .85rem .2rem; font-size: .78rem; font-weight: 800; color: hsl(var(--muted-foreground)); }
+.pg-run .run-live { display: inline-flex; align-items: center; gap: .4rem; color: hsl(var(--foreground)); }
+.pg-run .run-live i { width: 8px; height: 8px; border-radius: 50%; background: hsl(var(--success)); box-shadow: 0 0 0 0 hsl(var(--success) / .5); animation: run-pulse 1.6s ease-out infinite; }
+@keyframes run-pulse { 70% { box-shadow: 0 0 0 7px hsl(var(--success) / 0); } 100% { box-shadow: 0 0 0 0 hsl(var(--success) / 0); } }
+.pg-run .run-peak b { font-family: var(--font-en); color: hsl(var(--foreground)); }
+
+.pg-run #verdict { padding: .45rem .85rem .2rem; }
+.pg-run .run-verdict { display: flex; align-items: flex-start; gap: .5rem; margin: 0; border: 0; border-radius: 10px; padding: .6rem .7rem; font-size: .95rem; font-weight: 800; line-height: 1.5; }
+.pg-run .run-verdict svg { flex: none; margin-top: .2rem; }
+.pg-run .run-verdict.good { background: hsl(var(--success) / .14); color: hsl(142 70% 22%); }
+.pg-run .run-verdict.warn { background: hsl(var(--accent) / .3); color: hsl(var(--foreground)); }
+.pg-run .run-verdict.bad { background: hsl(var(--destructive) / .13); color: hsl(0 70% 36%); }
+.pg-run .run-verdict.none { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
+
+.pg-run .run-stats { padding: .3rem .85rem .2rem; }
+.pg-run .run-mets { display: grid; grid-template-columns: 1fr 1fr; }
+.pg-run .pm { padding: .55rem .1rem .5rem; border-bottom: 1px solid hsl(var(--foreground) / .12); min-width: 0; }
+.pg-run .pm:nth-child(odd) { padding-inline-end: .7rem; border-inline-end: 1px solid hsl(var(--foreground) / .12); }
+.pg-run .pm:nth-child(even) { padding-inline-start: .8rem; }
+.pg-run .pm small { display: flex; align-items: center; gap: .35rem; font-size: .76rem; font-weight: 700; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+.pg-run .pm b { display: block; margin-top: .1rem; direction: ltr; text-align: right; font-family: var(--font-en); font-size: 1.45rem; font-weight: 700; line-height: 1.15; color: hsl(var(--foreground)); }
+.pg-run .tone-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: hsl(var(--foreground) / .2); }
+.pg-run .pm.good .tone-dot { background: hsl(var(--success)); }
+.pg-run .pm.warn .tone-dot { background: hsl(38 95% 50%); }
+.pg-run .pm.bad .tone-dot { background: hsl(var(--destructive)); }
+.pg-run .pm.bad b { color: hsl(0 70% 42%); }
+.pg-run .run-bn { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; padding: .6rem .1rem .4rem; font-size: .8rem; font-weight: 700; color: hsl(var(--muted-foreground)); }
+.pg-run .run-bn b { font-size: .95rem; font-weight: 800; color: hsl(var(--foreground)); }
+.pg-run .run-bn.bad b { color: hsl(0 70% 42%); }
+
+.pg-run .run-notes { display: flex; flex-direction: column; min-height: 0; border-top: 1px solid hsl(var(--foreground) / .12); margin-top: .2rem; }
+.pg-run .run-notes-head { display: flex; align-items: center; gap: .45rem; width: 100%; border: 0; background: none; color: inherit; padding: .6rem .85rem; font: inherit; font-size: .9rem; font-weight: 800; cursor: pointer; }
+.pg-run .run-notes-head:hover { background: hsl(var(--foreground) / .04); }
+.pg-run .run-notes-head > span:first-child { flex: 1; text-align: start; }
+.pg-run .run-notes-head .wcnt { border-width: 1.5px; }
+.pg-run .run-notes-head .chev { transform: rotate(90deg); transition: transform .15s; flex: none; }
+.pg-run .run-notes-head[aria-expanded="true"] .chev { transform: rotate(-90deg); }
+.pg-run .warns { display: grid; gap: 0; max-height: none; overflow: auto; min-height: 0; padding: 0 .5rem .5rem; }
+.pg-run .warns[hidden] { display: none; }
+.pg-run .warn { display: flex; align-items: flex-start; gap: .6rem; width: 100%; text-align: start; border: 0; border-radius: 8px; background: none; padding: .55rem .4rem; font: inherit; font-size: .86rem; font-weight: 600; line-height: 1.65; color: inherit; cursor: pointer; }
+.pg-run .warn + .warn { box-shadow: 0 -1px 0 hsl(var(--foreground) / .08); }
+.pg-run .warn:hover { background: hsl(var(--foreground) / .05); }
+.pg-run .warn .wn { flex: none; width: 22px; height: 22px; margin-top: .1rem; display: grid; place-items: center; border-radius: 50%; font-size: .72rem; font-weight: 800; background: hsl(var(--primary) / .15); color: hsl(var(--primary)); }
+.pg-run .warn.bad .wn { background: hsl(var(--destructive)); color: #fff; }
+.pg-run .warn.warn .wn { background: hsl(var(--accent)); color: #0d0d0d; }
+.pg-run .warn.ping { animation: warn-ping .9s ease-out; }
+.pg-run .run-empty, .pg-run .run-hint { margin: .2rem .4rem .3rem; font-size: .78rem; font-weight: 600; color: hsl(var(--muted-foreground)); }
+@media (max-width: 600px) { .pg-run { width: min(280px, calc(100% - 96px)); } }
+/* the red / yellow dock buttons keep their color on hover (the generic hover turned them grey under white text) */
+.pbtn.danger:hover:not(:disabled) { background: hsl(var(--destructive) / .88); }
+.pbtn.accent:hover:not(:disabled) { background: hsl(var(--accent) / .85); }
+/* while traffic runs the side panel owns the left column; the drawing tools step aside (the board is locked anyway) */
+.pg-shell:has(.pg-run:not([hidden])) .tbox { display: none; }

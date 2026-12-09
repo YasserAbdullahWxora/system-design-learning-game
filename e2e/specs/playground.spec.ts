@@ -71,22 +71,39 @@ test.describe('Playground: board and library', () => {
 
 test.describe('Playground: simulation', () => {
   test('metrics stay empty until the user reaches a database', async ({ pg }) => {
+    test.skip(target.name === 'react', 'React: the panel only shows while traffic runs, and an empty board cannot run it');
     await pg.openSim();
     await expect(pg.verdict).toContainText('ابني تصميم');
     await expect(pg.metric('نجاح الطلبات')).toHaveText('-');
   });
 
-  test('a working design shows success, latency, cost and a verdict', async ({ pg }) => {
+  test('a working design shows success, latency and a verdict', async ({ pg }) => {
     await pg.loadUseCase('blog');
     await pg.openSim();
     await expect(pg.metric('نجاح الطلبات')).toHaveText(/^\d+%$/);
     await expect(pg.metric('Latency')).toHaveText(/^(\d+ms|--)$/);
-    await expect(pg.metric('التكلفة')).toHaveText(/^\$/);
     await expect(pg.verdict.locator('.pg-verdict')).not.toHaveClass(/none/);
-    await expect(pg.cost).toContainText('الإجمالي / شهر');
+    if (target.name === 'legacy') {
+      await expect(pg.metric('التكلفة')).toHaveText(/^\$/);
+      await expect(pg.cost).toContainText('الإجمالي / شهر');
+    }
+  });
+
+  test('React: the side panel only shows while traffic runs, and the board stays clean otherwise', async ({ pg }) => {
+    test.skip(target.name !== 'react', 'the run-only panel is React only');
+    await pg.loadUseCase('blog');
+    await expect(pg.sim).toBeHidden();
+    await expect(pg.cost).toHaveCount(0);
+    await expect(pg.traffic).toHaveCount(0);
+    await expect(pg.board.locator('.pin')).toHaveCount(0);
+    await pg.openSim();
+    await expect(pg.sim).toBeVisible();
+    await pg.stopSim();
+    await expect(pg.sim).toBeHidden();
   });
 
   test('more traffic makes a single server choke', async ({ pg }) => {
+    test.skip(target.name === 'react', 'React has no load controls in the Playground any more');
     await pg.loadUseCase('blog');
     await pg.openSim();
     const before = await pg.metric('نجاح الطلبات').textContent();

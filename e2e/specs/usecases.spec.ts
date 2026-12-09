@@ -28,8 +28,10 @@ test.describe('Playground: use cases', () => {
 
   test('a loaded use case sets its own traffic and survives a reload', async ({ pg, page }) => {
     await pg.loadUseCase('shortener');
-    await pg.openSim();
-    await expect(pg.traffic.locator('select').first()).toHaveValue('custom');
+    if (target.name === 'legacy') {
+      await pg.openSim();
+      await expect(pg.traffic.locator('select').first()).toHaveValue('custom');
+    }
     await page.reload();
     await expect(pg.nodes).toHaveCount(9);
     await pg.showUseCases();
@@ -55,11 +57,12 @@ test.describe('Playground: use cases', () => {
   });
 
   test('every use case gives a real verdict under its own load', async ({ pg }) => {
-    await pg.openSim();
     for (const uc of USE_CASES) {
       await pg.loadUseCase(uc.id);
+      await pg.openSim();
       await expect(pg.metric('نجاح الطلبات')).toHaveText(/^\d+%$/);
       await expect(pg.verdict.locator('.pg-verdict')).not.toHaveClass(/none/);
+      if (target.name === 'react') await pg.stopSim();
     }
   });
 });
