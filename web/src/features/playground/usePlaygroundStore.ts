@@ -4,9 +4,12 @@
  *   sd2:playground      the board (nodes, edges, stickies) + the load settings + the open use case
  *   sd2:playground:ui   drawer / scoreboard state ({ lib, sim, tab })
  *   sd2:graph:playground + sd2:pg:settings   the old v2 Playground: opened once when there is no new save
+ * R5: the student has many boards (core/boards.ts, `sd3:boards`). The first time, the board above becomes the first
+ * one. The board being edited is still written to `sd2:playground` too, so that key keeps holding it (the shared e2e
+ * contract and the frozen legacy game read it).
  */
 import { useState } from 'react'
-import type { ComponentCatalog, GraphEdge, GraphNode, Traffic } from '@/core'
+import { openBoards, type BoardData, type Boards, type ComponentCatalog, type GraphEdge, type GraphNode, type Traffic } from '@/core'
 import { readJSON, usePersistedState, writeJSON } from '@/app/usePersistedState'
 import { spread } from './cards'
 import { DEFAULT_SIM, DEFAULT_TRAFFIC, MIXES, mixTraffic, type MixId, type SimSettings } from './traffic'
@@ -45,19 +48,33 @@ export function known(g: Partial<BoardDesign>, comp: ComponentCatalog): BoardDes
 
 const isMix = (m: unknown): m is MixId => typeof m === 'string' && m in MIXES
 
+export interface Opened {
+  design: BoardDesign
+  sim: SimSettings
+  uc: string | null
+}
+
+/** One saved board (the `sd2:playground` shape, also what each board in `sd3:boards` holds) → what the Playground opens. */
+export function fromSaved(saved: Saved | null, comp: ComponentCatalog): Opened {
+  return readSaved(saved, comp, false)
+}
+
 /** What the Playground opens with: the saved board (or the old v2 one, or just the user) and its load. */
-export function readPlayground(comp: ComponentCatalog) {
-  let saved = readJSON<Saved>(KEY)
+export function readPlayground(comp: ComponentCatalog): Opened {
+  return readSaved(readJSON<Saved>(KEY), comp, true)
+}
+
+function readSaved(saved: Saved | null, comp: ComponentCatalog, oldToo: boolean): Opened {
   const sim: SimSettings = { ...DEFAULT_SIM, traffic: { ...DEFAULT_SIM.traffic } }
   let uc: string | null = null
-  if (saved) {
+  if (saved && typeof saved === 'object') {
     sim.traffic = { ...DEFAULT_TRAFFIC, ...saved.traffic }
     sim.farMs = saved.farMs || 0
     sim.spike = saved.spike || 1.3
     sim.mix = isMix(saved.mix) ? saved.mix : 'custom'
     sim.v = saved.v != null ? saved.v : 50
     uc = saved.uc || null
-  } else {
+  } else if (oldToo) {
     // first visit after the redesign: bring over the old Playground's board and load settings
     const old = readJSON<Partial<BoardDesign>>(OLD_KEY)
     const os = readJSON<{ mix?: string; v?: number }>(OLD_SETTINGS_KEY) || {}
@@ -74,9 +91,10 @@ export function readPlayground(comp: ComponentCatalog) {
   return { design, sim, uc }
 }
 
-export function writePlayground(g: BoardDesign, sim: SimSettings, uc: string | null) {
-  writeJSON(KEY, {
-    layout: 'cards',
+/** One board as it is saved. */
+export function toSaved(g: BoardDesign, sim: SimSettings, uc: string | null) {
+  return {
+    layout: 'cards' as const,
     nodes: g.nodes,
     edges: g.edges,
     stickies: g.stickies,
@@ -86,6 +104,27 @@ export function writePlayground(g: BoardDesign, sim: SimSettings, uc: string | n
     uc,
     mix: sim.mix,
     v: sim.v,
+  }
+}
+
+export function writePlayground(g: BoardDesign, sim: SimSettings, uc: string | null) {
+  writeJSON(KEY, toSaved(g, sim, uc))
+}
+
+/** A new board: just the user, with the usual load. */
+export const blankBoard = (): BoardData => toSaved(START, DEFAULT_SIM, null) as unknown as BoardData
+
+/** The student's boards. The first time, the board saved under `sd2:playground` (or the old v2 one) becomes the first. */
+export function openPlaygroundBoards(comp: ComponentCatalog): Boards {
+  let storage: Storage | null = null
+  try {
+    storage = localStorage
+  } catch {
+    /* no storage: the boards live in memory */
+  }
+  return openBoards(storage, () => {
+    const p = readPlayground(comp)
+    return toSaved(p.design, p.sim, p.uc) as unknown as BoardData
   })
 }
 
@@ -100,11 +139,17 @@ export interface PlaygroundUi {
  * scoreboard open or closed between visits (the drawer and tab are decided on open, like the legacy game).
  */
 export function usePlaygroundStore(comp: ComponentCatalog) {
-  const [initial] = useState(() => readPlayground(comp))
+  const [boards] = useState(() => openPlaygroundBoards(comp))
+  const [initial] = useState(() => fromSaved(boards.load() as Saved, comp))
+  /** Save the board being edited (in its board and in `sd2:playground`). Returns false when nothing changed. */
+  const [save] = useState(() => (g: BoardDesign, sim: SimSettings, uc: string | null) => {
+    writePlayground(g, sim, uc)
+    return boards.save(toSaved(g, sim, uc) as unknown as BoardData)
+  })
   const [ui, setUi] = usePersistedState<PlaygroundUi>(
     UI_KEY,
     () => ({ lib: window.innerWidth >= 900, sim: false, tab: 'comps' }),
     (s, init) => ({ ...init, ...(s && typeof s === 'object' ? (s as Partial<PlaygroundUi>) : {}), tab: 'comps' }),
   )
-  return { initial, save: writePlayground, ui, setUi }
+  return { initial, boards, save, ui, setUi }
 }

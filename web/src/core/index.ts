@@ -20,3 +20,6 @@ export { depthFromClient, tidyLayout } from './layout.ts';
 export type { LayoutEdge, LayoutNode, TidyOptions } from './layout.ts';
 export { choicesFor, chooseEdge, edgeInfo, edgeToSave, labelOf, resetEdge } from './edges.ts';
 export type { EdgeChoice, EdgeInfo, EdgeLike } from './edges.ts';
+export { AUTO_EVERY, BOARDS_KEY, BOARD_NAME, MAX_AUTO, boardKey, clock, fileSlug, memoryStorage, openBoards, uniqueName, versionsKey, whenLabel } from './boards.ts';
+export type { BoardData, BoardMeta, BoardStorage, Boards, BoardsOptions, Version } from './boards.ts';
+export { esc, toSVG } from './exportSvg.ts';

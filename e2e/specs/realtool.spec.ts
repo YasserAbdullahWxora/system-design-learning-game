@@ -324,3 +324,73 @@ test.describe('Real tool: «رسم بس» and frames that say who is inside (R4)
     await expect(owns).not.toContainText('Queue');
   });
 });
+
+test.describe('Real tool: many boards, versions and SVG (R5)', () => {
+  test.skip(target.name !== 'react', 'the real-tool features are React only');
+
+  test('a new board, switching between boards, and a reload opens the last one', async ({ pg, page }) => {
+    await pg.addComponent('app');
+    await expect(pg.nodes).toHaveCount(2);
+    const name = page.getByTestId('pg-board-name');
+    await expect(name).toHaveText('بورد 1');
+
+    await page.getByTestId('pg-boards').click();
+    await page.getByTestId('pg-board-new').click();
+    await expect(name).toHaveText('بورد 2');
+    await expect(pg.nodes).toHaveCount(1); // just the user
+    await pg.addComponent('db');
+    await pg.addComponent('cache');
+    await expect(pg.nodes).toHaveCount(3);
+
+    // back to the first board: its own design
+    await page.getByTestId('pg-boards').click();
+    const rows = page.getByTestId('pg-board-row');
+    await expect(rows).toHaveCount(2);
+    await rows.filter({ hasText: 'بورد 1' }).locator('.fb-open').click();
+    await expect(name).toHaveText('بورد 1');
+    await expect(pg.nodes).toHaveCount(2);
+    await expect(pg.node('app')).toHaveCount(1);
+
+    // rename it, then reload: the last board comes back, with its name
+    await page.getByTestId('pg-boards').click();
+    await rows.filter({ hasText: 'بورد 1' }).getByTestId('pg-board-rename').click();
+    await page.getByTestId('pg-board-rename-input').fill('Shop v2');
+    await page.getByTestId('pg-board-rename-input').press('Enter');
+    await expect(rows.filter({ hasText: 'Shop v2' })).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await expect(name).toHaveText('Shop v2');
+    await expect(pg.nodes).toHaveCount(2);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sd3:boards') || 'null'));
+    expect(saved.boards.map((b: { name: string }) => b.name).sort()).toEqual(['Shop v2', 'بورد 2']);
+  });
+
+  test('a named version brings the board back as it was', async ({ pg, page }) => {
+    await pg.addComponent('app');
+    await page.getByTestId('pg-boards').click();
+    await page.getByTestId('pg-version-name').click();
+    await page.getByTestId('pg-version-name-input').fill('قبل الـ DB');
+    await page.getByTestId('pg-version-name-input').press('Enter');
+    await expect(page.getByTestId('pg-version').filter({ hasText: 'قبل الـ DB' })).toHaveCount(1);
+    await page.keyboard.press('Escape');
+
+    await pg.addComponent('db');
+    await expect(pg.nodes).toHaveCount(3);
+    await page.getByTestId('pg-boards').click();
+    await page.getByTestId('pg-version').filter({ hasText: 'قبل الـ DB' }).click();
+    await expect(pg.nodes).toHaveCount(2);
+    await expect(pg.node('db')).toHaveCount(0);
+    await page.keyboard.press('Control+z'); // what was on the board is one Ctrl+Z away
+    await expect(pg.nodes).toHaveCount(3);
+  });
+
+  test('Export SVG downloads a picture of the board', async ({ pg, page }) => {
+    await pg.loadUseCase('shortener');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('pg-export-svg').click()]);
+    expect(download.suggestedFilename()).toBe('بورد-1.svg');
+    const svg = await readFile(await download.path(), 'utf8');
+    expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
+    expect((svg.match(/<g class="sd-node/g) || []).length).toBe(await pg.nodes.count());
+    expect((svg.match(/<line class="sd-edge"/g) || []).length).toBe(await pg.edges.count());
+  });
+});
