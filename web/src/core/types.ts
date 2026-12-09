@@ -68,6 +68,8 @@ export interface GraphNode {
   type: ComponentType;
   x?: number;
   y?: number;
+  /** «رسم بس» (R4): drawn on the board, left out of the simulation (see simGraph in engine.ts). */
+  visualOnly?: boolean;
 }
 
 export interface GraphEdge {

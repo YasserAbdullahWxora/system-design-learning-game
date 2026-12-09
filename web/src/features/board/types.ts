@@ -22,7 +22,15 @@ export interface BoardOptions {
   onToast?: (text: string, kind?: string) => void
 }
 
-export interface BoardNode { id: string; type: string; x: number; y: number; label?: string }
+export interface BoardNode {
+  id: string
+  type: string
+  x: number
+  y: number
+  label?: string
+  /** «رسم بس» (R4): drawn on the board, left out of the simulation */
+  visualOnly?: boolean
+}
 /** An arrow. `kind` / `protocol` / `auto: false` only when the student chose (core/edges.ts). */
 export interface BoardEdge { from: string; to: string; kind?: 'sync' | 'async' | 'replication'; protocol?: string; auto?: boolean }
 /** A note (text) or, with kind 'rect', a frame. */

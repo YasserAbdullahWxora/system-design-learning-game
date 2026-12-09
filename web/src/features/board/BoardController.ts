@@ -52,6 +52,8 @@ const typing = (t: EventTarget | null) => {
   return !!el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName || '') || el.isContentEditable)
 }
 const closest = (t: EventTarget | null, sel: string) => ((t as Element | null)?.closest?.(sel) as HTMLElement | null) ?? null
+/** A node as saved: «رسم بس» only when on, so a board without it saves exactly as before. */
+const nodeShape = (n: BoardNode) => (n.visualOnly ? { id: n.id, type: n.type, x: n.x, y: n.y, visualOnly: true } : { id: n.id, type: n.type, x: n.x, y: n.y })
 const stickyShape = (t: Sticky): Sticky =>
   t.kind === 'rect' ? { id: t.id, kind: 'rect', x: t.x, y: t.y, w: t.w, h: t.h, text: t.text } : { id: t.id, x: t.x, y: t.y, text: t.text }
 /** Run `mv` on every pointer move until the pointer is released, then `up`. */
@@ -271,7 +273,7 @@ export class BoardController implements BoardApi {
   }
   getGraph(): Graph {
     return {
-      nodes: this.nodes.map((n) => ({ id: n.id, type: n.type, x: n.x, y: n.y })),
+      nodes: this.nodes.map(nodeShape),
       edges: this.edges.map(edgeToSave),
       stickies: this.stickies.map(stickyShape),
       traffic: this.traffic,
@@ -431,6 +433,17 @@ export class BoardController implements BoardApi {
     this.redraw()
     this.changed()
   }
+  /* ---------- «رسم بس» (R4): drawn, not simulated (core/engine.ts simGraph decides) ---------- */
+  /** Turn «رسم بس» on or off for a component. One undo step. */
+  setVisualOnly(id: string, on: boolean) {
+    const n = this.nodeById(id)
+    if (!n || n.type === 'client' || this.running || !!n.visualOnly === on) return
+    if (on) n.visualOnly = true
+    else delete n.visualOnly
+    sfx('click')
+    this.redraw()
+    this.changed()
+  }
   deleteEdge(key: string) {
     const i = this.edges.findIndex((e) => e.from + '>' + e.to === key)
     if (i >= 0) this.removeEdge(i)
@@ -455,7 +468,7 @@ export class BoardController implements BoardApi {
   /* ---------- undo / redo ---------- */
   private snapshot() {
     return JSON.stringify({
-      nodes: this.nodes.map((n) => ({ id: n.id, type: n.type, x: n.x, y: n.y })),
+      nodes: this.nodes.map(nodeShape),
       edges: this.edges.map(edgeToSave),
       stickies: this.stickies.map(stickyShape),
     })
@@ -518,7 +531,8 @@ export class BoardController implements BoardApi {
     if (this.running || !this.selCount()) return
     const map: Record<string, string> = {}
     const nn = this.nodes.filter((n) => this.selN.has(n.id) && n.type !== 'client').map((n) => {
-      const c = { id: 'n' + this.nextNode++, type: n.type, x: n.x + 30, y: n.y + 30 }
+      const c: BoardNode = { id: 'n' + this.nextNode++, type: n.type, x: n.x + 30, y: n.y + 30 }
+      if (n.visualOnly) c.visualOnly = true
       map[n.id] = c.id
       return c
     })
@@ -804,7 +818,7 @@ export class BoardController implements BoardApi {
   }
   private onPointerDown(e: PointerEvent) {
     const t = e.target
-    if (closest(t, '.btools, .tbox, .zbox, .kbd-panel, .einsp')) return
+    if (closest(t, '.btools, .tbox, .zbox, .kbd-panel, .einsp, .nbar')) return
     // anything but an arrow (or its label) closes the arrow inspector
     const onEdge = closest(t, '.edge-hit, .elab')
     if (!onEdge && this.selEdge) this.selectEdge(null)

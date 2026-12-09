@@ -184,7 +184,7 @@ export class LiveTraffic {
     const tr = this.an!.traffic
     const users = tr.static + tr.read + tr.write + tr.upload
     // Schedulers send background work too (a cron run shows as a stream of dots out of it)
-    const crons = this.an!.cronRate ? this.host.nodes.filter((n) => (registry.comp[n.type]?.base || n.type) === 'cron') : []
+    const crons = this.an!.cronRate ? this.host.nodes.filter((n) => !n.visualOnly && (registry.comp[n.type]?.base || n.type) === 'cron') : []
     const cronTotal = crons.length * (this.an!.cronRate || 0)
     const total = users + cronTotal
     if (total <= 0) return
