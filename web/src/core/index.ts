@@ -12,3 +12,7 @@ export { DECISION_DEFAULT, DECISION_PROTOCOLS, EDGE_KINDS, behaviorOf, ruleFor, 
 export type { Behavior, EdgeKind, EdgeRule } from './edgeRules.ts';
 export { DESIGN_SCHEMA, DESIGN_VERSION, fromBoard, fromJSON, isDesignFile, migrate, missingCustom, toBoard, toJSON, validate } from './schema.ts';
 export type { BoardLike, Design, DesignEdge, DesignFrame, DesignNode, DesignNote, Parsed } from './schema.ts';
+export { BUSY_AT, OVER_AT, formatRps, liveLine, nodeLive } from './live.ts';
+export type { LiveState, NodeLive } from './live.ts';
+export { depthFromClient, tidyLayout } from './layout.ts';
+export type { LayoutEdge, LayoutNode, TidyOptions } from './layout.ts';

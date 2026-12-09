@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { CATS, catOf } from '@/core'
 import { Icon } from '@/features/board/Icon'
 import { registry } from '@/features/board/registry'
+import { ComponentTip, type TipAt } from '@/features/board/ComponentTip'
 import { REAL, fmt, usdOf } from './pricing'
 
 const DEFAULT_TIP = 'اسحب component على الـ board. اسحب على الفاضي علشان تحدد كذا حاجة مرة واحدة. اضغط ? تشوف كل الاختصارات.'
@@ -25,6 +26,8 @@ type Props = {
 
 export function Library({ tip, onTip, onPick, onNew, onEdit, onDelete }: Props) {
   const [query, setQuery] = useState('')
+  // the hover card next to the drawer: the component's diagram symbol and what it does
+  const [hover, setHover] = useState<TipAt | null>(null)
   const comp = registry.comp
   const q = query.trim().toLowerCase()
   const match = (t: string) => {
@@ -61,9 +64,13 @@ export function Library({ tip, onTip, onPick, onNew, onEdit, onDelete }: Props) 
                         className={'litem cat-' + c.cat + (c.custom ? ' custom' : '')}
                         data-testid="pg-palette-item"
                         data-t={t}
-                        title={c.label}
-                        onMouseEnter={() => onTip(t)}
+                        onMouseEnter={(e) => {
+                          onTip(t)
+                          setHover({ type: t, rect: e.currentTarget.getBoundingClientRect(), side: 'left' })
+                        }}
+                        onMouseLeave={() => setHover(null)}
                         onPointerDown={(e) => {
+                          setHover(null)
                           if ((e.target as HTMLElement).closest('.pact')) return
                           onPick(e.nativeEvent, t)
                         }}
@@ -107,6 +114,7 @@ export function Library({ tip, onTip, onPick, onNew, onEdit, onDelete }: Props) 
           اعمل component بتاعك
         </button>
       </div>
+      <ComponentTip at={hover} />
       <div className="lib-tip">{tip && comp[tip] ? <Tip type={tip} /> : DEFAULT_TIP}</div>
     </>
   )

@@ -24,3 +24,27 @@
 /* the edges layer covers the whole board: only the arrows' hit strokes catch the mouse (.edge-hit sets its own
    pointer-events), so a frame's border and corners under it can still be grabbed */
 .board svg.edges { pointer-events: none; }
+
+/* ---------- cards: live numbers inside (from the Build POC's Live card) ---------- */
+.board.cards .node .txt { flex: 1; }
+.board.cards .node .sub.live { text-transform: none; letter-spacing: 0; color: hsl(var(--foreground)); }
+.board.cards .node .sub.live.st-over, .board.cards .node .sub.live.st-dead { color: hsl(var(--destructive)); }
+.board.cards .node .sub.live.st-idle { color: hsl(var(--muted-foreground)); }
+.board.cards .node .meter { display: block; height: 6px; margin-top: 3px; border: 1.5px solid #000; border-radius: 4px; background: hsl(var(--card)); overflow: hidden; }
+.board.cards .node .meter i { display: block; height: 100%; transition: width .35s ease, background-color .35s ease; }
+
+/* ---------- «رتّب البورد»: the cards slide to their columns, the arrows fade until they settle ---------- */
+.board.tidying .node { transition: left .35s cubic-bezier(.2, .8, .2, 1), top .35s cubic-bezier(.2, .8, .2, 1); }
+.board.tidying svg.edges { opacity: .15; transition: opacity .1s; }
+
+/* ---------- hover card: diagram symbol + name + what it does ---------- */
+.ctip { position: fixed; z-index: 400; width: 280px; display: flex; gap: .55rem; align-items: flex-start; padding: .55rem .7rem; background: hsl(var(--card)); color: hsl(var(--card-foreground)); border: 2px solid #000; border-radius: 10px; box-shadow: 0 4px 0 #000; font-size: .82rem; line-height: 1.55; pointer-events: none; direction: rtl; }
+.ctip-sym { flex: none; width: 46px; height: 38px; display: grid; place-items: center; border: 2px solid #000; border-radius: 8px; background: var(--tile, hsl(var(--muted))); }
+.ctip-sym.cat-edge { --tile: hsl(var(--accent)); } .ctip-sym.cat-compute { --tile: hsl(252 100% 84%); }
+.ctip-sym.cat-data { --tile: hsl(171 62% 73%); } .ctip-sym.cat-async { --tile: hsl(78 78% 66%); }
+.ctip .sym * { fill: #fff; stroke: #000; stroke-width: 6; stroke-linejoin: round; }
+.ctip .sym .l { fill: none; }
+.ctip-tx { display: flex; flex-direction: column; min-width: 0; }
+.ctip-tx b { font-weight: 900; font-size: .9rem; }
+.ctip-en { font-family: var(--font-mono); font-size: .66rem; font-weight: 700; color: hsl(var(--muted-foreground)); }
+.ctip-desc { margin-top: .15rem; }

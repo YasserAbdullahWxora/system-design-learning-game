@@ -10,6 +10,7 @@
  * .snote[data-nid], .edge-hit[data-i]...), exactly like the legacy board, so behavior and CSS stay identical.
  */
 import type { Evaluation, Analysis, Graph, Traffic } from '@/core'
+import { tidyLayout } from '@/core'
 import { CARD, TILE, ZOOM_MAX, ZOOM_MIN, center, clamp, edgePaths, resizeBox, snap, type Corner, type EdgePaths, type Size } from './geometry'
 import { sfx } from './legacyHelpers'
 import { LiveTraffic } from './liveTraffic'
@@ -17,7 +18,7 @@ import { registry } from './registry'
 import type { BoardApi, BoardGraph, BoardInput, BoardLabel, BoardNode, BoardEdge, BoardOptions, BoardPad, Pins, Sticky } from './types'
 
 export type Tool = 'select' | 'hand' | 'connect' | 'rect' | 'note' | 'eraser'
-export type Act = 'undo' | 'redo' | 'dup' | 'del' | 'fit' | 'keys' | 'zin' | 'zout' | 'z100'
+export type Act = 'undo' | 'redo' | 'dup' | 'del' | 'fit' | 'tidy' | 'keys' | 'zin' | 'zout' | 'z100'
 
 /** tldraw-style toolbox: [tool, icon, label, shortcut, key codes] */
 export const TOOLS: [Tool, string, string, string, string[]][] = [
@@ -34,6 +35,7 @@ export const ACTIONS: [Act, string, string, string][] = [
   ['dup', 'copy', 'نسخة تانية من المحدد (Duplicate)', 'Ctrl+D'],
   ['del', 'trash', 'حذف المحدد', 'Del'],
   ['fit', 'center', 'اعرض كل التصميم', 'Shift+1'],
+  ['tidy', 'grid', 'رتّب البورد: كل خطوة من المستخدم في عمود', 'Shift+L'],
   ['keys', 'keyboard', 'الاختصارات', '?'],
 ]
 export const KEY_HELP: [string, string][] = [
@@ -41,7 +43,7 @@ export const KEY_HELP: [string, string][] = [
   ['R / 6', 'مربع / إطار: اسحب ترسمه، ودوس مرتين على العنوان تكتب'], ['T / 4', 'ملاحظة: دوس في أي مكان فاضي واكتب'], ['E / 5', 'ممحاة: دوس أو اسحب على أي حاجة تمسحها'],
   ['سحب على الفاضي', 'تحديد بمربع (Shift يزوّد)'], ['Shift+click', 'زوّد/شيل من التحديد'], ['Ctrl+A', 'حدد كل حاجة'], ['الأسهم', 'حرّك المحدد (Shift أسرع)'],
   ['Ctrl+Z', 'تراجع'], ['Ctrl+Shift+Z / Ctrl+Y', 'إعادة'], ['Ctrl+D', 'Duplicate: نسخة تانية من المحدد (ومعاها الوصلات اللي بينهم)'], ['Delete', 'حذف المحدد'],
-  ['Shift+1', 'اعرض كل التصميم'], ['Ctrl+Wheel / + -', 'Zoom'], ['Shift+0', 'Zoom 100%'], ['Esc', 'إلغاء / رجوع للتحديد'], ['?', 'افتح/اقفل القايمة دي'],
+  ['Shift+1', 'اعرض كل التصميم'], ['Shift+L', 'رتّب البورد'], ['Ctrl+Wheel / + -', 'Zoom'], ['Shift+0', 'Zoom 100%'], ['Esc', 'إلغاء / رجوع للتحديد'], ['?', 'افتح/اقفل القايمة دي'],
 ]
 
 const NO_TRAFFIC: Traffic = { static: 0, read: 0, write: 0, upload: 0 }
@@ -308,6 +310,7 @@ export class BoardController implements BoardApi {
     else if (a === 'dup') this.duplicate()
     else if (a === 'del') this.deleteSelected()
     else if (a === 'fit') this.fit()
+    else if (a === 'tidy') this.tidy()
     else if (a === 'keys') this.toggleKeys()
     else if (a === 'zin') this.zoomAt(this.z * 1.2)
     else if (a === 'zout') this.zoomAt(this.z / 1.2)
@@ -556,6 +559,27 @@ export class BoardController implements BoardApi {
     this.setView(px, py, z)
   }
 
+  /** «رتّب البورد»: core/layout decides the columns; the cards slide there (one undo step), then the view refits. */
+  tidying = false
+  tidy() {
+    if (this.running || this.tidying || this.nodes.length < 2) return
+    const cards = this.cards
+    const pos = tidyLayout(this.nodes, this.edges, { ...this.size, gapX: cards ? 90 : 60, gapY: cards ? 40 : 30 })
+    if (this.nodes.every((n) => pos[n.id] && pos[n.id].x === n.x && pos[n.id].y === n.y)) {
+      this.opts.onToast?.('البورد مترتّبة أصلاً.')
+      return
+    }
+    this.nodes.forEach((n) => { if (pos[n.id]) Object.assign(n, pos[n.id]) })
+    this.tidying = true
+    this.reroute()
+    this.changed()
+    setTimeout(() => {
+      this.tidying = false
+      this.fit()
+      this.emit()
+    }, 380)
+  }
+
   /* ---------- notes and frames ---------- */
   private newNoteId() {
     let i = this.stickies.length + 1
@@ -645,6 +669,10 @@ export class BoardController implements BoardApi {
       warnd: !!m && (m.warnings || []).some((w) => w.sev !== 'info' && (w.ids || []).includes(id)),
     }
   }
+  /** The analysis the cards show: the live scenario while traffic runs, else the peak of the last analysis. */
+  get liveAn() {
+    return this.live.an || this.analysis?.peak || null
+  }
   get showUtil() {
     return !!this.live.an || !!(this.analysis && this.analysis.base && this.analysis.base.success > 0)
   }
@@ -698,6 +726,7 @@ export class BoardController implements BoardApi {
     if (!full && !this.hover) return
     if (full && e.shiftKey && e.code === 'Digit0') { e.preventDefault(); this.zoomAt(1); return }
     if (full && e.shiftKey && e.code === 'Digit1') { e.preventDefault(); this.fit(); return }
+    if (full && e.shiftKey && e.code === 'KeyL') { e.preventDefault(); this.tidy(); return }
     if (full && (e.key === '?' || (e.shiftKey && e.code === 'Slash'))) { e.preventDefault(); this.toggleKeys(); return }
     if (e.shiftKey) return
     const t = TOOLS.find((x) => x[4].includes(e.code))
