@@ -48,6 +48,8 @@
 .ctip-tx b { font-weight: 900; font-size: .9rem; }
 .ctip-en { font-family: var(--font-mono); font-size: .66rem; font-weight: 700; color: hsl(var(--muted-foreground)); }
 .ctip-desc { margin-top: .15rem; }
+.ctip-live { display: flex; flex-direction: column; gap: .3rem; margin-top: .45rem; padding-top: .45rem; border-top: 2px dashed hsl(var(--border)); }
+.ctip-row b { font-family: var(--font-mono); font-size: .76rem; font-weight: 800; padding: 0 .3rem; margin-inline-end: .15rem; border: 1.5px solid #000; border-radius: 5px; background: hsl(var(--muted)); unicode-bidi: isolate; }
 
 /* ---------- arrow labels (R2): faded when the system picked it, solid when it is a decision or a choice ---------- */
 /* the arrow's word sits above the line (beside it when the line is vertical), so the line stays clear */
@@ -82,3 +84,8 @@
 .einsp .ei-del { justify-self: start; display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .5rem; border: 1.5px solid hsl(var(--destructive)); border-radius: 6px; background: none; color: hsl(var(--destructive)); font: inherit; font-size: .76rem; font-weight: 800; cursor: pointer; }
 .einsp .ei-del:hover { background: hsl(var(--destructive) / .1); }
 .einsp .ei-note { padding: .35rem .5rem; border: 1.5px solid #000; border-radius: 7px; background: hsl(var(--accent) / .35); font-size: .76rem; font-weight: 700; }
+
+.cc-base-desc { display: block; margin-top: .25rem; font-size: .74rem; font-weight: 600; line-height: 1.5; color: hsl(var(--muted-foreground)); }
+.pbtn.on { background: hsl(var(--accent)); color: #0d0d0d; }
+/* the Advanced buttons in the dock (R3) shrink to their icon when the window is narrow; the title still says what they do */
+@media (max-width: 1280px) { .pg-dock .pbtn.adv-act span { display: none; } .pg-dock .pbtn.adv-act { padding: 0 .6rem; } }

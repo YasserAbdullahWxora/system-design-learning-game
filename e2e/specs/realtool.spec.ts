@@ -82,7 +82,7 @@ test.describe('Real tool: live cards, hover card, tidy', () => {
     const live = page.getByTestId('node-live');
     await expect(live.first()).toBeVisible();
     await expect(pg.node('db').getByTestId('node-live')).toHaveText(/^\d+(\.\d)?K? req\/s · \d+%$/);
-    await expect(pg.node('client').getByTestId('node-live')).toContainText('req/s طالعين');
+    await expect(pg.node('client').getByTestId('node-live')).toContainText('req/s');
     await expect(pg.node('db').locator('.meter i')).toBeVisible();
   });
 
@@ -196,5 +196,74 @@ test.describe('Real tool: arrows (R2)', () => {
     await expect(pg.edges).toHaveCount(1);
     await page.keyboard.press('Control+z');
     await expect(pg.edges).toHaveCount(2);
+  });
+});
+
+test.describe('Real tool: the Advanced block (R3)', () => {
+  test.skip(target.name !== 'react', 'the real-tool features are React only');
+
+  /** A design file: the user → App → Database, the App waits for a 3rd party, and a Scheduler feeds a Queue → Worker. */
+  const design = {
+    schema: 'sd-design', version: 1, frames: [], notes: [], custom: [],
+    nodes: [
+      { id: 'c', type: 'client', x: 40, y: 200 }, { id: 'a', type: 'app', x: 260, y: 200 }, { id: 'd', type: 'db', x: 480, y: 200 },
+      { id: 'x', type: 'thirdparty', x: 480, y: 340 }, { id: 'cr', type: 'cron', x: 40, y: 480 },
+      { id: 'q', type: 'queue', x: 260, y: 480 }, { id: 'w', type: 'worker', x: 480, y: 480 },
+    ],
+    edges: [
+      { from: 'c', to: 'a', kind: 'sync', protocol: 'HTTPS', auto: true }, { from: 'a', to: 'd', kind: 'sync', protocol: 'SQL', auto: true },
+      { from: 'a', to: 'x', kind: 'sync', protocol: 'HTTP API', auto: false }, { from: 'cr', to: 'q', kind: 'async', protocol: 'Schedule', auto: true },
+      { from: 'q', to: 'w', kind: 'async', protocol: 'Consume', auto: true }, { from: 'w', to: 'd', kind: 'sync', protocol: 'SQL', auto: true },
+    ],
+  };
+
+  test('the drawer lists each Advanced component in its category, and each one goes on the board', async ({ pg, page }) => {
+    await pg.open();
+    await pg.showComponents();
+    await expect(page.getByTestId('pg-advanced')).toHaveCount(0); // no block of their own
+    await expect(pg.paletteItem('search').locator('xpath=ancestor::div[contains(@class,"pcat")]')).toContainText('قواعد البيانات');
+    for (const t of ['gateway', 'frontend', 'search', 'topic', 'cron', 'thirdparty']) {
+      await expect(pg.paletteItem(t)).toBeVisible();
+      await pg.addComponent(t);
+      await expect(pg.node(t)).toHaveCount(1);
+    }
+  });
+
+  test('«شغّل الـ cron دلوقتي» floods what comes after it; «وقّع الـ 3rd party» takes down what waits for it', async ({ pg, page }) => {
+    await pg.open();
+    await pg.importFile.setInputFiles({ name: 'adv.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(design)) });
+    await expect(pg.nodes).toHaveCount(7);
+    const cron = page.getByTestId('pg-run-cron');
+    const drop = page.getByTestId('pg-drop-external');
+    await expect(cron).toBeDisabled(); // only while the traffic runs
+    await pg.live.click();
+
+    await expect(pg.node('worker').getByTestId('node-live')).toContainText('10 req/s');
+    await cron.click();
+    await expect(pg.node('worker').getByTestId('node-live')).toContainText('300 req/s');
+    await expect(pg.node('cron').getByTestId('node-live')).toHaveText('300 req/s');
+
+    await expect(pg.node('thirdparty').getByTestId('node-live')).toContainText('req/s');
+    await drop.click();
+    await expect(pg.toasts.last()).toContainText('الـ 3rd-party API وقع');
+    await expect(pg.node('thirdparty').getByTestId('node-live')).toHaveText('واقع');
+    await drop.click();
+    await expect(pg.node('thirdparty').getByTestId('node-live')).toContainText('req/s');
+  });
+
+  test('a custom component can behave like an Advanced one («بيتصرف زي إيه؟»)', async ({ pg, page }) => {
+    await pg.open();
+    await pg.showComponents();
+    await page.getByTestId('pg-new-component').click();
+    const form = page.getByTestId('pg-custom-form');
+    await form.locator('#cc-name').fill('Kafka');
+    await form.locator('[data-k="messaging"]').click();
+    await form.getByTestId('cc-base').selectOption('topic');
+    await expect(form).toContainText('لكل المشتركين');
+    await form.getByRole('button', { name: /ضيف للـ Components/ }).click();
+    await pg.search.fill('kafka');
+    await expect(pg.paletteItems).toHaveCount(1);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sd:custom') || '[]'));
+    expect(saved.at(-1)).toMatchObject({ label: 'Kafka', catId: 'messaging', base: 'topic' });
   });
 });

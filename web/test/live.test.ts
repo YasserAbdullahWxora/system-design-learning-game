@@ -1,6 +1,6 @@
 /* The live numbers on a card (core/live.ts) and the tidy layout (core/layout.ts). */
 import { describe, expect, it } from 'vitest';
-import { USECASES, analyze, formatRps, liveLine, nodeLive } from '@/core';
+import { USECASES, analyze, formatRps, liveHelp, liveLine, liveRole, nodeLive } from '@/core';
 import { depthFromClient, tidyLayout } from '@/core/layout.ts';
 
 const T = (n: number) => ({ static: 0, read: n, write: 0, upload: 0 });
@@ -39,7 +39,7 @@ describe('formatRps and liveLine', () => {
   });
   it('says what the card shows under the name', () => {
     expect(liveLine({ rps: 490, pct: 62, state: 'ok' })).toBe('490 req/s · 62%');
-    expect(liveLine({ rps: 490, pct: 0, state: 'ok' }, true)).toBe('490 req/s طالعين');
+    expect(liveLine({ rps: 490, pct: 0, state: 'ok' }, true)).toBe('490 req/s');
     expect(liveLine({ rps: 0, pct: 0, state: 'idle' })).toBe('مفيش طلبات');
     expect(liveLine({ rps: 0, pct: 0, state: 'dead' })).toBe('واقع');
   });
@@ -115,5 +115,25 @@ describe('tidyLayout', () => {
   });
   it('an empty board stays empty', () => {
     expect(tidyLayout([], [], o)).toEqual({});
+  });
+});
+
+describe('liveHelp: what the card numbers mean', () => {
+  it('the user: total requests per second, not internet speed', () => {
+    const [r] = liveHelp({ rps: 784, pct: 0, state: 'ok' }, 'client');
+    expect(r.k).toBe('784 req/s');
+    expect(r.v).toContain('مش سرعة النت');
+  });
+  it('a component: req/s and how full it is, with its capacity', () => {
+    const rows = liveHelp({ rps: 99, pct: 83, state: 'busy' });
+    expect(rows.map((r) => r.k)).toEqual(['99 req/s', '83%']);
+    expect(rows[1].v).toContain('119 req/s');
+  });
+  it('a Scheduler sends work on its own; a 3rd party\'s % is of its rate limit', () => {
+    expect(liveHelp({ rps: 10, pct: 0, state: 'ok' }, 'cron')[0].v).toContain('Scheduler');
+    expect(liveHelp({ rps: 400, pct: 80, state: 'busy' }, 'external')[1].v).toContain('rate limit');
+  });
+  it('liveRole goes by what a component behaves like', () => {
+    expect(['client', 'cron', 'thirdparty', 'app'].map(liveRole)).toEqual(['client', 'cron', 'external', 'node']);
   });
 });

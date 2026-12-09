@@ -1,12 +1,16 @@
 /*
  * Create or edit a custom component (React migration step 5), ported from customModal() in legacy/js/playground.js.
- * Categories are fixed (CATS); a custom component behaves like one of its category's built-in types in the engine.
+ * Categories are fixed (CATS); a custom component behaves like one of its category's types in the engine:
+ * a basic one, or one from the Advanced block (R3: «بيتصرف زي إيه؟»).
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { CATS, type BuiltinType, type CustomComponent } from '@/core'
+import { CATS, basesOf, type BaseType, type CustomComponent } from '@/core'
 import { Icon } from '@/features/board/Icon'
 import { registry } from '@/features/board/registry'
+
+/** The capacity a new component starts with: its base's (a Scheduler has no limit, so the form's top). */
+const capOf = (b: string) => (Number.isFinite(registry.comp[b].cap) ? registry.comp[b].cap : 100000)
 
 const CAT_VAR: Record<string, string> = { edge: '--accent', compute: '--primary', data: '--foreground', async: '--success' }
 
@@ -23,28 +27,29 @@ export function CustomComponentModal({ existing, presetName, onSave, onClose }: 
   const comp = registry.comp
   const [label, setLabel] = useState(existing ? existing.label : presetName || '')
   const [catId, setCatId] = useState(existing ? existing.catId : CATS[0].id)
-  const [base, setBase] = useState<BuiltinType>(existing ? existing.base : CATS[0].bases[0])
+  const [base, setBase] = useState<BaseType>(existing ? existing.base : CATS[0].bases[0])
   // capacity and cost reset to the base type's when the base changes
-  const [cap, setCap] = useState(String(existing ? existing.cap : comp[base].cap))
+  const [cap, setCap] = useState(String(existing ? existing.cap : capOf(base)))
   const [cost, setCost] = useState(String(existing ? existing.cost : comp[base].cost))
   const [desc, setDesc] = useState(existing?.desc || '')
   const name = useRef<HTMLInputElement>(null)
   const cat = CATS.find((k) => k.id === catId)!
+  const bases = basesOf(cat)
 
   useEffect(() => {
     const t = setTimeout(() => name.current?.focus(), 50)
     return () => clearTimeout(t)
   }, [])
 
-  const pickBase = (b: BuiltinType) => {
+  const pickBase = (b: BaseType) => {
     setBase(b)
-    setCap(String(comp[b].cap))
+    setCap(String(capOf(b)))
     setCost(String(comp[b].cost))
   }
   const pickCat = (id: typeof catId) => {
     setCatId(id)
     const k = CATS.find((x) => x.id === id)!
-    if (!k.bases.includes(base)) pickBase(k.bases[0])
+    if (!basesOf(k).includes(base)) pickBase(k.bases[0])
   }
 
   const submit = (e: FormEvent) => {
@@ -56,7 +61,7 @@ export function CustomComponentModal({ existing, presetName, onSave, onClose }: 
       label: l,
       catId,
       base,
-      cap: Math.max(1, Math.min(100000, Math.round(+cap || comp[base].cap))),
+      cap: Math.max(1, Math.min(100000, Math.round(+cap || capOf(base)))),
       cost: Math.max(0, Math.min(10000, Math.round(+cost || 0))),
       desc: desc.trim(),
     })
@@ -94,16 +99,17 @@ export function CustomComponentModal({ existing, presetName, onSave, onClose }: 
               ))}
             </div>
           </div>
-          {cat.bases.length > 1 && (
+          {bases.length > 1 && (
             <label>
-              بيتصرف زي
-              <select id="cc-base" value={base} onChange={(e) => pickBase(e.target.value as BuiltinType)}>
-                {cat.bases.map((b) => (
+              بيتصرف زي إيه؟
+              <select id="cc-base" data-testid="cc-base" value={base} onChange={(e) => pickBase(e.target.value as BaseType)}>
+                {bases.map((b) => (
                   <option key={b} value={b}>
                     {comp[b].label}
                   </option>
                 ))}
               </select>
+              <small className="cc-base-desc">{comp[base].desc}</small>
             </label>
           )}
           <div className="two">

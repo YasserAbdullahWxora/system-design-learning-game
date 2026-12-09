@@ -12,6 +12,13 @@ export const REAL: Record<string, { usd: number; what: string }> = {
   queue: { usd: 5, what: 'Queue مُدارة (SQS / Pub/Sub): بتتحاسب بالاستهلاك' },
   worker: { usd: 35, what: 'VM صغيرة أو container للـ Worker' },
   storage: { usd: 25, what: 'Object Storage (S3 / GCS) + طلبات ونقل' },
+  // the Advanced block (R3)
+  gateway: { usd: 15, what: 'API Gateway مُدار (AWS API Gateway / Apigee) بالاستهلاك' },
+  frontend: { usd: 20, what: 'استضافة الـ frontend (Vercel / Cloud Run)' },
+  search: { usd: 90, what: 'Search مُدار (OpenSearch / Elastic Cloud) حجم صغير' },
+  topic: { usd: 5, what: 'Pub/Sub مُدار (SNS / Pub/Sub): بيتحاسب بالاستهلاك' },
+  cron: { usd: 1, what: 'Scheduler مُدار (EventBridge Scheduler / Cloud Scheduler)' },
+  thirdparty: { usd: 50, what: 'اشتراك أو رسوم استخدام الخدمة (Stripe، Twilio…)' },
 }
 
 /** Monthly USD of one piece; a custom component scales its base's price by its game cost. */

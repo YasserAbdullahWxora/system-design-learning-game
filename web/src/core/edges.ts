@@ -5,7 +5,7 @@
  * (core/edgeRules.ts): known pairs are auto (faded label), service ↔ service / 3rd party are a design decision that
  * starts as `HTTP API · sync`. The student can pick for a decision, override an auto one («غيّرها برضه»), or reset.
  */
-import { BUILTIN_COMP } from './data.ts';
+import { ALL_COMP } from './data.ts';
 import { DECISION_PROTOCOLS, EDGE_KINDS, ruleFor, type EdgeKind, type EdgeRule } from './edgeRules.ts';
 import type { ComponentCatalog } from './types.ts';
 
@@ -32,7 +32,7 @@ const chosen = (e: EdgeLike): e is EdgeLike & EdgeChoice =>
 export const labelOf = (r: { kind: EdgeKind; protocol: string; auto: boolean }) => (r.auto ? r.protocol : `${r.protocol} · ${r.kind}`);
 
 /** The arrow's connection: the student's choice if there is one, else the rule for its two component types. */
-export function edgeInfo(e: EdgeLike, fromType: string, toType: string, comp: ComponentCatalog = BUILTIN_COMP): EdgeInfo {
+export function edgeInfo(e: EdgeLike, fromType: string, toType: string, comp: ComponentCatalog = ALL_COMP): EdgeInfo {
   const rule = ruleFor(fromType, toType, comp);
   const decision = !rule.auto;
   const r: EdgeRule = chosen(e) ? { kind: e.kind, protocol: e.protocol, auto: false } : rule;

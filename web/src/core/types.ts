@@ -5,7 +5,11 @@
 
 /** Built-in component type ids. Custom components get generated ids (e.g. "xk3j9a2b"). */
 export type BuiltinType = 'client' | 'cdn' | 'lb' | 'app' | 'cache' | 'db' | 'replica' | 'queue' | 'worker' | 'storage';
-export type ComponentType = BuiltinType | (string & {});
+/** The Advanced block (Playground only, R3): each one brings a behavior the basics don't have. */
+export type AdvancedType = 'gateway' | 'frontend' | 'search' | 'topic' | 'cron' | 'thirdparty';
+/** A type the engine knows how to simulate: what a custom component can behave like. */
+export type BaseType = BuiltinType | AdvancedType;
+export type ComponentType = BaseType | (string & {});
 
 /** Color strip on the board. */
 export type ColorCat = 'edge' | 'compute' | 'data' | 'async';
@@ -27,9 +31,11 @@ export interface ComponentDef {
   desc: string;
   con?: string;
   /** Custom components only: the built-in type it behaves like in the simulation. */
-  base?: BuiltinType;
+  base?: BaseType;
   catId?: CategoryId;
   custom?: true;
+  /** In the Advanced block of the drawer (R3). */
+  advanced?: true;
 }
 
 export type ComponentCatalog = Record<string, ComponentDef>;
@@ -49,7 +55,7 @@ export interface CustomComponent {
   id?: string;
   label: string;
   catId: CategoryId;
-  base: BuiltinType;
+  base: BaseType;
   cap: number;
   cost: number;
   desc?: string;
@@ -86,6 +92,8 @@ export interface Graph {
 export interface AnalyzeOptions {
   dead?: Set<string>;
   mult?: number;
+  /** The Scheduler runs its whole batch now («شغّل الـ cron دلوقتي»), not its usual trickle. */
+  cronBurst?: boolean;
 }
 
 /** A node as the engine sees it: `type` is the behavior (custom → base), `kind` is the real catalog type. */
@@ -96,7 +104,17 @@ export interface SimNode extends GraphNode {
 export type FlowAction =
   | { f: number; act: 'fwd'; to: string }
   | { f: number; act: 'fail'; why: string }
-  | { f: number; act: 'finish'; hit?: 'cdn' | 'cache'; origin?: boolean; async?: string[] };
+  | {
+      f: number;
+      act: 'finish';
+      hit?: 'cdn' | 'cache';
+      origin?: boolean;
+      /** handed on in the background: a queue gives each message to one of them, a topic (`fanout`) to all */
+      async?: string[];
+      /** the kind of work handed on (default 'upload', the queue's) */
+      asyncType?: TrafficType;
+      fanout?: boolean;
+    };
 
 export interface TraversalStats {
   units: Record<string, number>;
@@ -132,6 +150,8 @@ export interface Analysis {
   /** Per-node routing decision, used by the visual simulation sampler. */
   resolve: (n: { id: string; type?: ComponentType }, type: TrafficType, parent?: string | null) => FlowAction[];
   dead: Set<string>;
+  /** Jobs per second each Scheduler sends in this analysis (background work, not users). Only with a Scheduler. */
+  cronRate?: number;
 }
 
 export type Severity = 'bad' | 'warn' | 'info';

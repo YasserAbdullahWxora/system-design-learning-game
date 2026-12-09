@@ -4,7 +4,7 @@
  * Custom components: «اعمل component بتاعك», «اعمله؟» on an empty search, and edit / delete on each custom item (step 5).
  */
 import { useState } from 'react'
-import { CATS, catOf } from '@/core'
+import { ADVANCED_BASES, CATS, catOf } from '@/core'
 import { Icon } from '@/features/board/Icon'
 import { registry } from '@/features/board/registry'
 import { ComponentTip, type TipAt } from '@/features/board/ComponentTip'
@@ -36,7 +36,8 @@ export function Library({ tip, onTip, onPick, onNew, onEdit, onDelete }: Props) 
   }
   const groups = CATS.map((k) => ({
     k,
-    types: [...k.bases, ...registry.custom.filter((c) => c.catId === k.id).map((c) => c.id!)].filter(match),
+    // the basics, then the category's Advanced components (R3), then the student's own
+    types: [...k.bases, ...ADVANCED_BASES[k.id], ...registry.custom.filter((c) => c.catId === k.id).map((c) => c.id!)].filter(match),
   })).filter((g) => g.types.length)
 
   return (
@@ -55,7 +56,30 @@ export function Library({ tip, onTip, onPick, onNew, onEdit, onDelete }: Props) 
                   {k.ar || k.label}
                 </h4>
                 <div className="lib-grid">
-                  {types.map((t) => {
+                  {types.map(item)}
+                </div>
+              </div>
+            ))
+          ) : (
+            <p className="lib-empty">
+              مفيش component بالاسم ده.{' '}
+              <button className="linkbtn" onClick={() => onNew(query.trim())}>
+                اعمله؟
+              </button>
+            </p>
+          )}
+        </div>
+        <button className="yt-btn sm lib-new" data-testid="pg-new-component" onClick={() => onNew()}>
+          <Icon name="plus" size={14} />
+          اعمل component بتاعك
+        </button>
+      </div>
+      <ComponentTip at={hover} />
+      <div className="lib-tip">{tip && comp[tip] ? <Tip type={tip} /> : DEFAULT_TIP}</div>
+    </>
+  )
+
+  function item(t: string) {
                     const c = comp[t]
                     const short = String(c.desc || '').split(/[.:،]/)[0]
                     return (
@@ -96,28 +120,7 @@ export function Library({ tip, onTip, onPick, onNew, onEdit, onDelete }: Props) 
                         )}
                       </div>
                     )
-                  })}
-                </div>
-              </div>
-            ))
-          ) : (
-            <p className="lib-empty">
-              مفيش component بالاسم ده.{' '}
-              <button className="linkbtn" onClick={() => onNew(query.trim())}>
-                اعمله؟
-              </button>
-            </p>
-          )}
-        </div>
-        <button className="yt-btn sm lib-new" data-testid="pg-new-component" onClick={() => onNew()}>
-          <Icon name="plus" size={14} />
-          اعمل component بتاعك
-        </button>
-      </div>
-      <ComponentTip at={hover} />
-      <div className="lib-tip">{tip && comp[tip] ? <Tip type={tip} /> : DEFAULT_TIP}</div>
-    </>
-  )
+  }
 }
 
 function Tip({ type }: { type: string }) {
@@ -128,7 +131,7 @@ function Tip({ type }: { type: string }) {
     <>
       <b>{c.label}</b>{' '}
       <span className="latin muted">
-        cap {c.cap}/s · ~${usdOf(type, comp)}/شهر
+        {Number.isFinite(c.cap) && `cap ${c.cap}/s · `}~${usdOf(type, comp)}/شهر
       </span>
       <br />
       {c.desc}

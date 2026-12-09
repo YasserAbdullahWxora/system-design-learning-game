@@ -8,7 +8,7 @@
  *   validate(raw)     the problems in a v1 design, in Arabic ([] = fine)
  *   toJSON / fromJSON the file
  */
-import { BUILTIN_COMP, CATS } from './data.ts';
+import { ALL_COMP, CATS, basesOf } from './data.ts';
 import { EDGE_KINDS, type EdgeKind } from './edgeRules.ts';
 import { edgeInfo } from './edges.ts';
 import type { ComponentCatalog, CustomComponent } from './types.ts';
@@ -82,7 +82,7 @@ function edgeOf(e: BoardLike['edges'][number], types: Map<string, string>, comp:
  * The board → a Design. Arrows to missing nodes, repeated arrows and arrows to self are dropped.
  * `custom` = every saved custom component; only the ones the design uses go in.
  */
-export function fromBoard(board: BoardLike, comp: ComponentCatalog = BUILTIN_COMP, custom: CustomComponent[] = [], name?: string): Design {
+export function fromBoard(board: BoardLike, comp: ComponentCatalog = ALL_COMP, custom: CustomComponent[] = [], name?: string): Design {
   const nodes: DesignNode[] = [];
   const types = new Map<string, string>();
   for (const n of board.nodes || []) {
@@ -140,7 +140,7 @@ export const isDesignFile = (raw: unknown): raw is Obj => isObj(raw) && raw.sche
  * Any saved design → v1. An old save ({ nodes, edges, stickies }, the `sd2:playground` shape) is converted:
  * every arrow gets its kind. A v1 design comes back as is (run `validate` on it). Returns null for anything else.
  */
-export function migrate(raw: unknown, comp: ComponentCatalog = BUILTIN_COMP, custom: CustomComponent[] = []): Design | null {
+export function migrate(raw: unknown, comp: ComponentCatalog = ALL_COMP, custom: CustomComponent[] = []): Design | null {
   if (isDesignFile(raw)) return raw.version === DESIGN_VERSION ? (raw as unknown as Design) : null;
   if (!isObj(raw) || !Array.isArray(raw.nodes)) return null;
   const board: BoardLike = {
@@ -154,7 +154,7 @@ export function migrate(raw: unknown, comp: ComponentCatalog = BUILTIN_COMP, cus
 /* ---------- validation ---------- */
 
 /** The problems in a v1 design, in Arabic. `comp` = the components this machine knows (custom ones in the file count too). */
-export function validate(raw: unknown, comp: ComponentCatalog = BUILTIN_COMP): string[] {
+export function validate(raw: unknown, comp: ComponentCatalog = ALL_COMP): string[] {
   const errs: string[] = [];
   if (!isDesignFile(raw)) return ['ده مش ملف design.'];
   if (raw.version !== DESIGN_VERSION) {
@@ -168,7 +168,7 @@ export function validate(raw: unknown, comp: ComponentCatalog = BUILTIN_COMP): s
   const known = new Set(Object.keys(comp));
   (raw.custom as unknown[]).forEach((c, i) => {
     const ok = isObj(c) && isId(c.id) && isId(c.label) && isNum(c.cap) && c.cap >= 0 && isNum(c.cost) && c.cost >= 0
-      && CATS.some((k) => k.id === c.catId) && isStr(c.base) && c.base in BUILTIN_COMP;
+      && isStr(c.base) && CATS.some((k) => k.id === c.catId && (basesOf(k) as string[]).includes(c.base as string));
     if (ok) known.add(c.id as string);
     else errs.push(`الـ custom component رقم ${i + 1} ناقص أو غلط.`);
   });
@@ -214,7 +214,7 @@ export const toJSON = (d: Design): string => JSON.stringify(d, null, 2);
  * Read a design file. A v1 file must be valid as is; an old save is converted first.
  * `comp` = the components this machine knows, so a file with a component nobody defined is refused.
  */
-export function fromJSON(text: string, comp: ComponentCatalog = BUILTIN_COMP): Parsed {
+export function fromJSON(text: string, comp: ComponentCatalog = ALL_COMP): Parsed {
   let raw: unknown;
   try {
     raw = JSON.parse(text);

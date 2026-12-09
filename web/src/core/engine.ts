@@ -3,10 +3,19 @@
  * Port of js/engine.js. The arithmetic runs in the same order as the legacy file so results are bit-identical
  * (the parity tests in web/test/parity.test.ts check this). Arabic copy is byte-identical.
  *
- * Every function takes an optional component catalog (`comp`), defaulting to the built-in components.
+ * Every function takes an optional component catalog (`comp`), defaulting to the built-in + Advanced components.
  * Pass `registry.comp` from createCustomRegistry() when the graph may contain custom components.
+ *
+ * The Advanced block (R3) adds behaviors on top, and a graph with none of them runs exactly as before:
+ *   gateway / frontend   more ways in: the gateway routes to the services, the frontend serves pages itself
+ *   search               a derived store: filled in the background by an async arrow (from the Database, a Worker or
+ *                        a Topic), it answers SEARCH_SHARE of the reads of an App linked to it; empty, those reads fail
+ *   topic                fan-out: every subscriber gets a full copy (a queue splits the messages among its workers)
+ *   cron                 makes background work on its own (CRON_RPS, or CRON_BURST when it runs its batch now)
+ *   thirdparty           a sync call an App / Worker waits for on every request: EXT_LAT slower, and when it is
+ *                        down the request fails (unless a Queue and a Worker stand between them)
  */
-import { BUILTIN_COMP } from './data.ts';
+import { ALL_COMP } from './data.ts';
 import type {
   Analysis, AnalyzeOptions, ComponentCatalog, ComponentType, Concern, EvalLevel, Evaluation, FlowAction, FullRun,
   Graph, GraphNode, RunLevel, SimNode, Traffic, TrafficType, TraversalStats, Warning,
@@ -14,9 +23,20 @@ import type {
 
 export const TYPES: TrafficType[] = ['static', 'read', 'write', 'upload'];
 const HIT = { cdn: 0.9, cache: 0.8 };
-const AWARE: Record<string, 1> = { client: 1, lb: 1, app: 1, cache: 1 }; // node types that skip dead targets (health checks / failover)
-const ENTRY = [['lb', 'app'], ['cdn']];
-const STATIC_ENTRY = [['cdn'], ['storage'], ['lb', 'app']];
+const AWARE: Record<string, 1> = { client: 1, lb: 1, app: 1, cache: 1, gateway: 1, frontend: 1 }; // node types that skip dead targets (health checks / failover)
+const ENTRY = [['lb', 'app', 'gateway'], ['frontend'], ['cdn']];
+const STATIC_ENTRY = [['cdn'], ['frontend'], ['storage'], ['lb', 'app', 'gateway']];
+/** Share of an App's reads that are searches, when it is linked to a Search Index. */
+export const SEARCH_SHARE = 0.3;
+/** Jobs per second a Scheduler sends usually, and when it runs its whole batch now. */
+export const CRON_RPS = 10;
+export const CRON_BURST = 300;
+/** How long a 3rd-party API takes to answer (ms). */
+export const EXT_LAT = 250;
+/** Who can fill a Search Index (an async arrow from one of these). */
+const FEEDS_SEARCH = new Set(['db', 'replica', 'worker', 'topic', 'storage']);
+/** Who waits for a 3rd-party API it is linked to, on every request it handles. */
+const CALLS_EXTERNAL = new Set(['app', 'worker']);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const zeroTraffic = (): Traffic => ({ static: 0, read: 0, write: 0, upload: 0 });
 
@@ -25,6 +45,7 @@ function weight(n: SimNode, type: TrafficType, hasQueueOut: boolean): number {
     case 'app': return type === 'upload' ? (hasQueueOut ? 1 : 10) : 1;
     case 'db': return type === 'write' ? 2 : type === 'upload' ? 8 : 1;
     case 'replica': return type === 'write' ? 2 : 1;
+    case 'search': return type === 'write' ? 2 : 1; // indexing costs more than a search
     default: return 1;
   }
 }
@@ -39,6 +60,11 @@ function nodeLat(n: SimNode, type: TrafficType, hasQueueOut: boolean): number {
     case 'replica': return type === 'write' ? 35 : 20;
     case 'storage': return type === 'upload' ? 150 : 40;
     case 'queue': return 4;
+    case 'gateway': return 5;
+    case 'frontend': return type === 'static' ? 10 : 5;
+    case 'search': return type === 'write' ? 30 : 15;
+    case 'topic': return 4;
+    case 'thirdparty': return EXT_LAT;
     default: return 0;
   }
 }
@@ -48,7 +74,7 @@ const pen = (u: number) => (u <= 0.6 ? 1 : Math.min(12, 1 + (u - 0.6) * 6));
  * Flow analysis of one graph under one load.
  * opts.dead = node ids that are down, opts.mult = traffic multiplier (spike).
  */
-export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentCatalog = BUILTIN_COMP): Analysis {
+export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentCatalog = ALL_COMP): Analysis {
   opts = opts || {};
   const dead = opts.dead || new Set<string>();
   const mult = opts.mult || 1;
@@ -59,10 +85,15 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
   });
   const byId: Record<string, SimNode> = {};
   const outs: Record<string, string[]> = {};
-  nodes.forEach((n) => { byId[n.id] = n; outs[n.id] = []; });
+  const ins: Record<string, string[]> = {};
+  nodes.forEach((n) => { byId[n.id] = n; outs[n.id] = []; ins[n.id] = []; });
   G.edges.forEach((e) => {
-    if (byId[e.from] && byId[e.to] && e.from !== e.to && !outs[e.from].includes(e.to)) outs[e.from].push(e.to);
+    if (byId[e.from] && byId[e.to] && e.from !== e.to && !outs[e.from].includes(e.to)) { outs[e.from].push(e.to); ins[e.to].push(e.from); }
   });
+  const cronRate = opts.cronBurst ? CRON_BURST : CRON_RPS;
+  const outsOfType = (n: SimNode, types: string[]) => outs[n.id].filter((id) => types.includes(byId[id].type));
+  /** A Search Index has something filling it in the background. */
+  const fed = (n: SimNode) => ins[n.id].some((id) => FEEDS_SEARCH.has(byId[id].type));
   const traffic = {} as Traffic;
   TYPES.forEach((t) => (traffic[t] = (G.traffic[t] || 0) * mult));
   const clients = nodes.filter((n) => n.type === 'client');
@@ -94,17 +125,29 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
         return fwd(n, type === 'static' ? STATIC_ENTRY : ENTRY, 1) || FAIL('no-path');
       case 'cdn':
         if (type === 'static') {
-          const miss = fwd(n, [['lb', 'app'], ['storage']], 1 - HIT.cdn);
+          const miss = fwd(n, [['lb', 'app', 'gateway', 'frontend'], ['storage']], 1 - HIT.cdn);
           return ([{ f: HIT.cdn, act: 'finish', hit: 'cdn' }] as FlowAction[]).concat(miss || [{ f: 1 - HIT.cdn, act: 'finish', origin: true }]);
         }
-        return fwd(n, [['lb', 'app'], ['storage']], 1) || FAIL('cdn-dead-end');
+        return fwd(n, [['lb', 'app', 'gateway', 'frontend'], ['storage']], 1) || FAIL('cdn-dead-end');
       case 'lb':
-        return fwd(n, [['app', 'lb']], 1) || FAIL('lb-dead-end');
+        return fwd(n, [['app', 'lb', 'gateway', 'frontend']], 1) || FAIL('lb-dead-end');
+      case 'gateway':
+        if (type === 'static') return fwd(n, [['frontend'], ['storage'], ['app', 'lb']], 1) || FAIL('gateway-dead-end');
+        return fwd(n, [['app', 'lb']], 1) || FAIL('gateway-dead-end');
+      case 'frontend':
+        if (type === 'static') return [{ f: 1, act: 'finish' }];
+        return fwd(n, [['gateway', 'lb', 'app']], 1) || FAIL('frontend-no-api');
       case 'app':
         if (type === 'static') return [{ f: 1, act: 'finish' }];
-        if (type === 'read') return fwd(n, [['cache'], ['replica', 'db']], 1) || FAIL('no-db');
+        if (type === 'read') {
+          const search = pick(n, [['search']]);
+          if (!search.length) return fwd(n, [['cache'], ['replica', 'db']], 1) || FAIL('no-db');
+          const rest = 1 - SEARCH_SHARE;
+          return search.map((id) => ({ f: SEARCH_SHARE / search.length, act: 'fwd' as const, to: id } as FlowAction))
+            .concat(fwd(n, [['cache'], ['replica', 'db']], rest) || FAIL('no-db', rest));
+        }
         if (type === 'write') return fwd(n, [['db'], ['replica']], 1) || FAIL('no-db');
-        return fwd(n, [['queue'], ['storage'], ['db']], 1) || FAIL('no-store');
+        return fwd(n, [['queue', 'topic'], ['storage'], ['db']], 1) || FAIL('no-store');
       case 'cache': {
         if (type !== 'read') return FAIL('cache-write');
         const miss = fwd(n, [['replica', 'db']], 1 - HIT.cache) ||
@@ -121,6 +164,18 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
       }
       case 'worker':
         return fwd(n, [['storage'], ['db']], 1) || [{ f: 1, act: 'finish' }];
+      case 'topic': {
+        const subs = outs[n.id].filter((id) => byId[id].type !== 'client' && !dead.has(id));
+        if (!subs.length) return FAIL('topic-no-sub');
+        return [{ f: 1, act: 'finish', async: subs, asyncType: type, fanout: true }];
+      }
+      case 'search':
+        if (type === 'write') return [{ f: 1, act: 'finish' }]; // being filled
+        if (type !== 'read') return FAIL('search-write');
+        return fed(n) ? [{ f: 1, act: 'finish' }] : FAIL('search-empty');
+      case 'cron':
+        return fwd(n, [['queue', 'topic'], ['worker', 'app', 'gateway', 'lb'], ['db']], 1) || FAIL('cron-no-target');
+      case 'thirdparty': return [{ f: 1, act: 'finish' }];
       default: return FAIL('unknown');
     }
   }
@@ -139,8 +194,26 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
       const q = hasOut(n, 'queue');
       out.units[id] += amt * surv * weight(n, type, q);
       out.load[id][type] += amt * surv;
-      const s = surv * nsurv[id];
-      const l = lat + nodeLat(n, type, q) * (penUtil ? pen(penUtil[id] || 0) : 1);
+      let s = surv * nsurv[id];
+      let l = lat + nodeLat(n, type, q) * (penUtil ? pen(penUtil[id] || 0) : 1);
+      // a 3rd-party API this node waits for: every request it handles calls it, and fails when it can't answer
+      if (CALLS_EXTERNAL.has(n.type) && type !== 'static') {
+        for (const x of outsOfType(n, ['thirdparty'])) {
+          out.units[x] += amt * s;
+          out.load[x][type] += amt * s;
+          const lost = s * (1 - nsurv[x]);
+          if (!isAsync && lost > 0) out.fails['external-down'] = (out.fails['external-down'] || 0) + amt * lost;
+          s *= nsurv[x];
+          l += EXT_LAT * (penUtil ? pen(penUtil[x] || 0) : 1);
+        }
+      }
+      // work handed on in the background, besides the answer: a write lands in the Database, which fills a Search
+      // Index; an App publishes its writes on a Topic; a Worker indexes what it made
+      const side: string[] = [];
+      if (type === 'write' && (n.type === 'db' || n.type === 'app')) side.push(...outsOfType(n, n.type === 'db' ? ['search', 'topic'] : ['topic']));
+      if (n.type === 'worker') side.push(...outsOfType(n, ['search', 'topic']));
+      // (they carry the path, so App → Topic → the same App stops instead of going round)
+      side.forEach((sid) => visit(sid, 'write', amt, s, 0, id, depth + 1, new Set(path).add(id), true));
       path.add(id);
       const acts = resolve(n, type, parent);
       for (const a of acts) {
@@ -157,11 +230,12 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
             out.latMass += ok * (l + (a.hit === 'cdn' ? 0 : (G.farMs || 0)));
             if (a.hit) out.hits[a.hit] += ok;
             if (type === 'static' && n.type === 'app') out.staticAtApp += ok;
-            if (type === 'upload' && n.type === 'queue') out.uploadViaQueue += ok;
-            if (type === 'read' && (n.type === 'cache' || n.type === 'replica')) out.readOffloaded += ok;
+            if (type === 'upload' && (n.type === 'queue' || n.type === 'topic')) out.uploadViaQueue += ok;
+            if (type === 'read' && (n.type === 'cache' || n.type === 'replica' || n.type === 'search')) out.readOffloaded += ok;
           }
           const asyncIds = a.async;
-          if (asyncIds) asyncIds.forEach((wid) => visit(wid, 'upload', m / asyncIds.length, s, 0, id, depth + 1, new Set(), true));
+          // a queue splits the messages among its workers; a topic gives every subscriber a full copy
+          if (asyncIds) asyncIds.forEach((wid) => visit(wid, a.asyncType || 'upload', a.fanout ? m : m / asyncIds.length, s, 0, id, depth + 1, a.fanout ? new Set(path) : new Set(), true));
         } else {
           visit(a.to, type, m, s, l, id, depth + 1, path, isAsync);
         }
@@ -178,6 +252,8 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
         if (traffic[t] > 0) visit(c.id, t, traffic[t] / clients.length, 1, 0, null, 0, new Set(), false);
       });
     });
+    // Schedulers make background work on their own: it loads what it reaches, but no user waits for it
+    nodes.forEach((c) => { if (c.type === 'cron' && !dead.has(c.id)) visit(c.id, 'write', cronRate, 1, 0, null, 0, new Set(), true); });
     return out;
   }
 
@@ -220,6 +296,8 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
     asyncOk, fails: res.fails, stats: res, traffic,
     resolve, // for the visual simulation sampler
     dead,
+    // only with a Scheduler on the board, so an analysis of the basics stays exactly the legacy one
+    ...(nodes.some((n) => n.type === 'cron') ? { cronRate } : {}),
   };
 }
 
@@ -237,7 +315,7 @@ export function chaosVictim(G: Graph, base: Analysis, onlyType?: ComponentType |
 }
 
 /** Ids of single points of failure: removing the node drops success noticeably. */
-export function findSpofs(G: Graph, base: Analysis, comp: ComponentCatalog = BUILTIN_COMP): string[] {
+export function findSpofs(G: Graph, base: Analysis, comp: ComponentCatalog = ALL_COMP): string[] {
   const spofIds: string[] = [];
   if (base.success > 0.05) {
     G.nodes.filter((n) => n.type !== 'client').forEach((n) => {
@@ -249,7 +327,7 @@ export function findSpofs(G: Graph, base: Analysis, comp: ComponentCatalog = BUI
   return spofIds;
 }
 
-export function evaluate(G: Graph, level: EvalLevel, comp: ComponentCatalog = BUILTIN_COMP): Evaluation {
+export function evaluate(G: Graph, level: EvalLevel, comp: ComponentCatalog = ALL_COMP): Evaluation {
   const base = analyze(G, { mult: 1 }, comp);
   const peak = analyze(G, { mult: level.spike || 1 }, comp);
   const real = G.nodes.filter((n) => n.type !== 'client');
@@ -280,9 +358,27 @@ export function evaluate(G: Graph, level: EvalLevel, comp: ComponentCatalog = BU
       warnings.push({ sev: 'warn', ids: [n.id], text: 'الـ Worker مش واخد شغل من Queue.' });
     if (n.type === 'replica' && !G.nodes.some((x) => x.type === 'db'))
       warnings.push({ sev: 'bad', ids: [n.id], text: 'Replica من غير Database أساسي.' });
-    if (n.type === 'app' && !outsOf(n.id).some((o) => ['db', 'cache', 'replica', 'queue', 'storage'].includes(o.type)) && (G.traffic.read || G.traffic.write))
+    if (n.type === 'app' && !outsOf(n.id).some((o) => ['db', 'cache', 'replica', 'queue', 'storage', 'search', 'topic'].includes(o.type)) && (G.traffic.read || G.traffic.write))
       warnings.push({ sev: 'warn', ids: [n.id], text: 'App Server مش موصول بـ Database ولا Cache.' });
   });
+  // the Advanced block (R3): a custom component is checked like the type it behaves like
+  const as = (n: GraphNode) => comp[n.type]?.base || n.type;
+  G.nodes.forEach((n) => {
+    const t = as(n);
+    if (t === 'search' && !insOf(n.id).some((o) => FEEDS_SEARCH.has(as(o))))
+      warnings.push({ sev: 'bad', ids: [n.id], text: 'الـ Search Index مش بيتملي من حاجة. وصّل له وصلة async من الـ Database أو من Worker، وإلا البحث هيرجع فاضي.' });
+    if (t === 'topic' && !outsOf(n.id).some((o) => o.type !== 'client'))
+      warnings.push({ sev: 'bad', ids: [n.id], text: 'الـ Topic مفيش حد مشترك فيه. الرسايل اللي بتتنشر عليه بتضيع.' });
+    if (t === 'cron' && !outsOf(n.id).length)
+      warnings.push({ sev: 'warn', ids: [n.id], text: 'الـ Scheduler مش موصول بحاجة يشغّلها.' });
+    if (t === 'app' && outsOf(n.id).some((o) => as(o) === 'thirdparty'))
+      warnings.push({ sev: 'warn', ids: [n.id], text: 'الـ App مستني الـ 3rd-party API في كل طلب (حوالي ' + EXT_LAT + 'ms). لو وقع، طلباتك بتقع معاه. حط Queue و Worker بينهم.' });
+  });
+  if (base.fails['frontend-no-api'])
+    warnings.push({ sev: 'warn', ids: G.nodes.filter((n) => as(n) === 'frontend').map((n) => n.id), text: 'الـ Web Frontend مش موصول بـ API، فطلبات الداتا مش لاقية تروح فين.' });
+  if (base.fails['search-empty'])
+    warnings.push({ sev: 'bad', ids: [], text: 'في عمليات بحث بتفشل علشان الـ Search Index فاضي.' });
+
   const clientOut = G.nodes.filter((n) => n.type === 'client').flatMap((c) => outsOf(c.id));
   const appsDirect = clientOut.filter((o) => o.type === 'app');
   if (appsDirect.length > 1 && !G.nodes.some((n) => n.type === 'lb'))
@@ -343,7 +439,7 @@ export function evaluate(G: Graph, level: EvalLevel, comp: ComponentCatalog = BU
 }
 
 /** Full run summary including the chaos phase (Build levels). */
-export function fullRun(G: Graph, level: RunLevel, comp: ComponentCatalog = BUILTIN_COMP): FullRun {
+export function fullRun(G: Graph, level: RunLevel, comp: ComponentCatalog = ALL_COMP): FullRun {
   const m = evaluate(G, level, comp) as FullRun;
   const victim = level.chaos ? chaosVictim(G, m.peak, level.chaosType) : null;
   m.victim = victim;
@@ -375,7 +471,7 @@ export interface PracticeCtx {
 }
 
 /** Context handed to a lesson practice step's test(X): live analysis of the learner's graph + small graph queries. */
-export function practiceCtx(G: Graph, comp: ComponentCatalog = BUILTIN_COMP): PracticeCtx {
+export function practiceCtx(G: Graph, comp: ComponentCatalog = ALL_COMP): PracticeCtx {
   const an = analyze(G, { mult: 1 }, comp);
   const ev = evaluate(G, { goals: [], stars: [], spike: 1 }, comp);
   const type: Record<string, ComponentType> = {};

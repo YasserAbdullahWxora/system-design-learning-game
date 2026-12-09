@@ -11,7 +11,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncE
 import { ACTIONS, BoardController, KEY_HELP, TOOLS, type Tool } from './BoardController'
 import { CORNERS, clamp } from './geometry'
 import { ComponentTip, type TipAt } from './ComponentTip'
-import { liveLine, nodeLive } from '@/core'
+import { liveLine, liveRole, nodeLive } from '@/core'
 import { EdgeInspector } from './EdgeInspector'
 import { Icon } from './Icon'
 import { iconHtml, sfx } from './legacyHelpers'
@@ -26,6 +26,8 @@ type Props = BoardOptions & {
 
 const CAT_EN: Record<string, string> = { edge: 'Network', compute: 'Compute', data: 'Data', async: 'Async' }
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ')
+/** The user and a Scheduler send work rather than take it (a custom component goes by what it behaves like). */
+const sends = (type: string) => ['client', 'cron'].includes(liveRole(registry.comp[type]?.base || type))
 
 export function Board({ onReady, className, testId, onChange, onSelect, onToast, ...options }: Props) {
   const [ctrl] = useState(() => new BoardController(options))
@@ -180,7 +182,10 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
             </button>
           </div>
         )}
-        <ComponentTip at={tip} />
+        <ComponentTip
+          at={tip}
+          live={tip?.id && ctrl.cards && ctrl.showUtil ? nodeLive(ctrl.liveAn, tip.id, sends(tip.type)) : null}
+        />
         {ctrl.inspectsEdges && ctrl.selEdge && !ctrl.running && <EdgeInspector ctrl={ctrl} edgeKey={ctrl.selEdge} />}
         {ctrl.marquee && (
           <div className="marquee" style={{ left: ctrl.marquee.x, top: ctrl.marquee.y, width: ctrl.marquee.w, height: ctrl.marquee.h }} />
@@ -228,7 +233,8 @@ function NodeCard({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; near
   const m = ctrl.marks(n.id)
   const pin = ctrl.pins[n.id]
   // while the design is analyzed the card shows its live numbers inside (req/s, %, a bar), like the POC's Live card
-  const client = n.type === 'client'
+  // the user and a Scheduler send work: their card shows how much, with no % and no bar
+  const client = sends(n.type)
   const live = ctrl.cards && ctrl.showUtil ? nodeLive(ctrl.liveAn, n.id, client) : null
   const barColor = m.u > 1.02 ? 'hsl(var(--destructive))' : m.u > 0.75 ? 'hsl(var(--accent))' : 'hsl(var(--success))'
   return (
