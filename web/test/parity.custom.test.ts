@@ -4,10 +4,14 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { CUSTOM_KEY, createCustomRegistry } from '@/core/custom.ts';
+import { ADVANCED_COMP } from '@/core/data.ts';
 import { evaluate } from '@/core/engine.ts';
 import type { CustomComponent, Graph } from '@/core/types.ts';
 import { MemoryStorage, loadLegacy, withStorage } from './legacy.ts';
 import { plain } from './normalize.ts';
+
+/** The catalog without the Advanced block (R3), which the legacy game never had. */
+const basics = (comp: Record<string, unknown>) => Object.fromEntries(Object.entries(comp).filter(([k]) => !(k in ADVANCED_COMP)));
 
 const saved: CustomComponent[] = [
   { id: 'xbig', label: 'Big App', catId: 'compute', base: 'app', cap: 400, cost: 90 },
@@ -25,7 +29,7 @@ describe('custom components', () => {
     const reg = createCustomRegistry(new MemoryStorage({ [CUSTOM_KEY]: json }));
     expect(reg.custom).toEqual(SD.custom);
     expect(reg.custom.map((c) => c.id)).toEqual(['xbig', 'xpg']);
-    expect(reg.comp).toEqual(SD.COMP);
+    expect(basics(reg.comp)).toEqual(SD.COMP);
   });
 
   it('empty, missing or corrupt storage → no custom components', () => {
@@ -55,7 +59,7 @@ describe('custom components', () => {
       step({ save: (c) => reg.saveCustom({ ...c }), del: (id) => reg.deleteCustom(id) });
       expect(ts.getItem(CUSTOM_KEY)).toBe(ls.getItem(CUSTOM_KEY));
       expect(reg.custom).toEqual(SD.custom);
-      expect(reg.comp).toEqual(SD.COMP);
+      expect(basics(reg.comp)).toEqual(SD.COMP);
     }
   });
 

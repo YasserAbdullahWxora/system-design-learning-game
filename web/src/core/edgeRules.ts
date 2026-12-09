@@ -6,8 +6,8 @@
  * The pairs that are a real design decision (service ↔ service, service ↔ 3rd party) start as `HTTP API · sync`
  * and the student picks (`auto: false`).
  */
-import { BUILTIN_COMP } from './data.ts';
-import type { BuiltinType, ComponentCatalog } from './types.ts';
+import { ALL_COMP } from './data.ts';
+import type { BaseType, ComponentCatalog } from './types.ts';
 
 /** How a component acts on the board, whatever it is called. */
 export type Behavior =
@@ -17,6 +17,7 @@ export type Behavior =
   | 'store' // database, replica: the data
   | 'cache'
   | 'blob' // object storage: files
+  | 'index' // search index: a copy of the data, filled in the background (R3)
   | 'queue' // each message goes to one worker
   | 'topic' // each message goes to every subscriber (R3)
   | 'worker' // background work
@@ -50,7 +51,7 @@ export const DECISION_PROTOCOLS: readonly { kind: EdgeKind; protocol: string }[]
   { kind: 'async', protocol: 'Webhook' },
 ];
 
-const BUILTIN_BEHAVIOR: Readonly<Record<BuiltinType, Behavior>> = {
+const BUILTIN_BEHAVIOR: Readonly<Record<BaseType, Behavior>> = {
   client: 'client',
   cdn: 'edge',
   lb: 'edge',
@@ -61,11 +62,18 @@ const BUILTIN_BEHAVIOR: Readonly<Record<BuiltinType, Behavior>> = {
   queue: 'queue',
   worker: 'worker',
   storage: 'blob',
+  // the Advanced block (R3)
+  gateway: 'edge',
+  frontend: 'service',
+  search: 'index',
+  topic: 'topic',
+  cron: 'trigger',
+  thirdparty: 'external',
 };
 
 /** The behavior of a component type. A custom component behaves like its `base`; an unknown type like a service. */
-export function behaviorOf(type: string, comp: ComponentCatalog = BUILTIN_COMP): Behavior {
-  const own = BUILTIN_BEHAVIOR[type as BuiltinType];
+export function behaviorOf(type: string, comp: ComponentCatalog = ALL_COMP): Behavior {
+  const own = BUILTIN_BEHAVIOR[type as BaseType];
   if (own) return own;
   const base = comp[type]?.base;
   return (base && BUILTIN_BEHAVIOR[base]) || 'service';
@@ -80,6 +88,7 @@ const FROM_CALLER: Partial<Record<Behavior, EdgeRule>> = {
   blob: rule('sync', 'Object API'),
   queue: rule('async', 'Enqueue'),
   topic: rule('async', 'Publish'),
+  index: rule('sync', 'Search'),
 };
 
 export const CACHE_NOTE = 'كده الـ Cache هو اللي بيروح للـ Database لما ميلاقيش الحاجة (read-through). المعتاد (cache-aside): الـ App Server يكلّم الـ Cache والـ Database هو بنفسه.';
@@ -96,6 +105,9 @@ export function ruleForBehaviors(from: Behavior, to: Behavior): EdgeRule {
   if (from === 'edge') return rule('sync', 'HTTP');
   if (from === 'store' && to === 'store') return rule('replication', 'Replication');
   if ((from === 'store' || from === 'blob') && (to === 'store' || to === 'cache' || to === 'blob')) return rule('async', 'Sync');
+  // the search index is filled in the background (change data capture, or a worker that indexes)
+  if ((from === 'store' || from === 'blob') && to === 'index') return rule('async', 'Index');
+  if (from === 'worker' && to === 'index') return rule('async', 'Index');
   // cache-aside is the usual way: the app reads the cache, and on a miss reads the database itself
   if (from === 'cache' && (to === 'store' || to === 'blob')) return { ...rule('sync', 'Read-through'), note: CACHE_NOTE };
   if (from === 'queue' || from === 'topic') return rule('async', 'Consume');
@@ -106,6 +118,6 @@ export function ruleForBehaviors(from: Behavior, to: Behavior): EdgeRule {
 }
 
 /** The connection an arrow between two component types gets (custom components follow their base). */
-export function ruleFor(fromType: string, toType: string, comp: ComponentCatalog = BUILTIN_COMP): EdgeRule {
+export function ruleFor(fromType: string, toType: string, comp: ComponentCatalog = ALL_COMP): EdgeRule {
   return ruleForBehaviors(behaviorOf(fromType, comp), behaviorOf(toType, comp));
 }

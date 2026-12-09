@@ -3,7 +3,7 @@
  * (Arabic copy byte for byte), and match the e2e contract in e2e/support/usecases.ts.
  */
 import { describe, expect, it } from 'vitest';
-import { BUILTIN_COMP, CATS, PALETTE, builtinCatalog, catOf } from '@/core/data.ts';
+import { ADVANCED_COMP, ALL_COMP, BUILTIN_COMP, CATS, PALETTE, builtinCatalog, catOf } from '@/core/data.ts';
 import { LEVELS } from '@/core/levels.ts';
 import { USECASES } from '@/core/usecases.ts';
 import { COMPONENTS, USE_CASES } from '../../e2e/support/usecases.ts';
@@ -32,9 +32,10 @@ describe('components', () => {
     expect(a).toEqual(b);
     expect(Buffer.from(JSON.stringify(a), 'utf8').equals(Buffer.from(JSON.stringify(b), 'utf8'))).toBe(true);
   });
-  it('builtinCatalog() is a fresh mutable copy', () => {
+  it('builtinCatalog() is a fresh mutable copy (basics + the Advanced block)', () => {
     const c = builtinCatalog();
-    expect(c).toEqual(BUILTIN_COMP);
+    expect(c).toEqual(ALL_COMP);
+    expect(Object.keys(c)).toEqual([...Object.keys(BUILTIN_COMP), ...Object.keys(ADVANCED_COMP)]);
     c.app.cap = 1;
     expect(BUILTIN_COMP.app.cap).toBe(120);
   });

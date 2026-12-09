@@ -16,6 +16,7 @@
 import type { Analysis, TrafficType } from '@/core'
 import { clamp } from './geometry'
 import { sfx } from './legacyHelpers'
+import { registry } from './registry'
 import type { BoardNode } from './types'
 
 /** The CSS token each request kind is drawn in (the dock's legend reads the same map). */
@@ -181,9 +182,18 @@ export class LiveTraffic {
 
   private spawn() {
     const tr = this.an!.traffic
-    const total = tr.static + tr.read + tr.write + tr.upload
+    const users = tr.static + tr.read + tr.write + tr.upload
+    // Schedulers send background work too (a cron run shows as a stream of dots out of it)
+    const crons = this.an!.cronRate ? this.host.nodes.filter((n) => (registry.comp[n.type]?.base || n.type) === 'cron') : []
+    const cronTotal = crons.length * (this.an!.cronRate || 0)
+    const total = users + cronTotal
     if (total <= 0) return
-    let r = Math.random() * total, type: TrafficType = 'read'
+    if (Math.random() * total >= users) {
+      const c = crons[Math.floor(Math.random() * crons.length)]
+      if (!this.an!.dead.has(c.id)) this.arrive({ type: 'write', parent: null, async: true }, c.id)
+      return
+    }
+    let r = Math.random() * users, type: TrafficType = 'read'
     for (const t of ['static', 'read', 'write', 'upload'] as const) {
       if ((r -= tr[t]) <= 0) { type = t; break }
     }
@@ -218,7 +228,7 @@ export class LiveTraffic {
         this.stats.done++
         if (Math.random() < 0.08) sfx('tick')
       }
-      if (a.async && !d.async) a.async.forEach((wid) => this.arrive({ type: 'upload', parent: id, async: true }, wid))
+      if (a.async && !d.async) a.async.forEach((wid) => this.arrive({ type: a.asyncType || 'upload', parent: id, async: true }, wid))
       return
     }
     const to = h.nodeById(a.to)

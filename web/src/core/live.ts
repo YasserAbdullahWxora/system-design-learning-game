@@ -39,9 +39,52 @@ export function formatRps(n: number): string {
   return (k < 10 ? Math.round(k * 10) / 10 : Math.round(k)) + 'K';
 }
 
-/** The small line under the name: "490 req/s · 62%", "490 req/s طالعين" for the user, or why it shows nothing. */
+/** The small line under the name: "490 req/s · 62%", "490 req/s" for the user, or why it shows nothing. */
 export function liveLine(l: NodeLive, isClient = false): string {
   if (l.state === 'dead') return 'واقع';
   if (l.state === 'idle') return 'مفيش طلبات';
-  return isClient ? `${formatRps(l.rps)} req/s طالعين` : `${formatRps(l.rps)} req/s · ${l.pct}%`;
+  return isClient ? `${formatRps(l.rps)} req/s` : `${formatRps(l.rps)} req/s · ${l.pct}%`;
+}
+
+/** Whose numbers they are: the user and a Scheduler send work (no %), a 3rd party's % is of its rate limit. */
+export type LiveRole = 'client' | 'cron' | 'external' | 'node';
+
+/** The role of a component type for its card: by what it behaves like (`base` of a custom component). */
+export function liveRole(behavesLike: string): LiveRole {
+  return behavesLike === 'client' ? 'client' : behavesLike === 'cron' ? 'cron' : behavesLike === 'thirdparty' ? 'external' : 'node';
+}
+
+/** What the numbers on the card mean, for the hover card: one line per number, with this component's own values. */
+export function liveHelp(l: NodeLive, role: LiveRole | boolean = 'node'): { k: string; v: string }[] {
+  if (typeof role === 'boolean') role = role ? 'client' : 'node';
+  const isClient = role === 'client';
+  if (l.state === 'dead') return [{ k: 'واقع', v: 'الـ component ده واقع، مفيش طلبات بتعدي منه.' }];
+  if (l.state === 'idle') return [{ k: 'مفيش طلبات', v: 'مفيش طلبات بتوصل له، مش متوصل بحاجة جاية من المستخدم.' }];
+  const rps = formatRps(l.rps);
+  if (isClient)
+    return [
+      {
+        k: `${rps} req/s`,
+        v: `مجموع الطلبات اللي كل المستخدمين بيبعتوها للسيستم في الثانية (مش سرعة النت). يعني حوالي ${formatRps(l.rps * 10)} مستخدم فاتحين في اللحظة دي، كل واحد بيبعت طلب كل 10 ثواني تقريبًا.`,
+      },
+    ];
+  if (role === 'cron')
+    return [
+      {
+        k: `${rps} req/s`,
+        v: 'الشغل اللي الـ Scheduler بيبعته في الثانية لوحده، من غير ما مستخدم يطلب. وقت «شغّل الـ cron دلوقتي» بيبقى 300 مرة واحدة.',
+      },
+    ];
+  const cap = l.pct > 0 ? formatRps((l.rps * 100) / l.pct) : null;
+  const how =
+    l.state === 'over' ? 'فوق طاقته، فطلبات بتستنى أو بتقع.' : l.state === 'busy' ? 'قرّب يتملي، فوق 75% بيبدأ يبطّأ.' : 'مرتاح.';
+  if (role === 'external')
+    return [
+      { k: `${rps} req/s`, v: 'عدد المرات اللي سيستمك بيكلّم فيها الخدمة دي كل ثانية.' },
+      { k: `${l.pct}%`, v: `قربت قد إيه من الحد اللي الخدمة بتسمح بيه (rate limit)${cap ? `، حوالي \u2068${cap} req/s\u2069` : ''}: ${how}` },
+    ];
+  return [
+    { k: `${rps} req/s`, v: 'عدد الطلبات اللي بتوصل للـ component ده كل ثانية.' },
+    { k: `${l.pct}%`, v: `هو مليان قد إيه من طاقته${cap ? ` (يقدر يشيل حوالي \u2068${cap} req/s\u2069)` : ''}: ${how}` },
+  ];
 }

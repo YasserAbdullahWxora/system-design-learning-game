@@ -3,6 +3,7 @@
  * what it does. Shown over board cards and over the drawer's palette items. Position is fixed to the viewport.
  */
 import { useLayoutEffect, useRef, useState } from 'react'
+import { liveHelp, liveRole, type NodeLive } from '@/core'
 import { registry } from './registry'
 import { shapeOf } from './symbols'
 
@@ -23,9 +24,11 @@ export interface TipAt {
   id?: string
 }
 
-export function ComponentTip({ at }: { at: TipAt | null }) {
+/** live: the hovered card's numbers while the design is analyzed; the tip then explains what each one means */
+export function ComponentTip({ at, live }: { at: TipAt | null; live?: NodeLive | null }) {
   const el = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+  const hasLive = !!live
   useLayoutEffect(() => {
     if (!at || !el.current) return setPos(null)
     const { width: w, height: h } = el.current.getBoundingClientRect()
@@ -36,7 +39,7 @@ export function ComponentTip({ at }: { at: TipAt | null }) {
     left = Math.max(8, Math.min(left, innerWidth - w - 8))
     top = Math.max(8, Math.min(top, innerHeight - h - 8))
     setPos({ left, top })
-  }, [at])
+  }, [at, hasLive])
   const d = at && registry.comp[at.type]
   if (!at || !d) return null
   const name = at.label || d.label
@@ -49,6 +52,15 @@ export function ComponentTip({ at }: { at: TipAt | null }) {
         <b>{name}</b>
         {d.en && d.en !== name && <span className="ctip-en latin">{d.en}</span>}
         <span className="ctip-desc">{d.desc}</span>
+        {live && (
+          <span className="ctip-live" data-testid="component-tip-live">
+            {liveHelp(live, liveRole(d.base || at.type)).map((r) => (
+              <span key={r.k} className="ctip-row">
+                <b className="latin">{r.k}</b> {r.v}
+              </span>
+            ))}
+          </span>
+        )}
       </span>
     </div>
   )

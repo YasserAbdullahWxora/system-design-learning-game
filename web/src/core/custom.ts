@@ -2,7 +2,7 @@
  * Custom components (Playground), port of the `SD.custom` / `saveCustom` / `deleteCustom` logic in js/data.js.
  * Storage is injected: pass `window.localStorage` (or any KeyValueStorage) from the UI layer, or null for none.
  */
-import { BUILTIN_COMP, CATS, builtinCatalog } from './data.ts';
+import { ALL_COMP, CATS, builtinCatalog } from './data.ts';
 import type { ComponentCatalog, CustomComponent, KeyValueStorage } from './types.ts';
 
 /** Storage key. Must stay exactly this so saved components survive the switch from the legacy game. */
@@ -26,7 +26,7 @@ export interface CustomRegistry {
 const legacyId = () => 'x' + Date.now().toString(36) + Math.floor(Math.random() * 1e3).toString(36);
 
 /** Turn a saved custom component into a catalog entry (legacy `register`). */
-export function customDef(c: CustomComponent, comp: ComponentCatalog = BUILTIN_COMP): ComponentCatalog[string] {
+export function customDef(c: CustomComponent, comp: ComponentCatalog = ALL_COMP): ComponentCatalog[string] {
   const base = comp[c.base];
   const cat = CATS.find((k) => k.id === c.catId)!;
   return {

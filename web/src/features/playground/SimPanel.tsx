@@ -1,12 +1,13 @@
 /*
  * The Playground simulation (docs/plan-react-migration.md, step 4), ported from legacy/js/playground.js:
  *   scoreboard (top-left): the key numbers + verdict; it expands into the notes and the monthly cost.
- *   dock (bottom): run live traffic, the load (req/s + usage mix + advanced: peak, distance, per kind), Chaos.
+ *   dock (bottom): run live traffic, the load (req/s + usage mix + advanced: peak, distance, per kind), Chaos, and
+ *   for the Advanced block (R3): «شغّل الـ cron دلوقتي» and «وقّع الـ 3rd party», shown when the board has one.
  * The analysis is recomputed whenever the board changes (`rev`) or the load settings change; it paints the board
  * (utilization colors, numbered pins on problem components) and feeds the live simulation.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
-import { analyze, chaosVictim, evaluate, type Evaluation, type Graph, type TrafficType } from '@/core'
+import { CRON_BURST, analyze, chaosVictim, evaluate, type Evaluation, type Graph, type TrafficType } from '@/core'
 import { Icon } from '@/features/board/Icon'
 import { RING_COLOR_VAR, TRAFFIC_COLOR_VAR } from '@/features/board/liveTraffic'
 import { registry } from '@/features/board/registry'
@@ -17,6 +18,14 @@ import { FAR, MIXES, SPIKES, TR, rpsNow, sumTraffic, vOf, withLoad, withMix, typ
 import { toast } from './toast'
 
 type Tone = 'good' | 'warn' | 'bad'
+
+/** What the live traffic runs against besides the load: who is down (Chaos, the 3rd party) and a Scheduler running its batch. */
+type Scenario = { dead: string[]; cronBurst: boolean }
+const CALM: Scenario = { dead: [], cronBurst: false }
+/** How long a Scheduler run («شغّل الـ cron دلوقتي») lasts on the board, ms. */
+const CRON_RUN_MS = 6000
+/** The ids on the board that behave like `type` (a custom component behaves like its base). */
+const idsLike = (G: Graph | null, type: string) => (G ? G.nodes.filter((n) => (registry.comp[n.type]?.base || n.type) === type).map((n) => n.id) : [])
 const tone = (ok: boolean, mid: boolean): Tone => (ok ? 'good' : mid ? 'warn' : 'bad')
 
 type Props = {
@@ -36,7 +45,10 @@ type Props = {
 
 export function SimPanel({ board, design, sim, setSim, open, setOpen, scoreRef, headRef, dockRef }: Props) {
   const [live, setLive] = useState(false)
-  const dead = useRef<string | null>(null)
+  const scn = useRef<Scenario>(CALM)
+  // the scenario as the buttons show it, and the design it was set on (a board edit brings everything back)
+  const [shown, setShown] = useState<{ on: Graph | null; s: Scenario }>({ on: null, s: CALM })
+  const cronT = useRef<ReturnType<typeof setTimeout>>(undefined)
   const liveRef = useRef(live)
   const setOpenRef = useRef(setOpen)
   useLayoutEffect(() => {
@@ -51,10 +63,26 @@ export function SimPanel({ board, design, sim, setSim, open, setOpen, scoreRef, 
   const real = !!G && !!m && G.nodes.length > 1 && m.base.success > 0.01
   const warns = useMemo(() => (m ? m.warnings.map((x, i) => ({ ...x, n: i + 1 })) : []), [m])
 
-  // a board edit brings a Chaos victim back
+  const crons = useMemo(() => idsLike(G, 'cron'), [G])
+  const externals = useMemo(() => idsLike(G, 'thirdparty'), [G])
+  /** The analysis the live traffic shows: the load, plus whatever the scenario says. */
+  const scenarioAn = (s: Scenario = scn.current) =>
+    analyze(G!, { mult: sim.spike, dead: s.dead.length ? new Set(s.dead) : undefined, cronBurst: s.cronBurst || undefined }, registry.comp)
+  const setScn = (s: Scenario) => {
+    scn.current = s
+    setShown({ on: design, s })
+    if (board && G && liveRef.current) board.setScenario(scenarioAn(s))
+  }
+  const now = shown.on === design ? shown.s : CALM
+  const extDown = now.dead.some((id) => externals.includes(id))
+  const cronOn = now.cronBurst
+
+  // a board edit brings back whatever was taken down, and stops a Scheduler run
   useEffect(() => {
-    dead.current = null
+    scn.current = CALM
+    clearTimeout(cronT.current)
   }, [design])
+  useEffect(() => () => clearTimeout(cronT.current), [])
 
   /* paint the board: utilization, pins on the problem components, and the live scenario */
   useEffect(() => {
@@ -65,7 +93,8 @@ export function SimPanel({ board, design, sim, setSim, open, setOpen, scoreRef, 
     })
     board.setPins(real ? pins : {})
     board.paint(m)
-    if (liveRef.current) board.setScenario(analyze(G, { mult: sim.spike, dead: dead.current ? new Set([dead.current]) : undefined }, registry.comp))
+    if (liveRef.current) board.setScenario(scenarioAn())
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- scenarioAn reads G and sim.spike, both listed
   }, [board, G, m, warns, real, sim.spike])
 
   /* a pin on a component opens the notes on its line (capture: the board must not start a drag) */
@@ -121,7 +150,8 @@ export function SimPanel({ board, design, sim, setSim, open, setOpen, scoreRef, 
       toast('ابني تصميم الأول: وصّل المستخدم بحاجة.', 'bad')
       return
     }
-    dead.current = null
+    clearTimeout(cronT.current)
+    setScn(CALM)
     if (!live) {
       sfx('whoosh')
       board.startLive(analyze(G, { mult: sim.spike }, registry.comp))
@@ -136,13 +166,42 @@ export function SimPanel({ board, design, sim, setSim, open, setOpen, scoreRef, 
     const v = chaosVictim(G, analyze(G, { mult: sim.spike }, registry.comp))
     const n = v ? board.nodeById(v) : undefined
     if (!v || !n) return
-    dead.current = v
+    setScn({ ...scn.current, dead: [...new Set([...scn.current.dead, v])] })
     sfx('alarm')
     setTimeout(() => sfx('boom'), 300)
     const c = board.center(n)
     board.burst(c.x, c.y, 'hsl(var(--destructive))', 36)
-    board.setScenario(analyze(G, { mult: sim.spike, dead: new Set([v]) }, registry.comp))
     toast('Chaos Monkey وقّع ' + registry.comp[n.type].label + '. أي تعديل بيرجّعه.', 'bad')
+  }
+  /** «شغّل الـ cron دلوقتي»: every Scheduler sends its whole batch at once, for a few seconds. */
+  const runCron = () => {
+    if (!live || !board || !G || !crons.length) return
+    sfx('whoosh')
+    crons.forEach((id) => {
+      const n = board.nodeById(id)
+      if (n) board.burst(board.center(n).x, board.center(n).y, 'hsl(var(--accent))', 24)
+    })
+    setScn({ ...scn.current, cronBurst: true })
+    toast('الـ Scheduler بعت ' + CRON_BURST + ' job في الثانية مرة واحدة. بص على اللي بعده: استحمل؟', 'info')
+    clearTimeout(cronT.current)
+    cronT.current = setTimeout(() => setScn({ ...scn.current, cronBurst: false }), CRON_RUN_MS)
+  }
+  /** «وقّع الـ 3rd party» / «رجّعه»: every 3rd-party API on the board goes down, or comes back. */
+  const toggleExternal = () => {
+    if (!live || !board || !G || !externals.length) return
+    const down = scn.current.dead.some((id) => externals.includes(id))
+    if (down) {
+      setScn({ ...scn.current, dead: scn.current.dead.filter((id) => !externals.includes(id)) })
+      toast('الـ 3rd-party API رجع يرد.', 'good')
+      return
+    }
+    sfx('alarm')
+    externals.forEach((id) => {
+      const n = board.nodeById(id)
+      if (n) board.burst(board.center(n).x, board.center(n).y, 'hsl(var(--destructive))', 30)
+    })
+    setScn({ ...scn.current, dead: [...new Set([...scn.current.dead, ...externals])] })
+    toast('الـ 3rd-party API وقع. اللي مستنيه في كل طلب هيقع معاه.', 'bad')
   }
 
   /* ---------- scoreboard ---------- */
@@ -288,6 +347,30 @@ export function SimPanel({ board, design, sim, setSim, open, setOpen, scoreRef, 
           <Icon name="skull" size={16} />
           <span>Chaos</span>
         </button>
+        {crons.length > 0 && (
+          <button
+            className={'pbtn adv-act' + (cronOn ? ' on' : '')}
+            data-testid="pg-run-cron"
+            disabled={!live}
+            title={live ? 'الـ Scheduler يبعت كل الشغل بتاعه دلوقتي (' + CRON_BURST + ' job في الثانية)' : 'شغّل الـ traffic الأول، وبعدين شغّل الـ cron'}
+            onClick={runCron}
+          >
+            <Icon name="clock" size={16} />
+            <span>{cronOn ? 'الـ cron شغال…' : 'شغّل الـ cron دلوقتي'}</span>
+          </button>
+        )}
+        {externals.length > 0 && (
+          <button
+            className={'pbtn adv-act' + (extDown ? ' danger' : '')}
+            data-testid="pg-drop-external"
+            disabled={!live}
+            title={live ? (extDown ? 'رجّع الـ 3rd-party API' : 'وقّع الـ 3rd-party API وشوف مين بيقع معاه') : 'شغّل الـ traffic الأول، وبعدين وقّع الـ 3rd party'}
+            onClick={toggleExternal}
+          >
+            <Icon name="plug" size={16} />
+            <span>{extDown ? 'رجّع الـ 3rd party' : 'وقّع الـ 3rd party'}</span>
+          </button>
+        )}
       </div>
     </>
   )
