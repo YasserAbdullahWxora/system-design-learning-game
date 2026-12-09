@@ -9,11 +9,12 @@ import { TASKS, compName, lessonById, levelOf, type Status, type Task } from '@/
 import { Face, Stars, Yehia } from './bits'
 import type { BuildStore } from './useBuildStore'
 
+/* Read right to left (RTL): locked first on the right, done last on the left. */
 const COLS: [Status, string, string][] = [
+  ['backlog', 'لسه مقفولة', 'بتتفتح مع الدروس الجاية'],
   ['todo', 'جديدة', 'جاهزة تبدأ فيها'],
   ['doing', 'شغال عليها', 'بدأتها ولسه ماسلّمتهاش'],
   ['done', 'خلصت', 'يحيى قبلها'],
-  ['backlog', 'لسه مقفولة', 'بتتفتح مع الدروس الجاية'],
 ]
 const EMPTY: Record<Status, string> = { todo: 'مفيش تاسكات جديدة دلوقتي', doing: 'افتح تاسك جديدة وابدأ', done: 'لسه ماسلّمتش حاجة', backlog: 'مفيش' }
 
