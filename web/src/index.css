@@ -79,3 +79,4 @@
 .einsp .ei-link { justify-self: start; padding: 0; border: 0; background: none; color: hsl(var(--primary)); font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }
 .einsp .ei-del { justify-self: start; display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .5rem; border: 1.5px solid hsl(var(--destructive)); border-radius: 6px; background: none; color: hsl(var(--destructive)); font: inherit; font-size: .76rem; font-weight: 800; cursor: pointer; }
 .einsp .ei-del:hover { background: hsl(var(--destructive) / .1); }
+.einsp .ei-note { padding: .35rem .5rem; border: 1.5px solid #000; border-radius: 7px; background: hsl(var(--accent) / .35); font-size: .76rem; font-weight: 700; }

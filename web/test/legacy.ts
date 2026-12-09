@@ -50,3 +50,28 @@ export function withStorage<T>(storage: MemoryStorage, fn: () => T): T {
 }
 
 export const legacySource = (f: string) => readFileSync(ROOT + f, 'utf8');
+
+type UcEdge = { from: string; to: string };
+type UcLike = { nodes: { id: string; type: string }[]; edges: UcEdge[] };
+/**
+ * The one deliberate difference from legacy in the use cases (React only): cache-aside. Every Cache → Database /
+ * Replica arrow is dropped, each app server that used the cache gets its own arrow to that store instead, and the
+ * database gets an arrow to each replica (replication).
+ * Returns the legacy use case rewritten that way, edges sorted (compare with `sortedEdges` of the React one).
+ */
+export function cacheAside<U extends UcLike>(u: U): U {
+  const type = new Map(u.nodes.map((n) => [n.id, n.type]));
+  const isStore = (id: string) => type.get(id) === 'db' || type.get(id) === 'replica';
+  const viaCache = u.edges.filter((e) => type.get(e.from) === 'cache' && isStore(e.to));
+  const edges = u.edges.filter((e) => !viaCache.includes(e));
+  for (const ce of viaCache) {
+    for (const e of u.edges) {
+      if (e.to === ce.from && type.get(e.from) === 'app' && !edges.some((x) => x.from === e.from && x.to === ce.to)) edges.push({ from: e.from, to: ce.to });
+    }
+  }
+  // replication: the database streams its changes to every replica
+  const dbs = u.nodes.filter((n) => n.type === 'db'), reps = u.nodes.filter((n) => n.type === 'replica');
+  for (const d of dbs) for (const r of reps) if (!edges.some((x) => x.from === d.id && x.to === r.id)) edges.push({ from: d.id, to: r.id });
+  return { ...u, edges: sortedEdges(edges) };
+}
+export const sortedEdges = (edges: UcEdge[]) => [...edges].sort((a, b) => (a.from + '>' + a.to).localeCompare(b.from + '>' + b.to));

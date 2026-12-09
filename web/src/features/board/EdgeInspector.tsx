@@ -46,6 +46,7 @@ export function EdgeInspector({ ctrl, edgeKey }: { ctrl: BoardController; edgeKe
         <div className="ei-auto">
           <span className="ei-now latin" data-testid="edge-current">{labelOf({ ...info, auto: false })}</span>
           <span className="ei-why">السيستم اختارها لوحده: الوصلة دي بين حاجتين معروفين.</span>
+          {info.rule.note && <span className="ei-note" data-testid="edge-note">{info.rule.note}</span>}
           <button className="ei-link" data-testid="edge-override" onClick={() => setOpen(edgeKey)}>
             غيّرها برضه
           </button>

@@ -79,3 +79,13 @@ describe('ruleForBehaviors: the Advanced behaviors (R3)', () => {
     expect(ruleForBehaviors('trigger', 'worker')).toEqual({ kind: 'async', protocol: 'Schedule', auto: true });
   });
 });
+
+describe('cache → database', () => {
+  it('is read-through, with a note that cache-aside is the usual way', () => {
+    const r = ruleFor('cache', 'db');
+    expect(r).toMatchObject({ kind: 'sync', protocol: 'Read-through', auto: true });
+    expect(r.note).toContain('cache-aside');
+    expect(ruleFor('cache', 'replica').protocol).toBe('Read-through');
+    expect(ruleFor('app', 'cache').note).toBeUndefined();
+  });
+});

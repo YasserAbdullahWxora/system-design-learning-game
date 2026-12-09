@@ -7,7 +7,7 @@ import { analyze, chaosVictim, evaluate, fullRun, practiceCtx } from '@/core/eng
 import { LEVELS } from '@/core/levels.ts';
 import { USECASES } from '@/core/usecases.ts';
 import type { Graph, GraphEdge, GraphNode, Traffic, TrafficType } from '@/core/types.ts';
-import { loadLegacy } from './legacy.ts';
+import { cacheAside, loadLegacy, sortedEdges } from './legacy.ts';
 import { plain } from './normalize.ts';
 
 const SD = loadLegacy();
@@ -123,7 +123,8 @@ describe('engine parity: use cases (Playground flow)', () => {
   for (const u of USECASES) {
     describe(u.id, () => {
       const G = useCaseGraph(u);
-      it('graph data matches legacy', () => expect(G).toEqual(legacyUseCaseGraph(u.id)));
+      // same graph as legacy, except the cache is cache-aside (React only); both engines then run this same graph
+      it('graph data matches legacy (cache-aside)', () => expect({ ...G, edges: sortedEdges(G.edges) }).toEqual(cacheAside(legacyUseCaseGraph(u.id))));
       it('analyze at base load', () => { expectSameAnalysis(G, { mult: 1 }); });
       it('analyze at its spike', () => { expectSameAnalysis(G, { mult: u.spike }); });
       it('evaluate at its spike', () => {

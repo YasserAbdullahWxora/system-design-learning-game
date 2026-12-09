@@ -159,6 +159,32 @@ test.describe('Real tool: arrows (R2)', () => {
     expect(file.edges).toContainEqual(expect.objectContaining({ kind: 'async', protocol: 'Event', auto: false }));
   });
 
+  test('clicking the arrow\'s word opens the inspector; clicking the line itself deletes the arrow', async ({ pg, page }) => {
+    await pg.open();
+    await pg.loadUseCase('blog');
+    await page.locator('[data-testid="edge-label"][data-to="d1"]').click();
+    await expect(page.getByTestId('edge-inspector')).toBeVisible();
+    await expect(pg.edges).toHaveCount(2);
+    await page.keyboard.press('Escape');
+    // the line, away from its word
+    const line = pg.board.locator('.edge[data-to="d1"] .edge-hit');
+    const box = (await line.boundingBox())!;
+    await page.mouse.click(box.x + box.width * 0.25, box.y + box.height / 2);
+    await expect(pg.edges).toHaveCount(1);
+    await expect(page.getByTestId('edge-inspector')).toHaveCount(0);
+  });
+
+  test('a Cache → Database arrow says read-through and that cache-aside is the usual way', async ({ pg, page }) => {
+    await pg.open();
+    await pg.addComponent('cache');
+    await pg.addComponent('db');
+    await pg.connect(pg.node('cache'), pg.node('db'));
+    const label = page.getByTestId('edge-label');
+    await expect(label).toHaveText('Read-through');
+    await label.click();
+    await expect(page.getByTestId('edge-note')).toContainText('cache-aside');
+  });
+
   test('the inspector deletes an arrow; Ctrl+Z brings it back', async ({ pg, page }) => {
     await pg.open();
     await pg.loadUseCase('blog');

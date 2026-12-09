@@ -1,4 +1,11 @@
-/* Playground: prebuilt use cases (port of js/usecases.js). Arabic copy is byte-identical to the legacy file. */
+/*
+ * Playground: prebuilt use cases (port of js/usecases.js). Arabic copy is byte-identical to the legacy file.
+ * One deliberate difference (React only, legacy is frozen): how the data side is wired.
+ *   - cache-aside: the app servers talk to the cache and to the database / replica themselves; the cache never
+ *     calls the database (legacy drew Cache → DB and Cache → Replica). A miss goes through the app's own arrows.
+ *   - replication: Database → Replica, because the database itself streams its changes to the replica.
+ * The engine gives the same numbers either way (it finishes at the database and the replica).
+ */
 import type { BuiltinType, GraphEdge, GraphNode, UseCase } from './types.ts';
 
 const n = (id: string, type: BuiltinType, x: number, y: number): GraphNode => ({ id, type, x, y });
@@ -24,7 +31,7 @@ export const USECASES: UseCase[] = [
     points: ['الـ Cache بيخلص 80% من القراءات', 'الـ Replica بتشيل باقي القراءات عن الـ Database', 'الـ Load Balancer لسه SPOF: جرب تضيف واحد تاني'],
     traffic: { static: 10, read: 300, write: 20, upload: 0 }, farMs: 0, spike: 1.3,
     nodes: [n('client', 'client', 15, 210), n('l1', 'lb', 140, 210), ...col('a', 'app', 4, 290, 30, 120), n('c1', 'cache', 450, 120), n('d1', 'db', 610, 210), n('r1', 'replica', 610, 350)],
-    edges: [e('client', 'l1'), ...fan('l1', ids('a', 4)), ...many(ids('a', 4), 'c1'), ...many(ids('a', 4), 'd1'), e('c1', 'd1'), e('c1', 'r1')],
+    edges: [e('client', 'l1'), ...fan('l1', ids('a', 4)), ...many(ids('a', 4), 'c1'), ...many(ids('a', 4), 'd1'), ...many(ids('a', 4), 'r1'), e('d1', 'r1')],
   },
   {
     id: 'feed', title: 'سوشيال ميديا', en: 'Social Feed + Photos', level: 'متوسط',
@@ -34,7 +41,7 @@ export const USECASES: UseCase[] = [
     nodes: [n('client', 'client', 15, 220), n('cdn1', 'cdn', 150, 40), n('l1', 'lb', 150, 330), ...col('a', 'app', 4, 300, 20, 125),
       n('c1', 'cache', 460, 90), n('d1', 'db', 620, 170), n('r1', 'replica', 620, 300), n('q1', 'queue', 460, 410), n('w1', 'worker', 620, 430), n('w2', 'worker', 780, 430), n('s1', 'storage', 780, 250)],
     edges: [e('client', 'cdn1'), e('client', 'l1'), e('cdn1', 's1'), ...fan('l1', ids('a', 4)),
-      ...ids('a', 4).flatMap((a) => [e(a, 'c1'), e(a, 'd1'), e(a, 'q1')]), e('c1', 'd1'), e('c1', 'r1'), e('q1', 'w1'), e('q1', 'w2'), e('w1', 's1'), e('w2', 's1')],
+      ...ids('a', 4).flatMap((a) => [e(a, 'c1'), e(a, 'd1'), e(a, 'r1'), e(a, 'q1')]), e('d1', 'r1'), e('q1', 'w1'), e('q1', 'w2'), e('w1', 's1'), e('w2', 's1')],
   },
   {
     id: 'video', title: 'منصة فيديو', en: 'Video Streaming', level: 'صعب',
@@ -44,7 +51,7 @@ export const USECASES: UseCase[] = [
     nodes: [n('client', 'client', 15, 200), n('cdn1', 'cdn', 150, 40), n('s1', 'storage', 780, 40), n('l1', 'lb', 150, 300), ...col('a', 'app', 3, 300, 170, 110),
       n('c1', 'cache', 470, 140), n('d1', 'db', 630, 190), n('q1', 'queue', 470, 330), n('w1', 'worker', 630, 320), n('w2', 'worker', 630, 430)],
     edges: [e('client', 'cdn1'), e('client', 'l1'), e('cdn1', 's1'), ...fan('l1', ids('a', 3)),
-      ...ids('a', 3).flatMap((a) => [e(a, 'c1'), e(a, 'd1'), e(a, 'q1')]), e('c1', 'd1'), e('q1', 'w1'), e('q1', 'w2'), e('w1', 's1'), e('w2', 's1')],
+      ...ids('a', 3).flatMap((a) => [e(a, 'c1'), e(a, 'd1'), e(a, 'q1')]), e('q1', 'w1'), e('q1', 'w2'), e('w1', 's1'), e('w2', 's1')],
   },
   {
     id: 'shop', title: 'متجر وقت العروض', en: 'E-commerce Flash Sale', level: 'صعب',
@@ -54,6 +61,6 @@ export const USECASES: UseCase[] = [
     nodes: [n('client', 'client', 15, 200), n('cdn1', 'cdn', 150, 30), n('l1', 'lb', 150, 260), ...col('a', 'app', 5, 300, 10, 90),
       n('c1', 'cache', 460, 110), n('d1', 'db', 620, 150), n('r1', 'replica', 620, 280), n('q1', 'queue', 460, 370), n('w1', 'worker', 620, 400), n('w2', 'worker', 770, 400)],
     edges: [e('client', 'cdn1'), e('client', 'l1'), e('cdn1', 'l1'), ...fan('l1', ids('a', 5)),
-      ...ids('a', 5).flatMap((a) => [e(a, 'c1'), e(a, 'd1'), e(a, 'q1')]), e('c1', 'd1'), e('c1', 'r1'), e('q1', 'w1'), e('q1', 'w2')],
+      ...ids('a', 5).flatMap((a) => [e(a, 'c1'), e(a, 'd1'), e(a, 'r1'), e(a, 'q1')]), e('d1', 'r1'), e('q1', 'w1'), e('q1', 'w2')],
   },
 ];

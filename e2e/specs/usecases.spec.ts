@@ -1,5 +1,6 @@
 import { test, expect } from '../support/fixtures';
 import { USE_CASES } from '../support/usecases';
+import { target } from '../support/targets';
 
 test.describe('Playground: use cases', () => {
   test('the library lists the blank board and every use case with its level', async ({ pg }) => {
@@ -17,7 +18,7 @@ test.describe('Playground: use cases', () => {
     test(`loads «${uc.en}» onto the board`, async ({ pg }) => {
       await pg.loadUseCase(uc.id);
       await expect(pg.nodes).toHaveCount(uc.nodes);
-      await expect(pg.edges).toHaveCount(uc.edges);
+      await expect(pg.edges).toHaveCount(target.name === 'legacy' ? uc.legacyEdges : uc.edges);
       for (const t of uc.types) await expect(pg.node(t).first()).toBeAttached();
       await expect(pg.useCase(uc.id)).toHaveClass(/\bon\b/); // selected row expands with its notes
       await expect(pg.useCase(uc.id).locator('li').first()).toBeVisible();

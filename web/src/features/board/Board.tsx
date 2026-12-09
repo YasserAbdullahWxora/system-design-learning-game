@@ -117,7 +117,9 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
               {ctrl.edgeList.map((p) =>
                 ctrl.cards ? (
                   <g key={p.key} className={cx('edge', !!ctrl.focus && (p.from === ctrl.focus || p.to === ctrl.focus) && 'hl')} data-from={p.from} data-to={p.to}>
-                    <path className="edge-hit" data-i={p.i} d={p.hit} />
+                    <path className="edge-hit" data-i={p.i} d={p.hit}>
+                      {ctrl.inspectsEdges && <title>دوس على الخط تمسح الوصلة، وعلى الكلمة تشوف نوعها</title>}
+                    </path>
                     <path className="edge-line" data-testid="board-edge" d={p.line} />
                     <path className="edge-head" d={p.head} />
                   </g>
