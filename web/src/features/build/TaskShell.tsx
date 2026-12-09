@@ -29,7 +29,7 @@ export function TaskShell({ task: t, work: w, store, onBack, onOpen }: { task: T
   return (
     <div className="bx bx-shell" data-testid="build-shell" data-task={t.id}>
       <div className="bx-steps">
-        <button className="bx-btn ghost" onClick={onBack} title="ارجع للتاسكات" aria-label="ارجع للتاسكات" data-testid="build-back">
+        <button className="bx-btn flat" onClick={onBack} title="ارجع للتاسكات" aria-label="ارجع للتاسكات" data-testid="build-back">
           <Icon name="next" size={18} />
         </button>
         {steps.map(([k, name], i) => (
@@ -47,7 +47,7 @@ export function TaskShell({ task: t, work: w, store, onBack, onOpen }: { task: T
           </span>
         ))}
         <span className="end">
-          <span className="bx-key">{t.key} · {t.title}</span>
+          <span className="bx-key">{t.title}</span>
           {cur === 'draw' && (
             <button className="bx-btn go" onClick={() => store.submit(t.id)} data-testid="build-submit">
               <Icon name="check" size={16} />

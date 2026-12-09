@@ -91,7 +91,7 @@ export function ReviewOverlay({ t, w, review: rv, next, onFix, onBoard, onNext, 
           <span className="gr-stamp">{win ? (m.firstShip ? 'SHIPPED' : 'UPDATED') : 'CHANGES REQUESTED'}</span>
           <span className="gr-fig"><Yehia pose={rv.stars === 3 ? 'cheer' : win ? 'thumbs_up' : 'shrug'} h={190} /></span>
           <div className="gr-h">
-            <span className="bx-key">{t.key} · Review من يحيى</span>
+            <span className="bx-key">Review من يحيى · {t.title}</span>
             <h2>{VERDICT[rv.stars]}</h2>
             <div className="gr-stars">
               {t.starRules.map((s, i) => (
@@ -169,7 +169,7 @@ export function ReviewOverlay({ t, w, review: rv, next, onFix, onBoard, onNext, 
           </button>
           {win && next && (
             <button className="bx-btn go big" onClick={() => onNext(next.id)} data-testid="build-review-next">
-              التاسك اللي بعدها: {next.key} ←
+              التاسك اللي بعدها: {next.title} ←
             </button>
           )}
         </div>
