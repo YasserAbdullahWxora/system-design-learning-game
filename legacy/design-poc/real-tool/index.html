@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playground as a real tool · UI POC</title>
+<style>
+@font-face { font-family: 'Cairo'; src: url(../../assets/story/fonts/Cairo-Medium.ttf); font-weight: 500; }
+@font-face { font-family: 'Cairo'; src: url(../../assets/story/fonts/Cairo-Bold.ttf); font-weight: 700; }
+@font-face { font-family: 'Cairo'; src: url(../../assets/story/fonts/Cairo-Black.ttf); font-weight: 900; }
+@font-face { font-family: 'JBM'; src: url(../../assets/story/fonts/jetbrains-mono-latin-700.woff2); font-weight: 700; }
+:root {
+  --ink: #111; --paper: #faf3e1; --card: #fffdf6; --muted: #6b6577; --line: #e4dccb;
+  --yellow: #fcd12a; --blue: #3554f0; --red: #e23b3b; --green: #1f9d55; --amber: #f2a20c;
+  --t-edge: #fcd12a; --t-compute: #c9bcff; --t-data: #93e2d6; --t-async: #c3ec6c; --t-trigger: #ffb070; --t-ext: #dcd6c8;
+  --sh: 4px 4px 0 var(--ink); --sh-sm: 3px 3px 0 var(--ink);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: 'Cairo', system-ui, sans-serif; color: var(--ink); background: var(--paper); display: flex; flex-direction: column; overflow: hidden; font-size: 14px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+input, textarea { font: inherit; color: inherit; }
+.latin { font-family: system-ui, sans-serif, 'Segoe UI', system-ui, sans-serif; direction: ltr; unicode-bidi: isolate; }
+.mono { font-family: 'JBM', ui-monospace, monospace; direction: ltr; unicode-bidi: isolate; }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+[hidden] { display: none !important; }
+
+/* ---------- POC switcher (not part of the design) ---------- */
+.poc { display: flex; gap: 8px; align-items: center; padding: 6px 12px; background: #1b1830; color: #fff; font-size: 12.5px; flex-wrap: wrap; flex: none; }
+.poc b { font-weight: 900; }
+.poc .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid #ffffff33; border-radius: 8px; overflow: hidden; }
+.poc .seg button { background: none; border: 0; color: #cfd3e6; padding: 3px 10px; font-weight: 700; }
+.poc .seg button.on { background: var(--yellow); color: var(--ink); }
+.poc .note { opacity: .7; margin-inline-start: auto; max-width: 420px; }
+
+/* ---------- app header (as today) ---------- */
+.apphead { flex: none; height: 46px; background: var(--ink); color: #fff; display: flex; align-items: center; gap: 14px; padding: 0 16px; }
+.apphead .brand { font-weight: 900; font-size: 16px; }
+.apphead nav { display: flex; gap: 6px; }
+.apphead nav a { color: #ddd; text-decoration: none; padding: 2px 12px; border-radius: 6px; font-weight: 700; }
+.apphead nav a.on { background: var(--yellow); color: var(--ink); border: 2px solid #fff; }
+
+/* ---------- stage + board ---------- */
+.stage { position: relative; flex: 1; overflow: hidden; background-color: var(--paper); background-image: radial-gradient(#d8ccae 1.2px, transparent 1.3px); background-size: 18px 18px; }
+.fit { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.canvas { position: relative; width: 1210px; height: 620px; direction: ltr; }
+.canvas svg.edges { position: absolute; inset: 0; width: 1210px; height: 620px; overflow: visible; }
+
+/* groups / frames (new) */
+.g { position: absolute; border: 2px dashed #3a3548; border-radius: 14px; background: rgba(255,255,255,.38); }
+.g > .gl { position: absolute; top: -13px; left: 12px; background: var(--ink); color: #fff; font: 800 11px/1 system-ui, sans-serif, system-ui; padding: 5px 10px; border-radius: 6px; display: flex; gap: 6px; align-items: center; }
+.g > .gl i { font-style: normal; opacity: .6; font-weight: 600; }
+.g > .owns { position: absolute; bottom: 6px; right: 10px; font: 600 9.5px system-ui, sans-serif, system-ui; color: #5d5870; }
+
+/* nodes */
+.n { position: absolute; width: 160px; height: 46px; background: #fff; border: 2px solid var(--ink); border-radius: 7px; box-shadow: var(--sh-sm), inset 0 -5px 0 var(--cat, #ddd); display: flex; align-items: center; gap: 8px; padding: 0 8px 4px 10px; }
+.n .tx { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.n .tx b { font: 800 12.5px system-ui, sans-serif, system-ui; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.n .tx b.ar { font-family: 'Cairo'; font-weight: 900; }
+.n .tx small { font: 700 8.5px system-ui, sans-serif, system-ui; letter-spacing: .08em; color: #7a7488; text-transform: uppercase; }
+.n .ic { margin-left: auto; width: 28px; height: 28px; border: 2px solid var(--ink); border-radius: 6px; background: var(--cat); display: grid; place-items: center; flex: none; }
+.n .ic svg { width: 15px; height: 15px; }
+.c-edge { --cat: var(--t-edge); } .c-compute { --cat: var(--t-compute); } .c-data { --cat: var(--t-data); } .c-async { --cat: var(--t-async); } .c-trigger { --cat: var(--t-trigger); } .c-ext { --cat: var(--t-ext); }
+.n .tag { position: absolute; top: -11px; left: 8px; font: 900 9px/1 system-ui, sans-serif, system-ui; letter-spacing: .05em; padding: 3px 6px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--cat); display: flex; gap: 3px; align-items: center; }
+.n .tag svg { width: 10px; height: 10px; stroke-width: 2.6; }
+.n .tag.ar { font-family: 'Cairo'; letter-spacing: 0; font-size: 10px; padding: 2px 6px; }
+.n.derived { border-style: dashed; }
+.n.external { background: #f4f0e6; border-style: dashed; border-color: #4b4658; box-shadow: none; }
+.n.visual { background: repeating-linear-gradient(-45deg, #fff, #fff 6px, #f1ece0 6px, #f1ece0 12px); box-shadow: none; border-color: #77718a; }
+.n.visual .ic { background: #eee8da; border-color: #77718a; }
+.n.visual .tag { background: #fff; border-color: #77718a; color: #555; }
+/* sim-only load chip */
+.n .load { display: none; position: absolute; bottom: -22px; left: 0; right: 0; font: 800 9.5px system-ui, sans-serif, system-ui; align-items: center; gap: 5px; }
+.n .load u { flex: 1; height: 6px; border: 1.5px solid var(--ink); border-radius: 4px; background: #fff; position: relative; overflow: hidden; text-decoration: none; }
+.n .load u::after { content: ''; position: absolute; inset: 0; width: var(--u, 30%); background: var(--lc, var(--green)); }
+.canvas.sim .n .load { display: flex; }
+.canvas.sim .n.visual { opacity: .45; filter: grayscale(1); }
+
+/* edges */
+.e { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.e-sync { stroke: var(--ink); }
+.e-async { stroke: #1d7a3e; stroke-dasharray: 7 5; }
+.e-repl { stroke: #8a8496; stroke-dasharray: 1.5 4.5; stroke-linecap: round; stroke-width: 2.6; }
+.el { position: absolute; transform: translate(-50%, -50%); font: 800 9.5px/1 system-ui, sans-serif, system-ui; background: var(--card); border: 1.5px solid var(--ink); border-radius: 20px; padding: 3px 7px; white-space: nowrap; }
+.el.async { border-color: #1d7a3e; color: #1d7a3e; }
+.el.repl { border-color: #8a8496; color: #6a6476; }
+.el.ar { font-family: 'Cairo'; font-weight: 800; font-size: 10.5px; padding: 1px 7px; }
+.canvas.sim .e-sync, .canvas.sim .e-async { stroke-dasharray: 7 5; animation: flow .9s linear infinite; }
+.canvas.sim .e-async { animation-duration: 1.8s; }
+@keyframes flow { to { stroke-dashoffset: -24; } }
+
+/* sticky note */
+.sticky { position: absolute; background: #fff1a0; border: 2px solid var(--ink); box-shadow: var(--sh-sm); padding: 8px 12px; font: 700 12.5px/1.6 'Cairo'; direction: rtl; transform: rotate(-1.2deg); border-radius: 4px; }
+
+/* state-driven board highlights */
+/* auto edges: the system picked the connection, so the label stays quiet */
+.el.auto { border: 1.5px dashed #bdb6c8; color: #8a8496; background: rgba(255,253,246,.92); font-weight: 700; }
+.el.auto.async { border-color: #a9cfb4; color: #4d8a61; }
+.el.auto.repl { border-color: #cfcad6; }
+body[data-s=edge] #e9 { stroke: var(--blue); stroke-width: 3.6; }
+body[data-s=edge] #l9 { background: var(--blue); color: #fff; border-color: var(--blue); }
+body[data-s=edge] #n-order, body[data-s=edge] #n-stripe { outline: 3px solid var(--blue); outline-offset: 3px; }
+body[data-s=edgeauto] #e7 { stroke: var(--blue); stroke-width: 3.6; }
+body[data-s=edgeauto] #l7 { background: var(--blue); color: #fff; border: 1.5px solid var(--blue); }
+.autopop { position: absolute; width: 250px; padding: 9px 11px; direction: rtl; font-size: 12.5px; font-weight: 700; line-height: 1.6; z-index: 3; }
+.autopop b { font-weight: 900; }
+.autopop .pair { font: 800 11px system-ui, sans-serif; color: var(--muted); direction: ltr; text-align: right; }
+.autopop .row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.autopop .pill { border: 1.5px solid var(--ink); border-radius: 20px; padding: 0 9px; font: 800 11.5px system-ui, sans-serif; background: #fff; }
+.autopop a { margin-inline-start: auto; color: var(--blue); font-weight: 800; text-decoration: underline; cursor: pointer; }
+.default { display: flex; align-items: center; gap: 6px; background: #f4eedc; border: 2px dashed #b9ae92; border-radius: 9px; padding: 5px 9px; font-size: 12px; font-weight: 800; }
+body[data-s=review] #e9 { stroke: var(--red); stroke-width: 3.4; }
+body[data-s=review] #l9 { background: var(--red); color: #fff; border-color: var(--red); }
+body[data-s=review] #n-stripe { outline: 3px solid var(--red); outline-offset: 3px; }
+.flag { display: none; position: absolute; top: -12px; right: -12px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--ink); background: var(--red); color: #fff; font: 900 13px/20px system-ui, sans-serif; text-align: center; }
+body[data-s=review] .flag { display: block; }
+.flag.ok { background: var(--green); }
+
+/* ---------- floating chrome ---------- */
+.panel { background: var(--card); border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: var(--sh); }
+.ibtn { width: 34px; height: 34px; border: 0; background: none; display: grid; place-items: center; border-radius: 8px; position: relative; }
+.ibtn:hover { background: #f1ead6; }
+.ibtn.on { background: var(--yellow); box-shadow: inset 0 0 0 2px var(--ink); }
+.ibtn kbd { position: absolute; bottom: 0; left: 2px; font: 700 7.5px system-ui, sans-serif; color: #888; }
+.newdot { position: absolute; top: 3px; left: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); border: 1.5px solid var(--card); }
+.chip-new { display: inline-block; font: 900 9px/1 'Cairo'; background: var(--red); color: #fff; padding: 3px 5px 4px; border-radius: 4px; vertical-align: middle; }
+.btn { border: 2px solid var(--ink); border-radius: 9px; background: #fff; padding: 5px 12px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; box-shadow: 2px 2px 0 var(--ink); white-space: nowrap; }
+.btn.y { background: var(--yellow); }
+.btn.b { background: var(--blue); color: #fff; }
+.btn.ghost { box-shadow: none; border-color: transparent; background: none; }
+.btn svg { width: 16px; height: 16px; }
+
+/* file bar (new): boards, autosave, mode, undo, export */
+.filebar { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px 6px; z-index: 5; }
+.filebar .sep { width: 2px; height: 24px; background: #e3dac4; }
+.boardpick { display: flex; align-items: center; gap: 6px; border: 0; background: none; padding: 4px 8px; border-radius: 8px; font-weight: 900; }
+.boardpick:hover, .boardpick.on { background: #f1ead6; }
+.boardpick small { font-weight: 700; color: var(--muted); }
+.saved { display: flex; align-items: center; gap: 4px; color: var(--green); font-weight: 800; font-size: 12px; padding: 0 4px; }
+.saved svg { width: 14px; height: 14px; stroke-width: 3; }
+.mode { display: inline-flex; border: 2px solid var(--ink); border-radius: 9px; overflow: hidden; }
+.mode button { border: 0; background: #fff; padding: 4px 12px; font-weight: 800; display: flex; align-items: center; gap: 5px; }
+.mode button + button { border-right: 2px solid var(--ink); }
+.mode button.on { background: var(--ink); color: #fff; }
+.mode svg { width: 14px; height: 14px; }
+.ucchip { white-space: nowrap; display: flex; align-items: center; gap: 6px; background: #efe9ff; border: 2px solid var(--ink); border-radius: 9px; padding: 3px 10px; font-weight: 800; font-size: 12.5px; }
+.ucchip .bar { width: 54px; height: 7px; border: 1.5px solid var(--ink); border-radius: 4px; background: #fff; overflow: hidden; }
+.ucchip .bar i { display: block; height: 100%; width: 44%; background: var(--blue); }
+
+/* boards menu (new) */
+.menu { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); margin-left: 120px; width: 330px; padding: 8px; z-index: 6; }
+.menu h6 { margin: 6px 8px 4px; font-size: 11.5px; color: var(--muted); font-weight: 800; }
+.menu .row { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; }
+.menu .row:hover { background: #f4eedc; }
+.menu .row.on { background: var(--yellow); box-shadow: inset 0 0 0 2px var(--ink); }
+.menu .row b { font-weight: 900; } .menu .row small { color: var(--muted); font-weight: 700; margin-inline-start: auto; font-size: 11.5px; }
+.menu .thumb { width: 38px; height: 26px; border: 1.5px solid var(--ink); border-radius: 4px; background: #fff linear-gradient(90deg, transparent 30%, #c9bcff 30% 46%, transparent 46% 60%, #93e2d6 60% 78%, transparent 78%); flex: none; }
+.menu hr { border: 0; border-top: 2px dashed #e3dac4; margin: 6px 0; }
+.menu .ver { display: flex; gap: 6px; padding: 2px 8px 6px; flex-wrap: wrap; }
+.menu .ver span { font-size: 11.5px; font-weight: 800; border: 1.5px solid #cfc5ad; border-radius: 6px; padding: 0 6px; background: #fff; }
+
+/* left toolbar */
+.tools { position: absolute; left: 12px; top: 84px; padding: 5px; display: flex; flex-direction: column; gap: 2px; z-index: 4; }
+.tools hr { border: 0; border-top: 2px solid #e8dfc8; margin: 3px 2px; width: 30px; }
+/* minimap + zoom (new minimap) */
+.minimap { position: absolute; left: 12px; bottom: 62px; width: 150px; height: 84px; padding: 0; overflow: hidden; z-index: 4; }
+.minimap .mm { position: absolute; inset: 8px; }
+.minimap .mm i { position: absolute; height: 5px; border-radius: 1px; background: #8f88a3; }
+.minimap .view { position: absolute; left: 22px; top: 10px; width: 92px; height: 56px; border: 2px solid var(--blue); background: rgba(53,84,240,.08); border-radius: 3px; }
+.zoom { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; padding: 2px; z-index: 4; }
+.zoom span { font: 800 12.5px system-ui, sans-serif; padding: 0 10px; border-inline: 2px solid #e8dfc8; }
+
+/* right rail */
+.rail { position: absolute; right: 10px; top: 10px; bottom: 10px; width: 78px; padding: 8px 5px; display: flex; flex-direction: column; gap: 4px; align-items: stretch; z-index: 6; }
+.rail .ri { border: 0; background: none; border-radius: 9px; padding: 7px 2px 5px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-weight: 800; font-size: 11px; position: relative; line-height: 1.25; }
+.rail .ri:hover { background: #f1ead6; }
+.rail .ri.on { background: var(--yellow); box-shadow: inset 0 0 0 2px var(--ink); }
+.rail .ri .newdot { top: 4px; left: 12px; }
+.rail .grow { flex: 1; }
+.rail .bot { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+
+/* drawers */
+.drawer { position: absolute; right: 98px; top: 10px; bottom: 10px; width: 370px; display: flex; flex-direction: column; z-index: 6; overflow: hidden; }
+.dh { display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px; border-bottom: 2px solid #ebe2cb; }
+.dh h3 { margin: 0; font: 900 16px system-ui, sans-serif, 'Cairo'; }
+.dh small { color: var(--muted); font-weight: 700; font-size: 12px; }
+.dh .x { margin-right: auto; }
+.db { flex: 1; overflow: auto; padding: 10px 12px 14px; }
+.df { border-top: 2px solid #ebe2cb; padding: 9px 12px; font-size: 12.5px; font-weight: 700; line-height: 1.6; }
+.search { display: flex; align-items: center; gap: 8px; border: 2px solid var(--ink); border-radius: 9px; background: #fff; padding: 5px 10px; margin-bottom: 8px; }
+.search input { border: 0; outline: 0; flex: 1; background: none; font-weight: 700; }
+.search input.latin { text-align: left; }
+.sec { display: flex; align-items: baseline; gap: 6px; margin: 12px 0 4px; }
+.sec b { font-weight: 900; font-size: 13.5px; }
+.sec i { width: 10px; height: 10px; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--cat); flex: none; align-self: center; }
+.sec small { color: var(--muted); font-weight: 700; font-size: 11.5px; }
+.ci { display: flex; align-items: center; gap: 10px; padding: 6px 6px; border-radius: 9px; border: 2px solid transparent; }
+.ci:hover { background: #f4eedc; }
+.ci.hit { border-color: var(--ink); background: #fff7d6; box-shadow: var(--sh-sm); }
+.ci .ic { width: 34px; height: 34px; border: 2px solid var(--ink); border-radius: 7px; background: var(--cat); display: grid; place-items: center; flex: none; }
+.ci .ic svg { width: 17px; height: 17px; }
+.ci.dashed .ic { border-style: dashed; }
+.ci .tx { flex: 1; min-width: 0; line-height: 1.35; }
+.ci .tx b { font: 800 13.5px system-ui, sans-serif, 'Cairo'; display: block; }
+.ci .tx > span { font-size: 11.5px; font-weight: 700; color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ci .num { font: 700 10.5px/1.35 system-ui, sans-serif; color: #7b758a; text-align: left; direction: ltr; }
+.addcustom { width: 100%; justify-content: center; margin-top: 6px; border-style: dashed; box-shadow: none; }
+
+/* companion */
+.comp { display: flex; gap: 10px; align-items: flex-end; }
+.comp .av { width: 74px; height: 92px; flex: none; background: url(../../assets/companion/still/thinking.webp) bottom/contain no-repeat; }
+.comp .bub { position: relative; padding: 10px 12px; font-weight: 700; font-size: 13px; line-height: 1.65; }
+.comp .bub b { font-weight: 900; }
+.comp .bub .acts { display: flex; gap: 6px; margin-top: 8px; }
+.comp-float { position: absolute; right: 104px; bottom: 74px; width: 400px; z-index: 5; }
+.comp-inline { margin: 4px 0 10px; }
+.comp-inline .av { width: 54px; height: 66px; }
+.comp-inline .bub { font-size: 12.5px; box-shadow: var(--sh-sm); }
+.face { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--ink); background: url(../../assets/companion/face.webp) center/cover, var(--yellow); flex: none; }
+
+/* bottom docks */
+.dock { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px 8px; z-index: 4; }
+.dock .hint { font-weight: 700; font-size: 12.5px; color: var(--muted); padding: 0 6px; }
+.dock .hint b { color: var(--ink); font-weight: 900; }
+.dock .field { display: flex; align-items: center; gap: 6px; border: 2px solid var(--ink); border-radius: 9px; padding: 4px 10px; font-weight: 800; background: #fff; }
+.dock input[type=range] { width: 90px; accent-color: var(--ink); }
+.legend { position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; padding: 5px 12px; font-size: 12px; font-weight: 800; z-index: 4; white-space: nowrap; border-radius: 10px; box-shadow: 0 3px 0 var(--ink); border-width: 2px; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend svg { width: 26px; height: 8px; }
+
+/* stats (simulate) */
+.stats { position: absolute; left: 12px; top: 12px; width: 400px; padding: 8px; z-index: 5; }
+.stats .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.stats .s { border: 2px solid var(--ink); border-radius: 8px; padding: 3px 8px; background: #d8ecd9; }
+.stats .s small { display: block; font-size: 10.5px; font-weight: 800; color: #555; }
+.stats .s b { font: 900 17px system-ui, sans-serif; }
+.stats .s.w { background: #fbe9b5; } .stats .s.plain { background: #fff; }
+.stats .verdict { margin-top: 6px; border: 2px solid var(--ink); border-radius: 8px; background: #fbe9b5; padding: 5px 10px; font-weight: 900; font-size: 13px; }
+.stats .verdict small { display: block; font-weight: 700; font-size: 11.5px; color: #6b5a1d; }
+body[data-s=simulate] .tools { top: 275px; }
+body[data-s=simulate] .minimap { display: none; }
+/* a drawer is open: the file bar moves out of its way */
+body[data-s=components] .filebar, body[data-s=search] .filebar, body[data-s=custom] .filebar, body[data-s=interview] .filebar, body[data-s=review] .filebar { left: 12px; transform: none; }
+
+/* edge inspector (new) */
+.insp { position: absolute; top: 76px; right: 112px; width: 310px; padding: 12px; z-index: 6; }
+.insp h4 { margin: 0 0 2px; font-weight: 900; font-size: 14px; }
+.insp .sub { font: 700 11.5px system-ui, sans-serif; color: var(--muted); direction: ltr; text-align: right; margin-bottom: 10px; }
+.lbl { font-size: 11.5px; font-weight: 900; color: #4c475a; margin: 10px 0 5px; display: block; }
+.seg3 { display: flex; border: 2px solid var(--ink); border-radius: 9px; overflow: hidden; }
+.seg3 button { flex: 1; border: 0; background: #fff; padding: 6px 4px; font-weight: 800; font-size: 12.5px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.seg3 button + button { border-right: 2px solid var(--ink); }
+.seg3 button.on { background: var(--ink); color: #fff; }
+.seg3 svg.line { width: 34px; height: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chips span { border: 1.5px solid var(--ink); border-radius: 20px; padding: 1px 9px; font: 800 11.5px system-ui, sans-serif; background: #fff; }
+.chips span.on { background: var(--t-async); }
+.txtin { width: 100%; border: 2px solid var(--ink); border-radius: 8px; padding: 5px 9px; background: #fff; font-weight: 700; }
+.tip { margin-top: 10px; display: flex; gap: 8px; align-items: flex-start; background: #f3efff; border: 2px solid var(--ink); border-radius: 9px; padding: 7px 9px; font-size: 12px; font-weight: 700; line-height: 1.6; }
+
+/* modals */
+.backdrop { position: absolute; inset: 0; background: rgba(27,24,48,.38); display: grid; place-items: center; z-index: 10; }
+.modal { width: min(640px, calc(100% - 40px)); max-height: calc(100% - 30px); overflow: auto; padding: 16px 18px; }
+.modal h3 { margin: 0; font-weight: 900; font-size: 18px; }
+.modal .mh { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.modal .mh .x { margin-right: auto; }
+.behav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.bv { border: 2px solid var(--ink); border-radius: 10px; background: #fff; padding: 8px 8px 7px; text-align: right; display: flex; flex-direction: column; gap: 3px; position: relative; }
+.bv .ic { width: 28px; height: 28px; border: 2px solid var(--ink); border-radius: 6px; background: var(--cat); display: grid; place-items: center; }
+.bv .ic svg { width: 15px; height: 15px; }
+.bv b { font: 900 12.5px system-ui, sans-serif, 'Cairo'; }
+.bv span { font-size: 11px; font-weight: 700; color: var(--muted); line-height: 1.45; }
+.bv.on { background: #fff7d6; box-shadow: var(--sh-sm); outline: 2px solid var(--ink); }
+.bv.on::after { content: '✓'; position: absolute; top: 6px; left: 8px; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: #fff; font: 900 12px/20px system-ui, sans-serif; text-align: center; }
+.params { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.pf { border: 2px solid var(--ink); border-radius: 9px; background: #fff; padding: 4px 9px; }
+.pf small { display: block; font-size: 10.5px; font-weight: 800; color: var(--muted); }
+.pf b { font: 900 14px system-ui, sans-serif; direction: ltr; display: block; text-align: right; }
+.check { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 12.5px; margin-top: 10px; }
+.check i { width: 18px; height: 18px; border: 2px solid var(--ink); border-radius: 4px; background: #fff; flex: none; }
+.mf { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 2px dashed #e3dac4; }
+.mf .info { font-size: 12px; font-weight: 700; color: var(--muted); flex: 1; }
+
+/* export */
+.exopts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.exo { border: 2px solid var(--ink); border-radius: 10px; background: #fff; padding: 10px; text-align: right; }
+.exo b { font: 900 16px system-ui, sans-serif; display: block; }
+.exo span { font-size: 11.5px; font-weight: 700; color: var(--muted); line-height: 1.5; display: block; }
+.exo.on { background: #fff7d6; box-shadow: var(--sh-sm); outline: 2px solid var(--ink); }
+pre.json { direction: ltr; text-align: left; background: #1b1830; color: #e9e6ff; border-radius: 10px; padding: 10px 12px; font: 700 11.5px/1.55 'JBM', ui-monospace, monospace; margin: 10px 0 0; overflow: auto; max-height: 210px; }
+pre.json .k { color: #c3ec6c; } pre.json .s { color: #fcd12a; } pre.json .c { color: #8e88b0; }
+
+/* interview */
+.uc { border: 2px solid var(--ink); border-radius: 10px; background: #efe9ff; padding: 8px 10px; }
+.uc b { font-weight: 900; font-size: 14.5px; }
+.uc p { margin: 2px 0 6px; font-size: 12px; font-weight: 700; color: #4c475a; line-height: 1.6; }
+.prog { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 900; }
+.prog .bar { flex: 1; height: 9px; border: 2px solid var(--ink); border-radius: 5px; background: #fff; overflow: hidden; }
+.prog .bar i { display: block; height: 100%; width: 44%; background: var(--blue); }
+.reqs { margin: 10px 0 4px; }
+.reqs h6 { margin: 8px 0 4px; font-size: 11.5px; font-weight: 900; color: var(--muted); }
+.rq { display: flex; align-items: center; gap: 7px; border: 1.5px solid var(--ink); border-radius: 8px; background: #fff; padding: 3px 8px; margin-bottom: 4px; font-size: 12.5px; font-weight: 800; }
+.rq svg { width: 14px; height: 14px; stroke-width: 3; color: var(--green); }
+.rq.lock { border-style: dashed; color: #9a94a8; background: transparent; }
+.rq.lock svg { color: #9a94a8; stroke-width: 2; }
+.rq .src { margin-inline-start: auto; font-size: 10.5px; color: var(--muted); font-weight: 700; }
+.chat { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.msg { max-width: 88%; padding: 7px 10px; border: 2px solid var(--ink); border-radius: 12px; font-size: 12.5px; font-weight: 700; line-height: 1.65; }
+.msg.me { align-self: flex-start; background: var(--yellow); border-bottom-right-radius: 3px; }
+.msg.ai { align-self: flex-end; background: #fff; border-bottom-left-radius: 3px; }
+.ai-row { display: flex; gap: 6px; align-items: flex-end; align-self: flex-end; flex-direction: row-reverse; max-width: 96%; }
+.ai-row .msg { max-width: none; }
+.reveal { display: inline-flex; align-items: center; gap: 4px; margin-top: 5px; font-size: 11px; font-weight: 900; background: #d8ecd9; border: 1.5px solid var(--green); color: #14663a; border-radius: 20px; padding: 0 8px; }
+.reveal svg { width: 12px; height: 12px; stroke-width: 3; }
+.ask { display: flex; gap: 6px; align-items: center; border: 2px solid var(--ink); border-radius: 10px; background: #fff; padding: 5px 6px 5px 10px; }
+.ask input { flex: 1; border: 0; outline: 0; background: none; font-weight: 700; }
+.ask .send { width: 32px; height: 32px; border: 2px solid var(--ink); border-radius: 8px; background: var(--yellow); display: grid; place-items: center; }
+.sugg { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 7px; }
+.sugg span { border: 1.5px dashed #8a8496; border-radius: 20px; padding: 0 9px; font-size: 11.5px; font-weight: 800; color: #4c475a; }
+
+.known { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0 2px; }
+.known > span { display: inline-flex; align-items: center; gap: 4px; border: 1.5px solid var(--ink); border-radius: 20px; background: #fff; padding: 0 9px; font-size: 12px; font-weight: 800; }
+.known svg { width: 12px; height: 12px; stroke-width: 3; color: var(--green); }
+.known .more { border-style: dashed; color: var(--muted); background: none; }
+.why { margin-top: 10px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; padding: 7px 10px; }
+.why summary { font-weight: 900; font-size: 12.5px; cursor: pointer; }
+.adv { margin-top: 16px; border: 2.5px solid var(--ink); border-radius: 12px; background: #f1ecff; padding: 0 6px 6px; overflow: hidden; }
+.adv-h { display: flex; align-items: baseline; gap: 8px; margin: 0 -6px 6px; padding: 7px 12px; background: var(--ink); color: #fff; }
+.adv-h b { font-weight: 900; font-size: 14px; }
+.adv-h span { font-size: 11.5px; font-weight: 700; opacity: .75; }
+.adv-h svg { align-self: center; }
+.adv .ci:hover { background: #e6dfff; }
+/* review */
+.score { display: flex; align-items: center; gap: 14px; border: 2px solid var(--ink); border-radius: 12px; background: #fff; padding: 10px 12px; }
+.ring { width: 78px; height: 78px; border-radius: 50%; background: conic-gradient(var(--blue) 0 72%, #e9e3d2 72% 100%); display: grid; place-items: center; border: 2px solid var(--ink); flex: none; }
+.ring div { width: 58px; height: 58px; border-radius: 50%; background: #fff; border: 2px solid var(--ink); display: grid; place-items: center; font: 900 20px system-ui, sans-serif; }
+.score p { margin: 0; font-size: 12.5px; font-weight: 700; line-height: 1.65; }
+.score p b { font-weight: 900; font-size: 14px; }
+.brk { margin-top: 10px; display: flex; flex-direction: column; gap: 7px; }
+.bk { display: grid; grid-template-columns: 1fr 40px; gap: 3px 8px; align-items: center; font-size: 12.5px; font-weight: 800; }
+.bk .src { font: 900 9.5px/1 system-ui, sans-serif; border: 1.5px solid var(--ink); border-radius: 4px; padding: 2px 4px; margin-inline-start: 4px; vertical-align: 1px; }
+.src.rules { background: #fff; } .src.sim { background: var(--t-data); } .src.ai { background: #e2d9ff; }
+.bk .v { font: 900 12.5px system-ui, sans-serif; text-align: left; direction: ltr; }
+.bk .bar { grid-column: 1 / -1; height: 8px; border: 1.5px solid var(--ink); border-radius: 4px; background: #fff; overflow: hidden; }
+.bk .bar i { display: block; height: 100%; background: var(--ink); }
+.find { display: flex; gap: 8px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; padding: 8px 10px; margin-top: 7px; font-size: 12.5px; font-weight: 700; line-height: 1.65; }
+.find .dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--ink); flex: none; display: grid; place-items: center; font: 900 12px system-ui, sans-serif; color: #fff; margin-top: 1px; }
+.find.ok .dot { background: var(--green); } .find.warn .dot { background: var(--amber); } .find.bad .dot { background: var(--red); } .find.info .dot { background: #8a8496; }
+.find.bad { background: #fff1f0; }
+.find b { font-weight: 900; }
+.find .act { margin-top: 5px; display: flex; gap: 6px; }
+.find .act .btn { padding: 2px 9px; font-size: 11.5px; }
+</style>
+</head>
+<body data-s="design">
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="m-sync" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#111"/></marker>
+    <marker id="m-async" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d7a3e"/></marker>
+    <marker id="m-repl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a8496"/></marker>
+  </defs>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+  <symbol id="i-gate" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/><path d="M8.5 12h7M12 8.5v7"/></symbol>
+  <symbol id="i-lb" viewBox="0 0 24 24"><path d="M12 3v18M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="1"/><path d="M4 16V4h12"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 010 8.4M7.8 16.2a6 6 0 010-8.4M19 5a10 10 0 010 14M5 19A10 10 0 015 5"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="1"/><path d="M8 6v12M13 6v12"/></symbol>
+  <symbol id="i-cog" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 3h7v7M21 3l-9 9"/><path d="M19 14v7H3V5h7"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></symbol>
+  <symbol id="i-frame" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2" stroke-dasharray="3 2.5"/><path d="M3 3h7"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M4 4h16v11l-5 5H4z"/><path d="M15 20v-5h5"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 5h14M12 5v14M9 19h6"/></symbol>
+  <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 3l14 7-6 2-2 6z"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V5a1.5 1.5 0 013 0v6M11 11V4a1.5 1.5 0 013 0v7M14 11V5.5a1.5 1.5 0 013 0V14c0 4-3 7-6 7s-5-2-6.5-4.5L3 13a1.5 1.5 0 012.5-1.5L8 14"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></symbol>
+  <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M7 21h10M3 15l9-9 6 6-9 9H5z"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5M4 3h16"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4z"/><path d="M8 9h8M8 12h5"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.4 6.5 20.3l1-6.2L3 9.7l6.2-.9z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13 7l4 4"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 015 .5c0 1.5-2.5 2-2.5 3.5M12 17h.01"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 018 0v4"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 103-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+  <symbol id="i-max" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M15 4v16"/></symbol>
+  <symbol id="i-kbd" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="1"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></symbol>
+</svg>
+
+<!-- POC switcher: jumps between the screens of the design. Not part of the product. -->
+<div class="poc">
+  <b>POC · الأداة الحقيقية</b>
+  <span class="seg" id="poc">
+    <button data-go="design">1 · البورد</button>
+    <button data-go="boards">2 · البوردات</button>
+    <button data-go="components">3 · Components</button>
+    <button data-go="search">4 · بحث cron</button>
+    <button data-go="custom">5 · Custom</button>
+    <button data-go="edgeauto">6 · وصلة auto</button>
+    <button data-go="edge">7 · وصلة قرارك</button>
+    <button data-go="simulate">8 · Simulation</button>
+    <button data-go="interview">9 · Use case: المقابلة</button>
+    <button data-go="review">10 · Use case: التقييم</button>
+    <button data-go="export">11 · Export</button>
+  </span>
+  <span class="note">UI بس، مفيش logic. الزراير اللي في الشاشة كمان بتنقل بين الشاشات.</span>
+</div>
+
+<header class="apphead">
+  <span class="brand latin">System Design</span>
+  <nav><a>ابني</a><a class="on">ساحة التجارب</a></nav>
+</header>
+
+<main class="stage" id="stage">
+  <!-- ============ BOARD ============ -->
+  <div class="fit" id="fit"><div class="canvas" id="canvas">
+    <!-- frames (new: groups that say who owns what) -->
+    <div class="g" style="left:170px;top:60px;width:200px;height:200px"><span class="gl">Frontend</span></div>
+    <div class="g" style="left:580px;top:25px;width:200px;height:300px"><span class="gl">Order Service <i>3</i></span><span class="owns">owns: Orders DB</span></div>
+    <div class="g" style="left:580px;top:370px;width:200px;height:195px"><span class="gl">Search Service <i>2</i></span><span class="owns">owns: Search Index</span></div>
+    <div class="g" style="left:820px;top:295px;width:200px;height:100px"><span class="gl">Notifications</span></div>
+
+    <svg class="edges" viewBox="0 0 1210 620">
+      <path id="e1" class="e e-sync" d="M160 295 H178 V128 H190" marker-end="url(#m-sync)"/>
+      <path id="e2" class="e e-sync" d="M160 311 H390" marker-end="url(#m-sync)"/>
+      <path id="e3" class="e e-sync" d="M350 218 H370 V303 H390" marker-end="url(#m-sync)"/>
+      <path id="e4" class="e e-sync" d="M350 473 H370 V319 H390" marker-end="url(#m-sync)"/>
+      <path id="e5" class="e e-sync" d="M550 303 H570 V88 H600" marker-end="url(#m-sync)"/>
+      <path id="e6" class="e e-sync" d="M550 319 H570 V433 H600" marker-end="url(#m-sync)"/>
+      <path id="e7" class="e e-sync" d="M680 111 V165" marker-end="url(#m-sync)"/>
+      <path id="e8" class="e e-repl" d="M680 211 V260" marker-end="url(#m-repl)"/>
+      <path id="e9" class="e e-sync" d="M760 84 H1040" marker-end="url(#m-sync)"/>
+      <path id="e10" class="e e-async" d="M760 96 H800 V203 H840" marker-end="url(#m-async)"/>
+      <path id="e11" class="e e-async" d="M920 226 V330" marker-end="url(#m-async)"/>
+      <path id="e12" class="e e-async" d="M840 215 H808 V523 H760" marker-end="url(#m-async)"/>
+      <path id="e13" class="e e-sync" d="M1000 353 H1040" marker-end="url(#m-sync)"/>
+      <path id="e14" class="e e-async" d="M920 480 V376" marker-end="url(#m-async)"/>
+      <path id="e15" class="e e-sync" d="M680 456 V500" marker-end="url(#m-sync)"/>
+    </svg>
+
+    <!-- edge labels: protocol + kind (new) -->
+    <span class="el auto" style="left:275px;top:311px">HTTPS</span>
+    <span class="el auto" style="left:570px;top:200px">HTTP</span>
+    <span class="el auto" style="left:570px;top:385px">HTTP</span>
+    <span class="el auto" id="l7" style="left:680px;top:138px">SQL</span>
+    <span class="el auto repl" style="left:680px;top:236px">replication</span>
+    <span class="el" id="l9" style="left:920px;top:84px">HTTP API · sync</span>
+    <span class="el auto async" style="left:800px;top:150px">publish</span>
+    <span class="el auto async" style="left:920px;top:262px">subscribe</span>
+    <span class="el auto async" style="left:808px;top:455px">index</span>
+    <span class="el ar auto async" style="left:920px;top:440px">كل يوم 08:00</span>
+    <span class="el auto" style="left:680px;top:470px">query</span>
+    <span class="el" style="left:1020px;top:342px">HTTP</span>
+
+    <!-- nodes -->
+    <div class="n c-edge" style="left:0;top:288px"><div class="tx"><b class="ar">المستخدم</b><small>client</small></div><i class="ic"><svg class="i"><use href="#i-user"/></svg></i>
+      <span class="load"><u style="--u:100%;--lc:var(--blue)"></u>490/s</span></div>
+    <div class="n c-edge" style="left:190px;top:105px"><div class="tx"><b>CDN</b><small>entry</small></div><i class="ic"><svg class="i"><use href="#i-globe"/></svg></i>
+      <span class="load"><u style="--u:22%"></u>22%</span></div>
+    <div class="n c-compute" style="left:190px;top:195px"><div class="tx"><b>Web App</b><small>service · next.js</small></div><i class="ic"><svg class="i"><use href="#i-monitor"/></svg></i>
+      <span class="load"><u style="--u:41%"></u>41%</span></div>
+    <div class="n visual c-compute" style="left:190px;top:450px"><span class="tag ar">رسم بس</span><div class="tx"><b>Admin Panel</b><small>visual only</small></div><i class="ic"><svg class="i"><use href="#i-monitor"/></svg></i>
+      <span class="load" style="font-family:Cairo">مش داخل في الـ simulation</span></div>
+    <div class="n c-edge" style="left:390px;top:288px"><span class="tag">NEW</span><div class="tx"><b>API Gateway</b><small>entry · auth</small></div><i class="ic"><svg class="i"><use href="#i-gate"/></svg></i>
+      <span class="load"><u style="--u:58%"></u>58%</span></div>
+
+    <div class="n c-compute" id="n-order" style="left:600px;top:65px"><div class="tx"><b>Order API</b><small>service</small></div><i class="ic"><svg class="i"><use href="#i-server"/></svg></i>
+      <span class="load"><u style="--u:71%;--lc:var(--amber)"></u>71%</span></div>
+    <div class="n c-data" style="left:600px;top:165px"><div class="tx"><b>Orders DB</b><small>store · postgres</small></div><i class="ic"><svg class="i"><use href="#i-db"/></svg></i>
+      <span class="load"><u style="--u:64%"></u>64%</span></div>
+    <div class="n c-data" style="left:600px;top:260px"><div class="tx"><b>Read Replica</b><small>store</small></div><i class="ic"><svg class="i"><use href="#i-copy"/></svg></i>
+      <span class="load"><u style="--u:30%"></u>30%</span></div>
+    <div class="n c-compute" style="left:600px;top:410px"><div class="tx"><b>Search API</b><small>service</small></div><i class="ic"><svg class="i"><use href="#i-server"/></svg></i>
+      <span class="load"><u style="--u:35%"></u>35%</span></div>
+    <div class="n c-data derived" id="n-idx" style="left:600px;top:500px"><span class="tag">DERIVED</span><div class="tx"><b>Search Index</b><small>store · elasticsearch</small></div><i class="ic"><svg class="i"><use href="#i-search"/></svg></i>
+      <span class="flag ok">✓</span>
+      <span class="load"><u style="--u:26%"></u>lag ~2s</span></div>
+
+    <div class="n c-async" id="n-topic" style="left:840px;top:180px"><span class="tag">TOPIC · fan-out</span><div class="tx"><b>order.created</b><small>async · pub/sub</small></div><i class="ic"><svg class="i"><use href="#i-radio"/></svg></i>
+      <span class="load"><u style="--u:12%"></u>2 subscribers</span></div>
+    <div class="n c-async" style="left:840px;top:330px"><div class="tx"><b>Email Worker</b><small>worker</small></div><i class="ic"><svg class="i"><use href="#i-cog"/></svg></i>
+      <span class="load"><u style="--u:48%"></u>48%</span></div>
+    <div class="n c-trigger" style="left:840px;top:480px"><span class="tag"><svg class="i"><use href="#i-clock"/></svg>08:00</span><div class="tx"><b>Daily digest</b><small>trigger · cron</small></div><i class="ic"><svg class="i"><use href="#i-clock"/></svg></i>
+      <span class="load" style="font-family:Cairo">بيصحى الساعة 8 · 20K job</span></div>
+
+    <div class="n external c-ext" id="n-stripe" style="left:1040px;top:61px"><span class="tag">EXTERNAL</span><div class="tx"><b>Stripe</b><small>3rd-party api</small></div><i class="ic"><svg class="i"><use href="#i-ext"/></svg></i>
+      <span class="flag">!</span>
+      <span class="load"><u style="--u:80%;--lc:var(--red)"></u>~300ms</span></div>
+    <div class="n external c-ext" style="left:1040px;top:330px"><span class="tag">EXTERNAL</span><div class="tx"><b>SendGrid</b><small>3rd-party api</small></div><i class="ic"><svg class="i"><use href="#i-ext"/></svg></i>
+      <span class="load"><u style="--u:20%"></u>~150ms</span></div>
+
+    <div class="autopop panel" data-on="edgeauto" style="left:700px;top:118px">
+      <div class="pair">Order API → Orders DB</div>
+      <b>Service ← Database</b> ليها وصلة واحدة معروفة، فالسيستم اختارها لوحده.
+      <div class="row"><span class="pill">SQL</span><span class="pill">sync</span><a data-go="edge">غيّرها برضه</a></div>
+    </div>
+    <div class="sticky" style="left:0;top:520px;width:360px">الـ index بيتأخر ثانيتين عن الـ DB (eventual consistency). مقبول للسيرش، مش مقبول للمخزون.</div>
+  </div></div>
+
+  <!-- ============ FILE BAR (new) ============ -->
+  <div class="filebar panel">
+    <button class="boardpick" data-go="boards" id="boardpick"><svg class="i"><use href="#i-file"/></svg><span class="latin">Shop v2</span><svg class="i" style="width:14px"><use href="#i-chev"/></svg></button>
+    <span class="saved"><svg class="i"><use href="#i-check"/></svg>اتحفظ</span>
+    <span class="sep"></span>
+    <span class="mode">
+      <button data-go="design" id="m-design"><svg class="i"><use href="#i-pencil"/></svg>تصميم</button>
+      <button data-go="simulate" id="m-sim"><svg class="i"><use href="#i-play"/></svg>Simulation</button>
+    </span>
+    <span class="ucchip" data-on="interview review"><span class="latin">E-commerce checkout</span><span class="bar"><i></i></span>4/9</span>
+    <span class="sep"></span>
+    <button class="ibtn" title="Undo"><svg class="i"><use href="#i-undo"/></svg></button>
+    <button class="ibtn" title="Redo"><svg class="i"><use href="#i-redo"/></svg></button>
+    <button class="btn y" data-go="export"><svg class="i"><use href="#i-down"/></svg>Export</button>
+  </div>
+
+  <!-- boards menu (new: many boards + versions + import) -->
+  <div class="menu panel" data-on="boards">
+    <h6>البوردات بتاعتي</h6>
+    <div class="row on"><span class="thumb"></span><b class="latin">Shop v2</b><small>بتعدّل دلوقتي</small></div>
+    <div class="row"><span class="thumb"></span><b class="latin">Chat app</b><small>امبارح</small></div>
+    <div class="row"><span class="thumb"></span><b class="latin">URL shortener</b><small>من 3 أيام</small></div>
+    <div class="row"><span class="thumb"></span><b class="latin">Shop v1</b><small>من أسبوع</small></div>
+    <hr>
+    <h6>نسخ Shop v2 <span style="font-weight:700">(بتتحفظ لوحدها)</span></h6>
+    <div class="ver"><span>النهارده 3:40م</span><span>النهارده 11:02ص</span><span>امبارح</span><span>+ سمّي النسخة دي</span></div>
+    <hr>
+    <div class="row"><svg class="i"><use href="#i-plus"/></svg><b>بورد جديدة</b></div>
+    <div class="row"><svg class="i"><use href="#i-copy"/></svg><b>اعمل نسخة من Shop v2</b></div>
+    <div class="row"><svg class="i"><use href="#i-up"/></svg><b>Import JSON</b></div>
+  </div>
+
+  <!-- ============ LEFT TOOLBAR ============ -->
+  <div class="tools panel">
+    <button class="ibtn on"><svg class="i"><use href="#i-cursor"/></svg><kbd>V</kbd></button>
+    <button class="ibtn"><svg class="i"><use href="#i-hand"/></svg><kbd>H</kbd></button>
+    <button class="ibtn"><svg class="i"><use href="#i-link"/></svg><kbd>C</kbd></button>
+    <button class="ibtn" title="Frame / group"><svg class="i"><use href="#i-frame"/></svg><kbd>F</kbd><span class="newdot"></span></button>
+    <button class="ibtn"><svg class="i"><use href="#i-note"/></svg><kbd>N</kbd></button>
+    <button class="ibtn" title="Text"><svg class="i"><use href="#i-text"/></svg><kbd>T</kbd><span class="newdot"></span></button>
+    <button class="ibtn"><svg class="i"><use href="#i-eraser"/></svg><kbd>E</kbd></button>
+    <hr>
+    <button class="ibtn"><svg class="i"><use href="#i-copy"/></svg></button>
+    <button class="ibtn"><svg class="i"><use href="#i-trash"/></svg></button>
+    <button class="ibtn"><svg class="i"><use href="#i-target"/></svg></button>
+    <button class="ibtn"><svg class="i"><use href="#i-kbd"/></svg></button>
+  </div>
+
+  <!-- minimap (new) + zoom -->
+  <div class="minimap panel"><div class="mm">
+    <i style="left:0;top:34px;width:16px"></i><i style="left:18px;top:12px;width:16px"></i><i style="left:18px;top:22px;width:16px"></i><i style="left:36px;top:34px;width:16px"></i>
+    <i style="left:56px;top:6px;width:16px"></i><i style="left:56px;top:18px;width:16px"></i><i style="left:56px;top:30px;width:16px"></i><i style="left:56px;top:48px;width:16px"></i><i style="left:56px;top:58px;width:16px"></i>
+    <i style="left:80px;top:20px;width:16px"></i><i style="left:80px;top:38px;width:16px"></i><i style="left:80px;top:56px;width:16px"></i><i style="left:102px;top:6px;width:16px"></i><i style="left:102px;top:38px;width:16px"></i>
+  </div><span class="view"></span></div>
+  <div class="zoom panel"><button class="ibtn">−</button><span>75%</span><button class="ibtn">+</button></div>
+
+  <!-- ============ RIGHT RAIL ============ -->
+  <div class="rail panel">
+    <button class="ri" data-go="components" id="r-comp"><svg class="i"><use href="#i-grid"/></svg><span class="latin">Components</span></button>
+    <button class="ri" data-go="interview"><svg class="i"><use href="#i-layers"/></svg><span class="latin">Use cases</span></button>
+    <button class="ri" data-go="interview" id="r-int" data-on="interview review"><svg class="i"><use href="#i-chat"/></svg>المقابلة<span class="newdot"></span></button>
+    <button class="ri" data-go="review" id="r-rev" data-on="interview review"><svg class="i"><use href="#i-spark"/></svg>تقييم AI<span class="newdot"></span></button>
+    <button class="ri"><svg class="i"><use href="#i-help"/></svg>مساعدة</button>
+    <span class="grow"></span>
+    <div class="bot">
+      <button class="ibtn"><svg class="i"><use href="#i-max"/></svg></button>
+      <button class="ibtn"><svg class="i"><use href="#i-trash"/></svg></button>
+      <button class="ibtn"><svg class="i"><use href="#i-panel"/></svg></button>
+    </div>
+  </div>
+
+  <!-- ============ DESIGN: companion contextual hint ============ -->
+  <div class="comp comp-float" data-on="design">
+    <div class="av"></div>
+    <div class="bub panel">
+      حطيت <b class="latin">Search Index</b>. ده <b>derived</b>: مش بيتكتب فيه مباشرة، بيتملي من الـ events.
+      وصّله بـ <span class="latin">Topic</span> أو بالـ DB عشان يتملي، وإلا هيفضل فاضي.
+      <div class="acts"><button class="btn y">تمام</button></div>
+    </div>
+  </div>
+
+  <!-- design-mode dock: replaces the traffic dock when you are just drawing -->
+  <div class="dock panel" data-on="design boards components search edge edgeauto interview">
+    <span class="hint"><b>وضع التصميم:</b> ارسم أي حاجة. اللي الـ simulation مش فاهمه بيتعلّم «رسم بس» ومش بيوقفك.</span>
+    <button class="btn y" data-go="simulate"><svg class="i"><use href="#i-play"/></svg>جرّب الـ traffic</button>
+  </div>
+
+  <!-- ============ SIMULATE ============ -->
+  <div class="stats panel" data-on="simulate">
+    <div class="grid">
+      <div class="s"><small>نجاح الطلبات</small><b>98%</b></div>
+      <div class="s"><small>Latency</small><b>140ms</b></div>
+      <div class="s w"><small>SPOF</small><b>1</b></div>
+      <div class="s plain"><small>التكلفة</small><b>$1,240</b></div>
+    </div>
+    <div class="verdict">الـ checkout بيستنى <span class="latin">Stripe</span> كل مرة<small>300ms من الـ 140 جايين من خدمة بره سيستمك. Admin Panel مش محسوب.</small></div>
+  </div>
+  <div class="legend panel" data-on="simulate">
+    <span><svg viewBox="0 0 26 8"><path d="M1 4H25" stroke="#111" stroke-width="2"/></svg>sync</span>
+    <span><svg viewBox="0 0 26 8"><path d="M1 4H25" stroke="#1d7a3e" stroke-width="2" stroke-dasharray="5 4"/></svg>async</span>
+    <span><svg viewBox="0 0 26 8"><path d="M1 4H25" stroke="#8a8496" stroke-width="2.6" stroke-dasharray="1.5 4.5" stroke-linecap="round"/></svg>replication</span>
+    <span>· الشريط تحت كل component = الحمل عليه</span>
+  </div>
+  <div class="dock panel" data-on="simulate">
+    <button class="btn y"><svg class="i"><use href="#i-play"/></svg>شغّل الـ traffic</button>
+    <span class="field">الحمل <input type="range" value="60"> <span class="latin">490/s</span></span>
+    <span class="field">ذروة <span class="latin">x1.6</span></span>
+    <button class="btn"><svg class="i"><use href="#i-clock"/></svg>شغّل الـ cron دلوقتي<span class="chip-new">جديد</span></button>
+    <button class="btn"><svg class="i"><use href="#i-ext"/></svg>وقّع Stripe<span class="chip-new">جديد</span></button>
+  </div>
+
+  <!-- ============ COMPONENTS DRAWER (by behavior) ============ -->
+  <aside class="drawer panel" data-on="components">
+    <div class="dh"><h3 class="latin">Components</h3><small>اسحب على البورد أو دوس</small><button class="ibtn x" data-go="design"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="db">
+      <div class="search"><svg class="i"><use href="#i-search"/></svg><input placeholder="دوّر على component…"></div>
+
+      <div class="sec c-edge"><i></i><b>الشبكة والـ Edge</b></div>
+      <div class="ci c-edge"><span class="ic"><svg class="i"><use href="#i-lb"/></svg></span><span class="tx"><b>Load Balancer</b><span>بيوزع الطلبات على كذا سيرفر</span></span><span class="num">3K/s<br>$22</span></div>
+      <div class="ci c-edge"><span class="ic"><svg class="i"><use href="#i-globe"/></svg></span><span class="tx"><b>CDN</b><span>بيخزن الملفات الثابتة (صور…)</span></span><span class="num">10K/s<br>$30</span></div>
+      <div class="sec c-compute"><i></i><b>التشغيل</b></div>
+      <div class="ci c-compute"><span class="ic"><svg class="i"><use href="#i-server"/></svg></span><span class="tx"><b>App Server</b><span>بينفذ منطق التطبيق</span></span><span class="num">120/s<br>$70</span></div>
+      <div class="sec c-data"><i></i><b>قواعد البيانات</b></div>
+      <div class="ci c-data"><span class="ic"><svg class="i"><use href="#i-db"/></svg></span><span class="tx"><b>Database</b><span>المصدر الأساسي للبيانات</span></span><span class="num">150/s<br>$130</span></div>
+      <div class="ci c-data"><span class="ic"><svg class="i"><use href="#i-copy"/></svg></span><span class="tx"><b>Read Replica</b><span>نسخة من الـ Database بتخدم القراية</span></span><span class="num">150/s<br>$130</span></div>
+      <div class="sec c-data"><i></i><b>الكاش</b></div>
+      <div class="ci c-data"><span class="ic"><svg class="i"><use href="#i-zap"/></svg></span><span class="tx"><b>Cache (Redis)</b><span>بيحفظ نتايج القراية في الرامات</span></span><span class="num">2K/s<br>$50</span></div>
+      <div class="sec c-async"><i></i><b>الرسايل والشغل في الخلفية</b></div>
+      <div class="ci c-async"><span class="ic"><svg class="i"><use href="#i-queue"/></svg></span><span class="tx"><b>Queue</b><span>بياخد الشغل التقيل ويوزعه على workers</span></span><span class="num">5K/s<br>$5</span></div>
+      <div class="ci c-async"><span class="ic"><svg class="i"><use href="#i-cog"/></svg></span><span class="tx"><b>Worker</b><span>بيسحب من الـ Queue وينفذ الشغل</span></span><span class="num">15/s<br>$35</span></div>
+      <div class="sec c-data"><i></i><b>تخزين الملفات</b></div>
+      <div class="ci c-data"><span class="ic"><svg class="i"><use href="#i-box"/></svg></span><span class="tx"><b>Storage</b><span>صور وفيديوهات وملفات</span></span><span class="num">∞<br>$15</span></div>
+
+      <div class="sec" style="--cat:#fff"><i></i><b>بتوعي</b></div>
+      <div class="ci c-async"><span class="ic"><svg class="i"><use href="#i-radio"/></svg></span><span class="tx"><b>Kafka</b><span>بيتصرف زي: Topic · 50K/s</span></span><span class="num">$60</span></div>
+      <button class="btn addcustom" data-go="custom"><svg class="i"><use href="#i-plus"/></svg>اعمل component بتاعك</button>
+
+      <!-- new: everything beyond today's palette lives here, apart from the basics -->
+      <div class="adv">
+        <div class="adv-h"><b class="latin">Advanced</b><span>للتصميمات الحقيقية</span><svg class="i" style="width:16px;margin-inline-start:auto"><use href="#i-chev"/></svg></div>
+        <div class="ci c-edge"><span class="ic"><svg class="i"><use href="#i-gate"/></svg></span><span class="tx"><b>API Gateway</b><span>باب واحد لكل الـ services: auth و rate limit</span></span><span class="num">5K/s<br>$40</span></div>
+        <div class="ci c-compute"><span class="ic"><svg class="i"><use href="#i-monitor"/></svg></span><span class="tx"><b>Web Frontend</b><span>الفرونت لوحده، منفصل عن الباك</span></span><span class="num">400/s<br>$25</span></div>
+        <div class="ci c-data dashed"><span class="ic"><svg class="i"><use href="#i-search"/></svg></span><span class="tx"><b>Search Index</b><span>بيتملي من الـ DB أو الـ events (derived)</span></span><span class="num">800/s<br>$90</span></div>
+        <div class="ci c-async"><span class="ic"><svg class="i"><use href="#i-radio"/></svg></span><span class="tx"><b>Topic · pub/sub</b><span>كل رسالة توصل لكل المشتركين</span></span><span class="num">20K/s<br>$12</span></div>
+        <div class="ci c-trigger"><span class="ic"><svg class="i"><use href="#i-clock"/></svg></span><span class="tx"><b>Scheduler · Cron</b><span>بيصحى لوحده: كل يوم 8، كل 5 دقايق</span></span><span class="num">—<br>$2</span></div>
+        <div class="ci c-ext dashed"><span class="ic"><svg class="i"><use href="#i-ext"/></svg></span><span class="tx"><b>3rd-party API</b><span>Stripe، SendGrid… خدمة بره سيستمك</span></span></div>
+      </div>
+    </div>
+    <div class="df">اسحب component على الـ board. اضغط <span class="mono">?</span> تشوف كل الاختصارات.</div>
+  </aside>
+
+  <!-- ============ SEARCH "cron" + companion ============ -->
+  <aside class="drawer panel" data-on="search custom">
+    <div class="dh"><h3 class="latin">Components</h3><small>نتايج البحث</small><button class="ibtn x" data-go="design"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="db">
+      <div class="search"><svg class="i"><use href="#i-search"/></svg><input class="latin" value="cron"></div>
+      <div class="sec" style="--cat:var(--ink)"><i></i><b class="latin">Advanced</b><small>Triggers</small></div>
+      <div class="ci c-trigger hit"><span class="ic"><svg class="i"><use href="#i-clock"/></svg></span><span class="tx"><b>Scheduler · Cron</b><span>كل يوم 8، كل 5 دقايق…</span></span><span class="num">—<br>$2</span></div>
+      <div class="comp comp-inline">
+        <div class="av"></div>
+        <div class="bub panel"><b class="latin">Cron</b> مش <span class="latin">worker</span>. مفيش يوزر بيبعتله requests، هو اللي بيصحى في ميعاده ويبعت شغل.
+          وصّله بـ <b class="latin">Queue</b> أو <b class="latin">Worker</b>، وفكّر: لو فيه 20K job الساعة 8، الـ worker هيستحمل؟</div>
+      </div>
+      <div class="sec c-async"><i></i><b>قريب منه</b><small>ممكن تكون عايز ده</small></div>
+      <div class="ci c-async"><span class="ic"><svg class="i"><use href="#i-cog"/></svg></span><span class="tx"><b>Worker</b><span>بينفذ الشغل اللي الـ cron بيبعته</span></span><span class="num">15/s<br>$35</span></div>
+      <div class="ci c-async"><span class="ic"><svg class="i"><use href="#i-queue"/></svg></span><span class="tx"><b>Queue</b><span>يخزن الـ jobs لحد ما الـ worker يفضى</span></span><span class="num">5K/s<br>$5</span></div>
+      <p style="font-size:12.5px;font-weight:700;color:var(--muted);margin:14px 2px 4px">مش ده اللي عايزه؟</p>
+      <button class="btn addcustom" data-go="custom"><svg class="i"><use href="#i-plus"/></svg>اعمل «<span class="latin">cron</span>» component جديد</button>
+    </div>
+  </aside>
+
+  <!-- ============ CUSTOM COMPONENT (behavior first) ============ -->
+  <div class="backdrop" data-on="custom">
+    <div class="modal panel">
+      <div class="mh"><h3>Component جديد</h3><button class="ibtn x" data-go="components"><svg class="i"><use href="#i-x"/></svg></button></div>
+      <span class="lbl">الاسم</span>
+      <input class="txtin latin" value="Kafka" style="text-align:left">
+      <span class="lbl">بيتصرف زي إيه؟ <span style="font-weight:700;color:var(--muted)">(ده اللي بيحدد هو بيشتغل إزاي في الـ simulation)</span></span>
+      <div class="behav">
+        <button class="bv c-edge"><span class="ic"><svg class="i"><use href="#i-gate"/></svg></span><b>Entry</b><span>الـ traffic بيدخل منه</span></button>
+        <button class="bv c-compute"><span class="ic"><svg class="i"><use href="#i-server"/></svg></span><b>Service</b><span>بيعالج ويرد، stateless</span></button>
+        <button class="bv c-data"><span class="ic"><svg class="i"><use href="#i-db"/></svg></span><b>Store</b><span>بيحفظ داتا (أو derived)</span></button>
+        <button class="bv c-async"><span class="ic"><svg class="i"><use href="#i-queue"/></svg></span><b>Queue</b><span>كل رسالة لـ worker واحد</span></button>
+        <button class="bv c-async on"><span class="ic"><svg class="i"><use href="#i-radio"/></svg></span><b>Topic</b><span>event ← كل الـ subscribers</span></button>
+        <button class="bv c-async"><span class="ic"><svg class="i"><use href="#i-cog"/></svg></span><b>Worker</b><span>بيسحب شغل وينفذه</span></button>
+        <button class="bv c-trigger"><span class="ic"><svg class="i"><use href="#i-clock"/></svg></span><b>Trigger</b><span>بيصحى لوحده على schedule</span></button>
+        <button class="bv c-ext"><span class="ic"><svg class="i"><use href="#i-ext"/></svg></span><b>External</b><span>خدمة بره سيستمك</span></button>
+      </div>
+      <span class="lbl">الأرقام <span style="font-weight:700;color:var(--muted)">(بتتغير حسب الـ behavior)</span></span>
+      <div class="params">
+        <div class="pf"><small>Throughput</small><b>50,000/s</b></div>
+        <div class="pf"><small>التكلفة / شهر</small><b>$60</b></div>
+        <div class="pf"><small>Retention</small><b>7 days</b></div>
+      </div>
+      <span class="lbl">وصف قصير</span>
+      <input class="txtin" value="event log: كل service تقدر تقرا الـ events من الأول">
+      <label class="check"><i></i>رسم بس: ارسمه ومتحسبوش في الـ simulation</label>
+      <div class="mf"><span class="info">هيتحسب زي <b class="latin">Topic</b>: كل event بيروح لكل subscriber متوصل بيه.</span><button class="btn ghost" data-go="components">إلغاء</button><button class="btn y" data-go="components">احفظ</button></div>
+    </div>
+  </div>
+
+  <!-- ============ EDGE INSPECTOR (new) ============ -->
+  <div class="insp panel" data-on="edge">
+    <h4>الوصلة دي قرارك</h4>
+    <div class="sub">Order API → Stripe</div>
+    <div class="default">Service ↔ External: مفيش إجابة واحدة. الافتراضي <span class="latin">HTTP API · sync</span></div>
+    <span class="lbl">مستني الرد؟</span>
+    <div class="seg3">
+      <button class="on"><svg class="line" viewBox="0 0 34 6"><path d="M1 3H33" stroke="currentColor" stroke-width="2"/></svg>Sync<small style="font-weight:700;font-size:10px;opacity:.7">أيوه، مستني</small></button>
+      <button><svg class="line" viewBox="0 0 34 6"><path d="M1 3H33" stroke="currentColor" stroke-width="2" stroke-dasharray="5 4"/></svg>Async<small style="font-weight:700;font-size:10px;opacity:.7">يبعت ويكمّل</small></button>
+    </div>
+    <span class="lbl">Protocol</span>
+    <div class="chips"><span class="on" style="background:var(--yellow)">HTTP API</span><span>gRPC</span><span>Webhook</span><span>Event</span></div>
+    <div class="tip"><span class="face"></span><span><b>Sync</b> يعني اليوزر واقف مستني <span class="latin">Stripe</span>. لو بطّأ، الـ checkout كله يبطّأ.</span></div>
+    <div class="mf" style="margin-top:10px;padding-top:10px"><button class="btn ghost" style="color:var(--red)"><svg class="i"><use href="#i-trash"/></svg>امسح</button><span class="info"></span><button class="btn" data-go="design">تمام</button></div>
+  </div>
+
+  <!-- ============ INTERVIEW (use case mode) ============ -->
+  <aside class="drawer panel" data-on="interview">
+    <div class="dh"><h3>المقابلة</h3><small>اسأل قبل ما ترسم</small><button class="ibtn x" data-go="design"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="db">
+      <div class="uc">
+        <b class="latin">E-commerce checkout</b>
+        <p>صمم الـ checkout لمتجر أونلاين. مش كل الـ requirements مكتوبة: اسأل.</p>
+        <div class="prog">عرفت 4 من 9<span class="bar"><i></i></span></div>
+      </div>
+      <div class="known">
+        <span><svg class="i"><use href="#i-check"/></svg>full-text search</span>
+        <span><svg class="i"><use href="#i-check"/></svg><span class="latin">10M</span> منتج</span>
+        <span><svg class="i"><use href="#i-check"/></svg>سيرش &lt; <span class="latin">200ms</span></span>
+        <span><svg class="i"><use href="#i-check"/></svg>الدفع بـ <span class="latin">Stripe</span></span>
+        <span class="more">+5 لسه</span>
+      </div>
+      <div class="chat">
+        <div class="msg me">اليوزر بيدور في الوصف ولا بالاسم بس؟</div>
+        <div class="ai-row"><span class="face"></span><div class="msg ai">في الاسم والوصف، وحتى لو كتب غلط.<br><span class="reveal"><svg class="i"><use href="#i-check"/></svg>full-text search</span></div></div>
+        <div class="msg me">طب نحط search index؟</div>
+        <div class="ai-row"><span class="face"></span><div class="msg ai">ده قرارك 🙂 عندك full-text على 10M منتج في أقل من 200ms. الـ DB لوحدها هتلحق؟</div></div>
+      </div>
+    </div>
+    <div class="df">
+      <div class="ask"><input placeholder="اسأل أي سؤال عن السيستم…"><button class="send"><svg class="i" style="width:15px"><use href="#i-send"/></svg></button></div>
+    </div>
+  </aside>
+
+  <!-- ============ AI REVIEW ============ -->
+  <aside class="drawer panel" data-on="review">
+    <div class="dh"><h3>تقييم AI</h3><small class="latin">E-commerce checkout</small><button class="ibtn x" data-go="design"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="db">
+      <div class="score">
+        <div class="ring"><div>72</div></div>
+        <p><b>تصميم كويس، فاضل حاجتين.</b><br>الـ search مظبوط. المشكلة في الدفع والمخزون.</p>
+      </div>
+      <div class="find bad"><span class="dot">!</span><div>الـ checkout مستني <b class="latin">Stripe</b> يرد. لو بطّأ، الأوردر كله يبطّأ.
+        <div class="act"><button class="btn">ورّيني</button></div></div></div>
+      <div class="find warn"><span class="dot">?</span><div>مسألتش عن <b>المخزون</b>: ينفع اتنين يشتروا آخر قطعة؟
+        <div class="act"><button class="btn y" data-go="interview">اسأل دلوقتي</button></div></div></div>
+      <div class="find ok"><span class="dot">✓</span><div><b class="latin">Search Index</b> في مكانه: سألت عن الـ search قبل ما تحطه.</div></div>
+      <details class="why"><summary>الـ 72 جاية منين؟</summary>
+        <div class="brk">
+          <div class="bk"><span>الأسئلة اللي سألتها</span><span class="v">4/9</span><span class="bar"><i style="width:44%"></i></span></div>
+          <div class="bk"><span>التصميم بيغطي اللي عرفته</span><span class="v">85%</span><span class="bar"><i style="width:85%"></i></span></div>
+          <div class="bk"><span>الحمل والتكلفة</span><span class="v">90%</span><span class="bar"><i style="width:90%"></i></span></div>
+          <div class="bk"><span>الشرح والـ tradeoffs</span><span class="v">60%</span><span class="bar"><i style="width:60%"></i></span></div>
+        </div>
+      </details>
+    </div>
+    <div class="df" style="display:flex;gap:8px"><button class="btn y"><svg class="i"><use href="#i-spark"/></svg>راجع تاني</button><button class="btn" data-go="export"><svg class="i"><use href="#i-down"/></svg>Export</button></div>
+  </aside>
+
+  <!-- ============ EXPORT ============ -->
+  <div class="backdrop" data-on="export">
+    <div class="modal panel">
+      <div class="mh"><h3 class="latin">Export</h3><small style="font-weight:700;color:var(--muted)" class="latin">Shop v2</small><button class="ibtn x" data-go="design"><svg class="i"><use href="#i-x"/></svg></button></div>
+      <div class="exopts">
+        <button class="exo"><svg class="i"><use href="#i-image"/></svg><b>PNG</b><span>صورة للبورد: للسلايدز أو الشات</span></button>
+        <button class="exo"><svg class="i"><use href="#i-image"/></svg><b>SVG</b><span>صورة بتكبر من غير ما تبوظ</span></button>
+        <button class="exo on"><svg class="i"><use href="#i-code"/></svg><b>JSON</b><span>التصميم كله: تفتحه تاني، أو تديه للـ AI يراجعه</span></button>
+      </div>
+      <pre class="json"><span class="c">// sd-board v1: same file the AI review reads</span>
+{
+  <span class="k">"schema"</span>: <span class="s">"sd-board/1"</span>,
+  <span class="k">"nodes"</span>: [
+    { <span class="k">"id"</span>: <span class="s">"idx"</span>, <span class="k">"label"</span>: <span class="s">"Search Index"</span>, <span class="k">"behavior"</span>: <span class="s">"store"</span>, <span class="k">"derived"</span>: true },
+    { <span class="k">"id"</span>: <span class="s">"cron"</span>, <span class="k">"label"</span>: <span class="s">"Daily digest"</span>, <span class="k">"behavior"</span>: <span class="s">"trigger"</span>, <span class="k">"schedule"</span>: <span class="s">"0 8 * * *"</span> },
+    { <span class="k">"id"</span>: <span class="s">"admin"</span>, <span class="k">"label"</span>: <span class="s">"Admin Panel"</span>, <span class="k">"visualOnly"</span>: true }
+  ],
+  <span class="k">"edges"</span>: [
+    { <span class="k">"from"</span>: <span class="s">"topic"</span>, <span class="k">"to"</span>: <span class="s">"idx"</span>, <span class="k">"kind"</span>: <span class="s">"async"</span>, <span class="k">"protocol"</span>: <span class="s">"event"</span> }
+  ],
+  <span class="k">"groups"</span>: [ { <span class="k">"label"</span>: <span class="s">"Search Service"</span>, <span class="k">"owns"</span>: [<span class="s">"search"</span>, <span class="s">"idx"</span>] } ],
+  <span class="k">"notes"</span>: [ <span class="s">"الـ index بيتأخر ثانيتين…"</span> ],
+  <span class="k">"interview"</span>: { <span class="k">"useCase"</span>: <span class="s">"checkout"</span>, <span class="k">"revealed"</span>: [<span class="s">"search.full_text"</span>, <span class="s">"catalog.size"</span>] }
+}</pre>
+      <label class="check"><i style="background:var(--ink)"></i>معاه الملاحظات وأسئلة المقابلة</label>
+      <div class="mf"><span class="info">تقدر تفتح أي JSON تاني من «البوردات ← Import JSON».</span><button class="btn">انسخ</button><button class="btn y"><svg class="i"><use href="#i-down"/></svg>نزّل shop-v2.json</button></div>
+    </div>
+  </div>
+</main>
+
+<script>
+/* UI-only POC: one state at a time. Elements with data-on="a b" show only in those states. */
+const RAIL = { components: 'r-comp', search: 'r-comp', custom: 'r-comp', interview: 'r-int', review: 'r-rev' };
+function go(s) {
+  document.body.dataset.s = s;
+  document.querySelectorAll('[data-on]').forEach((el) => { el.hidden = !el.dataset.on.split(' ').includes(s); });
+  document.querySelectorAll('#poc button').forEach((b) => b.classList.toggle('on', b.dataset.go === s));
+  document.querySelectorAll('.rail .ri').forEach((b) => b.classList.toggle('on', RAIL[s] === b.id));
+  document.getElementById('m-design').classList.toggle('on', s !== 'simulate');
+  document.getElementById('m-sim').classList.toggle('on', s === 'simulate');
+  document.getElementById('boardpick').classList.toggle('on', s === 'boards');
+  document.getElementById('canvas').classList.toggle('sim', s === 'simulate');
+  fit();
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
+
+/* fit the fixed-size board into the free area between the toolbars */
+function fit() {
+  const st = document.getElementById('stage').getBoundingClientRect();
+  const sim = document.body.dataset.s === 'simulate';
+  const L = 64, R = 100, T = sim ? 150 : 74, B = sim ? 110 : 70;
+  const w = st.width - L - R, h = st.height - T - B;
+  const k = Math.min(w / 1210, h / 620, 1.1);
+  const x = L + (w - 1210 * k) / 2, y = T + (h - 620 * k) / 2;
+  document.getElementById('fit').style.transform = `translate(${x}px, ${y}px) scale(${k})`;
+}
+addEventListener('resize', fit);
+go(new URLSearchParams(location.search).get('s') || 'design');
+</script>
+</body>
+</html>
