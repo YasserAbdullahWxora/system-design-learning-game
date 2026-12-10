@@ -518,13 +518,25 @@ test.describe('Real tool: many boards, versions and SVG (R5)', () => {
     await expect(pg.nodes).toHaveCount(3);
   });
 
-  test('Export SVG downloads a picture of the board', async ({ pg, page }) => {
+  test('Export SVG downloads a picture of the board, drawn like the board', async ({ pg, page }) => {
     await pg.loadUseCase('shortener');
+    await page.getByTestId('pg-export-image').click();
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('pg-export-svg').click()]);
     expect(download.suggestedFilename()).toBe('بورد-1.svg');
     const svg = await readFile(await download.path(), 'utf8');
     expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
+    expect(svg).not.toContain('foreignObject');
     expect((svg.match(/<g class="sd-node/g) || []).length).toBe(await pg.nodes.count());
-    expect((svg.match(/<line class="sd-edge"/g) || []).length).toBe(await pg.edges.count());
+    expect((svg.match(/class="sd-edge"/g) || []).length).toBe(await pg.edges.count());
+  });
+
+  test('Export PNG and PDF download real files', async ({ pg, page }) => {
+    await pg.loadUseCase('shortener');
+    for (const [f, magic] of [['png', '\x89PNG'], ['pdf', '%PDF']] as const) {
+      await page.getByTestId('pg-export-image').click();
+      const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('pg-export-' + f).click()]);
+      expect(download.suggestedFilename()).toBe('بورد-1.' + f);
+      expect((await readFile(await download.path())).subarray(0, 4).toString('latin1')).toBe(magic);
+    }
   });
 });
