@@ -76,28 +76,27 @@ test.describe('Real tool: frames', () => {
 test.describe('Real tool: live cards, hover card, tidy', () => {
   test.skip(target.name !== 'react', 'the real-tool features are React only');
 
-  test('an analyzed design shows req/s and percent inside each card', async ({ pg, page }) => {
+  test('running traffic shows req/s and percent inside each card (and a clean board otherwise)', async ({ pg, page }) => {
     await pg.open();
     await pg.loadUseCase('blog');
     const live = page.getByTestId('node-live');
+    await expect(live).toHaveCount(0);
+    await pg.live.click();
     await expect(live.first()).toBeVisible();
     await expect(pg.node('db').getByTestId('node-live')).toHaveText(/^\d+(\.\d)?K? req\/s · \d+%$/);
     await expect(pg.node('client').getByTestId('node-live')).toContainText('req/s');
     await expect(pg.node('db').locator('.meter i')).toBeVisible();
   });
 
-  test('hovering a component shows its diagram symbol and what it does', async ({ pg, page }) => {
+  test('the board shows no hover card; the drawer still explains each component', async ({ pg, page }) => {
     await pg.open();
     await pg.loadUseCase('blog');
     const tip = page.getByTestId('component-tip');
     await expect(tip).toHaveCount(0);
     await pg.node('db').hover();
-    await expect(tip).toBeVisible();
-    await expect(tip).toContainText('Database');
-    await expect(tip.locator('svg.sym')).toBeVisible();
-    await page.mouse.move(5, 5);
+    await page.waitForTimeout(300);
     await expect(tip).toHaveCount(0);
-    // the drawer's palette items too
+    // the drawer's palette items keep theirs
     await pg.showComponents();
     await pg.paletteItem('cache').hover();
     await expect(tip).toContainText('Cache');
@@ -289,9 +288,8 @@ test.describe('Real tool: «رسم بس» and frames that say who is inside (R4)
     await pg.importFile.setInputFiles({ name: 'r4.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(design)) });
     await expect(pg.nodes).toHaveCount(4);
     await pg.openSim();
-    const cost = pg.metric('التكلفة');
-    const before = await cost.textContent();
     await expect(pg.warnings).toContainText('Queue');
+    await pg.stopSim(); // the board is locked while traffic runs
 
     // select the Queue: its bar offers «رسم بس»
     await pg.node('queue').locator('.nl').click();
@@ -303,15 +301,17 @@ test.describe('Real tool: «رسم بس» and frames that say who is inside (R4)
     await expect(pg.nodes).toHaveCount(4);
     await expect(pg.node('queue')).toHaveAttribute('data-visual', '1');
     await expect(pg.node('queue').getByTestId('node-visual')).toHaveText('رسم بس');
+    await pg.openSim();
     await expect(pg.warnings).not.toContainText('Queue');
-    await expect(cost).not.toHaveText(before!);
+    await pg.stopSim();
     const saved = await pg.savedBoard();
     expect(saved.nodes.find((n: { id: string }) => n.id === 'q')).toMatchObject({ visualOnly: true });
 
     // Ctrl+Z brings it back into the simulation
     await page.keyboard.press('Control+z');
     await expect(pg.node('queue')).not.toHaveAttribute('data-visual', '1');
-    await expect(cost).toHaveText(before!);
+    await pg.openSim();
+    await expect(pg.warnings).toContainText('Queue');
   });
 
   test('a frame says which components are inside it', async ({ pg }) => {

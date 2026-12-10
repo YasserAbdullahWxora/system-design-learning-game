@@ -2,7 +2,7 @@
  * Playground (React port). Plan: docs/plan-react-migration.md
  *   step 2: the board (legacy adapter), the rail and the Components drawer.
  *   step 3: the Use cases and Help tabs, «بورد فاضية», full screen, toasts.
- *   step 4: the simulation scoreboard (metrics, verdict, notes, cost) and dock (load, live traffic, Chaos).
+ *   step 4: the simulation side panel (verdict, metrics, notes; only while traffic runs) and dock (live traffic, Chaos).
  *   step 5: saving and restoring (sd2:playground, sd2:playground:ui), custom components (create, edit, delete).
  *   step 6: the board itself is React (features/board), no legacy adapter any more.
  *   R1 (real tool): Export / Import the design as a JSON file (core/schema.ts decides, app/files.ts touches the browser).
@@ -82,8 +82,8 @@ export function Playground() {
   const shell = useRef<HTMLDivElement>(null)
   const rail = useRef<HTMLElement>(null)
   const lib = useRef<HTMLElement>(null)
-  const score = useRef<HTMLDivElement>(null)
-  const simHead = useRef<HTMLButtonElement>(null)
+  const score = useRef<HTMLElement>(null)
+  const panelShown = useRef(false)
   const dock = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -119,17 +119,25 @@ export function Playground() {
     b.farMs = sim.farMs
   }, [ready, sim.traffic, sim.farMs])
 
-  /* Fit the design into the free area: right of the tools, under the scoreboard, above the dock, left of the rail (+ drawer). */
+  /* Fit the design into the free area: right of the tools, under the side panel (only there while traffic runs), above the dock, left of the rail (+ drawer). */
   useLayoutEffect(() => {
     const b = board.current
     if (!ready || !b) return
     const layout = () => {
       const sh = shell.current!
-      const scoreH = score.current!.offsetHeight
+      // the side panel (only while traffic runs) takes the left column; the tools hide meanwhile (editing is locked)
+      const scoreW = score.current!.offsetWidth
       const right = rail.current!.offsetWidth + 20 + (libOpen ? lib.current!.offsetWidth + 12 : 0)
-      // the vertical tools sit under the (closed) scoreboard
-      sh.style.setProperty('--simH', scoreH + simHead.current!.offsetHeight + 34 + 'px')
-      b.fitPad = { top: scoreH + 56, right, left: 64, bottom: dock.current!.offsetHeight + 30 }
+      // the vertical tools sit at the top left (tools top = 26px + simH)
+      sh.style.setProperty('--simH', '-16px')
+      b.fitPad = { top: 64, right, left: scoreW ? scoreW + 30 : 64, bottom: dock.current!.offsetHeight + 30 }
+      // the side panel just came or went (traffic started / stopped): glide the design into the free area
+      if (!!scoreW !== panelShown.current) {
+        panelShown.current = !!scoreW
+        b.world?.classList.add('glide')
+        b.fit()
+        setTimeout(() => b.world?.classList.remove('glide'), 400)
+      }
       // the dock centers in the free area, never under the drawer
       sh.style.setProperty('--freeR', right + 'px')
       sh.classList.toggle('dock-compact', sh.clientWidth - right - 140 < 800)
@@ -138,7 +146,7 @@ export function Playground() {
       b.sizeCanvas()
     }
     layout()
-    // the scoreboard grows when a design starts to count; the dock when the load mix changes
+    // the side panel shows / hides with live traffic and grows with its notes; the dock grows while traffic runs
     const ro = new ResizeObserver(layout)
     ro.observe(score.current!)
     ro.observe(dock.current!)
@@ -348,6 +356,7 @@ export function Playground() {
         tools="full"
         wheelPan
         cards
+        tips={false}
         emptyText={EMPTY_TEXT}
         onReady={onReady}
         onChange={() => setDesign(board.current!.getGraph())}
@@ -374,11 +383,10 @@ export function Playground() {
         board={inst}
         design={design}
         sim={sim}
-        setSim={setSim}
+        useCase={uc}
         open={simOpen}
         setOpen={setSimOpen}
         scoreRef={score}
-        headRef={simHead}
         dockRef={dock}
       />
 

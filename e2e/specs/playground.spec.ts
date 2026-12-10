@@ -71,22 +71,60 @@ test.describe('Playground: board and library', () => {
 
 test.describe('Playground: simulation', () => {
   test('metrics stay empty until the user reaches a database', async ({ pg }) => {
+    test.skip(target.name === 'react', 'React: the panel only shows while traffic runs, and an empty board cannot run it');
     await pg.openSim();
     await expect(pg.verdict).toContainText('ابني تصميم');
     await expect(pg.metric('نجاح الطلبات')).toHaveText('-');
   });
 
-  test('a working design shows success, latency, cost and a verdict', async ({ pg }) => {
+  test('a working design shows success, latency and a verdict', async ({ pg }) => {
     await pg.loadUseCase('blog');
     await pg.openSim();
     await expect(pg.metric('نجاح الطلبات')).toHaveText(/^\d+%$/);
     await expect(pg.metric('Latency')).toHaveText(/^(\d+ms|--)$/);
-    await expect(pg.metric('التكلفة')).toHaveText(/^\$/);
     await expect(pg.verdict.locator('.pg-verdict')).not.toHaveClass(/none/);
-    await expect(pg.cost).toContainText('الإجمالي / شهر');
+    if (target.name === 'legacy') {
+      await expect(pg.metric('التكلفة')).toHaveText(/^\$/);
+      await expect(pg.cost).toContainText('الإجمالي / شهر');
+    }
+  });
+
+  test('React: the side panel only shows while traffic runs, and the board stays clean otherwise', async ({ pg }) => {
+    test.skip(target.name !== 'react', 'the run-only panel is React only');
+    await pg.loadUseCase('blog');
+    await expect(pg.sim).toBeHidden();
+    await expect(pg.cost).toHaveCount(0);
+    await expect(pg.traffic).toHaveCount(0);
+    await expect(pg.board.locator('.pin')).toHaveCount(0);
+    await pg.openSim();
+    await expect(pg.sim).toBeVisible();
+    await pg.stopSim();
+    await expect(pg.sim).toBeHidden();
+  });
+
+  test('React: each use case says what it has to meet, and the panel checks it with a fix for each miss', async ({ pg, page }) => {
+    test.skip(target.name !== 'react', 'requirements are React only');
+    await pg.loadUseCase('shortener');
+    // the card lists the requirements before anything runs
+    await expect(page.getByTestId('pg-usecase-requirements')).toContainText('مفيش SPOF');
+    await pg.openSim();
+    const reqs = page.getByTestId('pg-requirements');
+    await expect(reqs).toContainText('2/3');
+    await expect(reqs.locator('[data-testid="pg-requirement"][data-ok="1"]')).toHaveCount(2);
+    const spof = reqs.locator('[data-testid="pg-requirement"][data-id="spof"]');
+    await expect(spof).toHaveAttribute('data-ok', '0');
+    await expect(spof).toContainText('Load Balancer');
+    await expect(pg.verdict.locator('.pg-verdict')).toHaveClass(/warn/);
+    await pg.stopSim();
+    // the blog MVP meets all of its own
+    await pg.loadUseCase('blog');
+    await pg.openSim();
+    await expect(reqs).toContainText('3/3');
+    await expect(pg.verdict.locator('.pg-verdict')).toHaveClass(/good/);
   });
 
   test('more traffic makes a single server choke', async ({ pg }) => {
+    test.skip(target.name === 'react', 'React has no load controls in the Playground any more');
     await pg.loadUseCase('blog');
     await pg.openSim();
     const before = await pg.metric('نجاح الطلبات').textContent();

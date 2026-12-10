@@ -118,9 +118,17 @@ export class PlaygroundPage {
     await this.useCase(id).click();
   }
 
+  /** Show the simulation panel with its notes open. In React the panel only exists while live traffic runs. */
   async openSim() {
-    if (!(await this.metrics.isVisible())) await this.simToggle.click();
+    if (target.name === 'react' && !/وقّف/.test((await this.live.textContent()) || '')) await this.live.click();
     await expect(this.metrics).toBeVisible();
+    if ((await this.simToggle.getAttribute('aria-expanded')) !== 'true' && !(await this.warnings.isVisible())) await this.simToggle.click();
+  }
+
+  /** Stop the live traffic (React: the panel goes away and the board can be edited again). */
+  async stopSim() {
+    if (/وقّف/.test((await this.live.textContent()) || '')) await this.live.click();
+    await expect(this.live).toContainText('شغّل');
   }
 
   /** The value shown under a metric label in the simulation panel (e.g. "نجاح الطلبات" → "100%"). */

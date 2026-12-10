@@ -54,7 +54,7 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
   // hovering a card shows what the component is (cards boards only); any press hides it
   const [tip, setTip] = useState<TipAt | null>(null)
   const hoverTip = (e: React.PointerEvent) => {
-    if (!ctrl.cards || e.buttons || ctrl.panning) return
+    if (!ctrl.cards || !ctrl.tips || e.buttons || ctrl.panning) return
     const el = (e.target as HTMLElement).closest<HTMLElement>('.node')
     const hit = el && !(e.target as HTMLElement).closest('.del, .port, .pin')
     if (!hit) return tip && setTip(null)

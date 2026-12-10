@@ -1,8 +1,9 @@
 /*
  * The Use cases tab of the Playground drawer: «بورد فاضية» and the prebuilt designs.
- * Ported from drawUcs in legacy/js/playground.js. The selected row expands with its description and notes.
+ * Ported from drawUcs in legacy/js/playground.js. The selected row expands with its description, notes, and what
+ * the design has to meet (core/requirements.ts; the side panel checks them while traffic runs).
  */
-import { USECASES, type UseCase } from '@/core'
+import { USECASES, requirementLabel, requirementsFor, type UseCase } from '@/core'
 import { Icon } from '@/features/board/Icon'
 
 const LEVEL_CLS: Record<string, string> = { 'سهل': 'green', 'متوسط': 'yellow', 'صعب': 'red' }
@@ -53,6 +54,12 @@ export function UseCases({ current, onLoad, onBlank }: Props) {
                 <ul>
                   {u.points.map((p) => (
                     <li key={p}>{p}</li>
+                  ))}
+                </ul>
+                <b className="uc-req-h">المطلوب منك</b>
+                <ul className="uc-reqs" data-testid="pg-usecase-requirements">
+                  {requirementsFor(u.id).map((r) => (
+                    <li key={r.kind}>{requirementLabel(r)}</li>
                   ))}
                 </ul>
               </div>
