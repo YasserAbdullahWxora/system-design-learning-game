@@ -6,21 +6,10 @@
  * Every number has its working under it (A1). The formulas come from estimate() itself (`e.math`, `row.calc`), so
  * they always match the number; this file only lays them out.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { DEFAULT_ESTIMATE, ESTIMATE_PRESETS, estimate, fmtBits, fmtBytes, fmtCount, type EstimateInput, type Graph, type Traffic } from '@/core'
 import { Icon } from '@/features/board/Icon'
 import { registry } from '@/features/board/registry'
-
-const KEY = 'sd3:estimate'
-
-function load(): EstimateInput {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) || 'null')
-    return v && typeof v === 'object' ? { ...DEFAULT_ESTIMATE, ...v } : DEFAULT_ESTIMATE
-  } catch {
-    return DEFAULT_ESTIMATE
-  }
-}
 
 type Field = { k: keyof EstimateInput; label: string; step: number; hint?: (i: EstimateInput) => string; pct?: boolean }
 const MAIN: Field[] = [
@@ -54,20 +43,15 @@ function Calc({ children, id }: { children: string; id: string }) {
 type Props = {
   /** the board's design (to compare "you have" with "you need") */
   design: Graph | null
+  /** the board's numbers (A2: the Playground keeps them with the board and saves them) */
+  input: EstimateInput
+  onInput: (next: EstimateInput) => void
   /** make the estimate the board's load: average per second by kind, and the peak multiplier */
   onApply: (traffic: Traffic, peak: number) => void
 }
 
-export function Estimator({ design, onApply }: Props) {
-  const [inp, setInp] = useState<EstimateInput>(load)
+export function Estimator({ design, input: inp, onInput, onApply }: Props) {
   const [more, setMore] = useState(false)
-  useEffect(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(inp))
-    } catch {
-      /* private mode: the numbers just aren't remembered */
-    }
-  }, [inp])
   const e = useMemo(() => estimate(inp, registry.comp), [inp])
 
   // what the board has, by the type each component behaves like («رسم بس» ones count nowhere)
@@ -82,7 +66,7 @@ export function Estimator({ design, onApply }: Props) {
   }, [design])
   const drawn = !!design && design.nodes.length > 1
 
-  const set = (k: keyof EstimateInput, v: number) => setInp((s) => ({ ...s, [k]: v }))
+  const set = (k: keyof EstimateInput, v: number) => onInput({ ...inp, [k]: v })
   const field = (f: Field) => (
     <label className="est-f" key={f.k}>
       <span>{f.label}</span>
@@ -107,7 +91,7 @@ export function Estimator({ design, onApply }: Props) {
       <div className="est-presets">
         <span>ابدأ من:</span>
         {ESTIMATE_PRESETS.map((p) => (
-          <button key={p.id} className="est-chip" data-testid="est-preset" data-id={p.id} onClick={() => setInp({ ...DEFAULT_ESTIMATE, ...p.input })}>
+          <button key={p.id} className="est-chip" data-testid="est-preset" data-id={p.id} onClick={() => onInput({ ...DEFAULT_ESTIMATE, ...p.input })}>
             {p.label}
           </button>
         ))}

@@ -2,7 +2,7 @@
  * Back-of-the-envelope estimation: the textbook numbers, the split by kind, sizing with the engine's capacities.
  */
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ESTIMATE, ESTIMATE_PRESETS, estimate, fmtBits, fmtBytes, fmtCount, type EstimateInput } from '@/core';
+import { DEFAULT_ESTIMATE, ESTIMATE_PRESETS, estimate, readEstimate, fmtBits, fmtBytes, fmtCount, type EstimateInput } from '@/core';
 
 const only = (p: Partial<EstimateInput>): EstimateInput => ({
   ...DEFAULT_ESTIMATE, readsPerUser: 0, writesPerUser: 0, uploadsPerUser: 0, staticPerRead: 0, ...p,
@@ -121,6 +121,22 @@ describe('estimate ↔ simulation', () => {
 
     it('says nothing about reads ÷ writes when nothing is written', () => {
       expect(estimate(only({ dau: 1000, readsPerUser: 5 })).math.readWrite).toBe('');
+    });
+  });
+
+  describe('readEstimate: each board keeps its own numbers (A2)', () => {
+    it('opens a board saved before A2 with the defaults', () => {
+      expect(readEstimate(undefined)).toEqual(DEFAULT_ESTIMATE);
+      expect(readEstimate(null)).toEqual(DEFAULT_ESTIMATE);
+      expect(readEstimate('nope')).toEqual(DEFAULT_ESTIMATE);
+    });
+    it('keeps what was saved and fills the rest', () => {
+      expect(readEstimate({ dau: 5000, peak: 3 })).toEqual({ ...DEFAULT_ESTIMATE, dau: 5000, peak: 3 });
+    });
+    it('drops broken or unknown fields', () => {
+      const e = readEstimate({ dau: 'many', peak: null, readKB: Infinity, extra: 1 }) as unknown as Record<string, unknown>;
+      expect(e).toEqual(DEFAULT_ESTIMATE);
+      expect('extra' in e).toBe(false);
     });
   });
 });

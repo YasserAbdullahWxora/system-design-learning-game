@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '../support/fixtures';
+import { expect, seedReturningLearner, test } from '../support/fixtures';
+import { PlaygroundPage } from '../pages/playground';
 import { target } from '../support/targets';
 
 /* The Playground as a real tool (docs/plan-react-migration.md, R1–R9). New in React only: legacy is frozen. */
@@ -523,5 +524,44 @@ test.describe('Real tool: estimation (docs/plan-playground-product.md, A1)', () 
 
     await page.getByTestId('est-dau').fill('1000000');
     await expect(math('read')).toContainText('1M users ×');
+  });
+
+  test('each board keeps its own numbers, through a board switch and a reload (A2)', async ({ pg, page }) => {
+    const dau = page.getByTestId('est-dau');
+    const rows = page.getByTestId('pg-board-row');
+    await pg.openTab('pg-tab-estimate');
+    await dau.fill('5000');
+
+    // a new board starts from the usual numbers
+    await page.getByTestId('pg-boards').click();
+    await page.getByTestId('pg-board-new').click();
+    await expect(page.getByTestId('pg-board-name')).toHaveText('بورد 2');
+    await pg.openTab('pg-tab-estimate');
+    await expect(dau).toHaveValue('100000');
+    await dau.fill('777');
+
+    // back to the first board: its own numbers
+    await page.getByTestId('pg-boards').click();
+    await rows.filter({ hasText: 'بورد 1' }).locator('.fb-open').click();
+    await expect(page.getByTestId('pg-board-name')).toHaveText('بورد 1');
+    await pg.openTab('pg-tab-estimate');
+    await expect(dau).toHaveValue('5000');
+
+    await page.reload();
+    await pg.openTab('pg-tab-estimate');
+    await expect(dau).toHaveValue('5000');
+    await page.getByTestId('pg-boards').click();
+    await rows.filter({ hasText: 'بورد 2' }).locator('.fb-open').click();
+    await pg.openTab('pg-tab-estimate');
+    await expect(dau).toHaveValue('777');
+  });
+
+  test('a board saved before A2 opens with the numbers every board shared then', async ({ page }) => {
+    await seedReturningLearner(page, { 'sd3:estimate': { dau: 4242, peak: 4 } });
+    const pg = new PlaygroundPage(page);
+    await pg.open();
+    await pg.openTab('pg-tab-estimate');
+    await expect(page.getByTestId('est-dau')).toHaveValue('4242');
+    await expect(page.getByTestId('est-peak')).toHaveValue('4');
   });
 });
