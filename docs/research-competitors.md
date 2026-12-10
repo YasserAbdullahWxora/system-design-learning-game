@@ -25,6 +25,26 @@
 | **[SystemDesignSim](https://github.com/javanhut/SystemDesignSim)** (Go، صغير) | لعبة desktop | event-driven (مش واضح). | Levels بعدد users (10 → 100k) وشروط p99 / uptime / budget. جدول latency بين الـ regions. |
 | Codemia، Hello Interview، System Design Sandbox، Exponent | interview prep | **مفيش simulation**، AI بيصحح الرسمة. | feedback بالـ AI على الرسمة، mock interviews. |
 
+### Miro (whiteboard، مش simulator)
+
+أضفناه 2026-12-10 علشان نقارن الـ Playground كأداة رسم. المصدر صفحات Miro التسويقية، فالتفاصيل من كلامهم.
+
+| عند Miro | عندنا | هناخده؟ |
+|---|---|---|
+| Shape packs: AWS وAzure وGCP وKubernetes وUML وERD (المكتبة الكاملة مدفوعة) | components عامة (Load Balancer، Queue…) | **آه:** اسم الـ cloud على الـ component (D11)، مش أيقونات بالآلاف |
+| Layers: تخبّي وتظهر (high-level / تفاصيل)، مجاناً | لأ | **آه** (D9) |
+| Mermaid: تلزق code ويترسم shapes تتعدل، وبيطلع Mermaid تاني. وكمان PlantUML | لأ | **آه** (D4) |
+| Import من Visio وLucidchart وdraw.io | JSON بتاعنا بس | **draw.io وExcalidraw** (D5) |
+| AI بيرسم من كلام، وSidekicks بيدّوا رأي | لأ | **بعدين** (محتاج AI). الـ simulation عندنا هي اللي بتدّي الرأي |
+| Templates (+5,000) وتحفظ بوردك كـ template | 5 use cases | **آه** (B5، B7) |
+| Presentation mode وTalktrack (فيديو بيشرح البورد) | لأ | **Presentation آه** (D10)، Talktrack لأ |
+| Comments وcollaboration لايف | لأ | **Annotations محلية** (D12). اللايف بعدين (محتاج backend) |
+| Version history (مدفوعة) | ✅ مجاناً | عندنا |
+| Export PDF وJPG بجودة عالية (مدفوعة) | SVG | **PNG وPDF** (D1، D2) |
+| Embed لايف في Confluence وNotion، وJira | لأ | **بعدين** (محتاج hosting) |
+| Auto layout | ✅ «رتّب البورد» | عندنا |
+| **أرقام، simulation، تكلفة، SPOF** | ✅ | **دي اللي بتميّزنا:** Miro بيرسم بس |
+
 ## 3. المقارنة
 
 ### الـ engine: flow model ولا discrete-event؟
@@ -93,4 +113,5 @@
 - code_sherpa: [How I simulated a distributed system in the browser](https://dev.to/code_sherpa/how-i-simulated-a-distributed-system-in-the-browser-40m4)
 - Server Survival: [README](https://raw.githubusercontent.com/pshenok/server-survival/main/README.md)
 - SystemDesignSim: [GitHub](https://github.com/javanhut/SystemDesignSim)
+- Miro: [Technical diagramming](https://miro.com/technical-diagramming/) · [Intelligent canvas diagramming](https://miro.com/blog/intelligent-canvas-diagramming/) · [Mermaid](https://miro.com/mermaid-diagram/) · [Diagram AI](https://miro.com/ai/diagram-ai/) · [AWS diagrams](https://miro.com/diagramming/aws-architecture-diagram/)
 - Interview prep بالـ AI: [System Design Sandbox](https://www.producthunt.com/posts/system-design-sandbox) · [DesignGurus: interactive practice platforms](https://www.designgurus.io/answers/detail/platforms-offering-interactive-system-design-interview-practice) · [Hello Interview](https://www.hellointerview.com/live)

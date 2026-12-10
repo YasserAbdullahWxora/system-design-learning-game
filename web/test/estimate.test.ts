@@ -87,4 +87,40 @@ describe('estimate ↔ simulation', () => {
     expect(an.success).toBeGreaterThanOrEqual(0.99);
     expect(an.maxUtil).toBeLessThanOrEqual(e.input.target + 0.01); // nothing above the planned utilization
   });
+
+  describe('the math behind each number (A1)', () => {
+    const e = estimate(only({ dau: 100_000, readsPerUser: 20, writesPerUser: 2, uploadsPerUser: 0.1, staticPerRead: 2, writeKB: 1, readKB: 10, staticKB: 200, uploadMB: 5, years: 1, replication: 3, peak: 2, target: 0.7 }));
+
+    it('every formula ends in the number the tab shows', () => {
+      expect(e.math.avg.endsWith('= ' + fmtCount(e.avgTotal) + '/s')).toBe(true);
+      expect(e.math.peak.endsWith('= ' + fmtCount(e.peakTotal) + '/s')).toBe(true);
+      expect(e.math.dbPerDay.endsWith('= ' + fmtBytes(e.storage.dbPerDay))).toBe(true);
+      expect(e.math.filesPerDay.endsWith('= ' + fmtBytes(e.storage.filesPerDay))).toBe(true);
+      expect(e.math.storageTotal.endsWith('= ' + fmtBytes(e.storage.total))).toBe(true);
+      expect(e.math.cacheBytes.endsWith('= ' + fmtBytes(e.cacheBytes))).toBe(true);
+      expect(e.math.bwOut.endsWith('= ' + fmtBits(e.bandwidth.out))).toBe(true);
+      expect(e.math.bwIn.endsWith('= ' + fmtBits(e.bandwidth.in))).toBe(true);
+      expect(e.math.readWrite.endsWith('= ' + fmtCount(e.readWrite))).toBe(true);
+      for (const t of ['read', 'write', 'static', 'upload'] as const) expect(e.math.kinds[t].endsWith('= ' + fmtCount(e.avg[t]) + '/s')).toBe(true);
+      for (const r of e.sizing) expect(r.calc.endsWith('→ ' + r.need)).toBe(true);
+    });
+
+    it('spells out the steps with the inputs as typed', () => {
+      expect(e.math.kinds.read).toBe('100K users × 20 = 2M/day ÷ 86,400 = 23/s');
+      expect(e.math.kinds.static).toBe('2M reads × 2 = 4M/day ÷ 86,400 = 46/s');
+      expect(e.math.avg).toBe('6.2M req/day ÷ 86,400 = 72/s');
+      expect(e.math.storageTotal).toBe('365 days × (200 MB × 3 copies + 50 GB) = 18.5 TB');
+      expect(need(e, 'replica')).toBe(1);
+      expect(e.sizing.find((r) => r.type === 'replica')!.calc).toBe('peak reads 46 × 20% miss = 9.3/s ÷ (150 × 70%) → 1');
+      expect(e.sizing.find((r) => r.type === 'db')!.calc).toBe('peak writes 4.6 × 2 = 9.3/s ÷ (150 × 70%) → 1');
+    });
+
+    it('keeps small inputs exact (0.05 writes a user is not rounded to 0.1)', () => {
+      expect(estimate(only({ dau: 5_000, writesPerUser: 0.05 })).math.kinds.write.startsWith('5K users × 0.05 =')).toBe(true);
+    });
+
+    it('says nothing about reads ÷ writes when nothing is written', () => {
+      expect(estimate(only({ dau: 1000, readsPerUser: 5 })).math.readWrite).toBe('');
+    });
+  });
 });

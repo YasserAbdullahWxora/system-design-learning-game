@@ -70,6 +70,29 @@ export interface SizingRow {
   cap: number;
   /** why, in words (shown under the row) */
   why: string;
+  /** how `need` was worked out, step by step: where the load comes from, ÷ (capacity × target), rounded up */
+  calc: string;
+}
+
+/**
+ * The working behind every number of an Estimate (A1), built in estimate() from the very values it returns, so the
+ * formula and the number can never disagree. Plain math in Latin script, shown left to right under each number.
+ */
+export interface EstimateMath {
+  /** per kind: what a day adds up to, then per second (e.g. "100K users × 20 = 2M/day ÷ 86,400 = 23/s") */
+  kinds: Record<keyof Traffic, string>;
+  /** all requests a day ÷ seconds in a day */
+  avg: string;
+  /** the average × the peak multiplier */
+  peak: string;
+  /** reads ÷ writes (empty when nothing is written) */
+  readWrite: string;
+  dbPerDay: string;
+  filesPerDay: string;
+  storageTotal: string;
+  cacheBytes: string;
+  bwOut: string;
+  bwIn: string;
 }
 
 export interface Estimate {
@@ -96,12 +119,17 @@ export interface Estimate {
   sizing: SizingRow[];
   /** the writes alone outgrow one Database: it has to be split (sharding) */
   needsSharding: boolean;
+  /** how each number above was worked out */
+  math: EstimateMath;
 }
 
 const KB = 1_000;
 const MB = 1_000_000;
 const up = (load: number, cap: number, target: number) => (load > 0 ? Math.max(1, Math.ceil(load / (cap * target))) : 0);
 const clean = (v: number, min = 0) => (Number.isFinite(v) ? Math.max(min, v) : min);
+/** An input as typed (0.05 stays 0.05; big counts read 100K). Results use fmtCount, like the UI shows them. */
+const num = (v: number) => (v >= 1000 ? fmtCount(v) : String(+v.toFixed(2)));
+const DAY = SECONDS_PER_DAY.toLocaleString('en-US');
 
 /** Run the estimate. Inputs are clamped to sensible ranges, so a half-typed field never breaks it. */
 export function estimate(raw: EstimateInput, comp: ComponentCatalog = ALL_COMP): Estimate {
@@ -132,7 +160,20 @@ export function estimate(raw: EstimateInput, comp: ComponentCatalog = ALL_COMP):
   const appLoad = pk('read') + pk('write') + pk('upload');
   const missReads = pk('read') * (1 - HIT.cache);
   const writeUnits = pk('write') * 2; // a write costs the Database twice a read (engine weight)
-  const rows: SizingRow[] = [
+  const pct = (f: number) => Math.round(f * 100) + '%';
+  const perS = (v: number) => fmtCount(v) + '/s';
+  // where each component's load comes from, in the same order as the rows
+  const from: Record<string, string> = {
+    cdn: 'peak static ' + perS(pk('static')),
+    lb: 'peak (read ' + fmtCount(pk('read')) + ' + write ' + fmtCount(pk('write')) + ' + upload ' + fmtCount(pk('upload')) + ')',
+    app: 'peak (read ' + fmtCount(pk('read')) + ' + write ' + fmtCount(pk('write')) + ' + upload ' + fmtCount(pk('upload')) + ')',
+    cache: 'peak reads ' + perS(pk('read')),
+    db: 'peak writes ' + fmtCount(pk('write')) + ' × 2',
+    replica: 'peak reads ' + fmtCount(pk('read')) + ' × ' + pct(1 - HIT.cache) + ' miss',
+    queue: 'peak uploads ' + perS(pk('upload')),
+    worker: 'peak uploads ' + perS(pk('upload')),
+  };
+  const rows: SizingRow[] = ([
     { type: 'cdn', load: pk('static'), why: 'الملفات الثابتة (' + i.staticPerRead + ' لكل صفحة) بتتخدم من الـ CDN' },
     { type: 'lb', load: appLoad, why: 'كل الطلبات اللي رايحة للسيرفرات. خلّي منه 2 علشان ميبقاش SPOF' },
     { type: 'app', load: appLoad, why: 'القراءة والكتابة والرفع (الرفع بيعدّي بس ويروح Queue)' },
@@ -141,7 +182,36 @@ export function estimate(raw: EstimateInput, comp: ComponentCatalog = ALL_COMP):
     { type: 'replica', load: missReads, why: Math.round((1 - HIT.cache) * 100) + '% من القراءة مش في الـ Cache، والـ Replicas بتخدمها' },
     { type: 'queue', load: pk('upload'), why: 'الرفع بيستنى في الـ Queue لحد ما Worker ياخده' },
     { type: 'worker', load: pk('upload'), why: 'كل Worker بيخلّص ' + cap('worker') + ' رفع في الثانية' },
-  ].map((r) => ({ ...r, cap: cap(r.type), need: up(r.load, cap(r.type), i.target) }));
+  ] as const).map((r) => {
+    const c = cap(r.type);
+    const need = up(r.load, c, i.target);
+    const head = from[r.type] + (from[r.type].endsWith('/s') ? '' : ' = ' + perS(r.load));
+    return { ...r, cap: c, need, calc: head + ' ÷ (' + c.toLocaleString('en-US') + ' × ' + pct(i.target) + ') → ' + need };
+  });
+
+  const storageTotal = days * (dbPerDay * i.replication + filesPerDay);
+  const bwOut = (pk('read') * i.readKB * KB + pk('static') * i.staticKB * KB) * 8;
+  const bwIn = (pk('write') * i.writeKB * KB + pk('upload') * i.uploadMB * MB) * 8;
+  const cacheBytes = perDay.read * i.readKB * KB * 0.2;
+  const readWrite = perDay.write ? perDay.read / perDay.write : Infinity;
+  const kind = (t: keyof Traffic, of: string) => of + ' = ' + fmtCount(perDay[t]) + '/day ÷ ' + DAY + ' = ' + perS(avg[t]);
+  const math: EstimateMath = {
+    kinds: {
+      read: kind('read', num(i.dau) + ' users × ' + num(i.readsPerUser)),
+      write: kind('write', num(i.dau) + ' users × ' + num(i.writesPerUser)),
+      static: kind('static', fmtCount(perDay.read) + ' reads × ' + num(i.staticPerRead)),
+      upload: kind('upload', num(i.dau) + ' users × ' + num(i.uploadsPerUser)),
+    },
+    avg: fmtCount(perDay.total) + ' req/day ÷ ' + DAY + ' = ' + perS(avgTotal),
+    peak: perS(avgTotal) + ' × ' + num(i.peak) + ' = ' + perS(avgTotal * i.peak),
+    readWrite: Number.isFinite(readWrite) ? fmtCount(perDay.read) + ' reads ÷ ' + fmtCount(perDay.write) + ' writes = ' + fmtCount(readWrite) : '',
+    dbPerDay: fmtCount(perDay.write) + ' writes/day × ' + num(i.writeKB) + ' KB = ' + fmtBytes(dbPerDay),
+    filesPerDay: fmtCount(perDay.upload) + ' uploads/day × ' + num(i.uploadMB) + ' MB = ' + fmtBytes(filesPerDay),
+    storageTotal: num(days) + ' days × (' + fmtBytes(dbPerDay) + ' × ' + num(i.replication) + ' copies + ' + fmtBytes(filesPerDay) + ') = ' + fmtBytes(storageTotal),
+    cacheBytes: fmtCount(perDay.read) + ' reads/day × ' + num(i.readKB) + ' KB × 20% = ' + fmtBytes(cacheBytes),
+    bwOut: '(' + fmtCount(pk('read')) + ' reads/s × ' + num(i.readKB) + ' KB + ' + fmtCount(pk('static')) + ' files/s × ' + num(i.staticKB) + ' KB) × 8 bits = ' + fmtBits(bwOut),
+    bwIn: '(' + fmtCount(pk('write')) + ' writes/s × ' + num(i.writeKB) + ' KB + ' + fmtCount(pk('upload')) + ' uploads/s × ' + num(i.uploadMB) + ' MB) × 8 bits = ' + fmtBits(bwIn),
+  };
 
   return {
     input: i,
@@ -149,15 +219,13 @@ export function estimate(raw: EstimateInput, comp: ComponentCatalog = ALL_COMP):
     avg,
     avgTotal,
     peakTotal: avgTotal * i.peak,
-    readWrite: perDay.write ? perDay.read / perDay.write : Infinity,
-    storage: { dbPerDay, filesPerDay, total: days * (dbPerDay * i.replication + filesPerDay) },
-    bandwidth: {
-      out: (pk('read') * i.readKB * KB + pk('static') * i.staticKB * KB) * 8,
-      in: (pk('write') * i.writeKB * KB + pk('upload') * i.uploadMB * MB) * 8,
-    },
-    cacheBytes: perDay.read * i.readKB * KB * 0.2,
+    readWrite,
+    storage: { dbPerDay, filesPerDay, total: storageTotal },
+    bandwidth: { out: bwOut, in: bwIn },
+    cacheBytes,
     sizing: rows,
     needsSharding: writeUnits > cap('db') * i.target,
+    math,
   };
 }
 

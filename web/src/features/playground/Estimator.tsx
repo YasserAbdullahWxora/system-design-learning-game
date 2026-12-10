@@ -3,6 +3,8 @@
  * From users and what they do → requests per second, storage, bandwidth, and how many of each component the design
  * needs at the peak, next to what the board has. «جرّب الحمل ده على البورد» makes the estimate the board's load.
  * Reference: Mission Compile's Back-of-Envelope Calculator (DAU, actions, peak, KB → QPS, storage, bandwidth, servers).
+ * Every number has its working under it (A1). The formulas come from estimate() itself (`e.math`, `row.calc`), so
+ * they always match the number; this file only lays them out.
  */
 import { useEffect, useMemo, useState } from 'react'
 import { DEFAULT_ESTIMATE, ESTIMATE_PRESETS, estimate, fmtBits, fmtBytes, fmtCount, type EstimateInput, type Graph, type Traffic } from '@/core'
@@ -38,6 +40,16 @@ const MORE: Field[] = [
   { k: 'replication', label: 'نسخ من كل داتا', step: 1 },
   { k: 'target', label: 'خطط إن كل component يشتغل على', step: 5, pct: true },
 ]
+
+/** The working behind a number: one left-to-right line of math, under the number it explains. */
+function Calc({ children, id }: { children: string; id: string }) {
+  if (!children) return null
+  return (
+    <span className="est-m latin" dir="ltr" data-testid="est-math" data-id={id}>
+      {children}
+    </span>
+  )
+}
 
 type Props = {
   /** the board's design (to compare "you have" with "you need") */
@@ -124,12 +136,18 @@ export function Estimator({ design, onApply }: Props) {
           قراءة <b className="latin">{fmtCount(e.avg.read)}</b> · كتابة <b className="latin">{fmtCount(e.avg.write)}</b> · ملفات ثابتة{' '}
           <b className="latin">{fmtCount(e.avg.static)}</b> · رفع <b className="latin">{fmtCount(e.avg.upload)}</b>
         </p>
-        <p className="est-formula latin" dir="ltr">
-          {fmtCount(e.perDay.total)} req/day ÷ 86,400 = {fmtCount(e.avgTotal)}/s · ×{e.input.peak} = {fmtCount(e.peakTotal)}/s
-        </p>
+        <div className="est-steps">
+          <Calc id="read">{'read: ' + e.math.kinds.read}</Calc>
+          <Calc id="write">{'write: ' + e.math.kinds.write}</Calc>
+          <Calc id="static">{'static: ' + e.math.kinds.static}</Calc>
+          <Calc id="upload">{'upload: ' + e.math.kinds.upload}</Calc>
+          <Calc id="avg">{'avg: ' + e.math.avg}</Calc>
+          <Calc id="peak">{'peak: ' + e.math.peak}</Calc>
+        </div>
         {Number.isFinite(e.readWrite) && e.readWrite > 0 && (
           <p className="est-note">
             القراءة <b className="latin">{fmtCount(e.readWrite)}</b> ضعف الكتابة{e.readWrite >= 10 ? ': ده read-heavy، الـ Cache هيفرق جدا.' : '.'}
+            <Calc id="readWrite">{e.math.readWrite}</Calc>
           </p>
         )}
       </section>
@@ -139,18 +157,22 @@ export function Estimator({ design, onApply }: Props) {
         <dl className="est-dl">
           <dt>Database في اليوم</dt>
           <dd className="latin">{fmtBytes(e.storage.dbPerDay)}</dd>
+          <Calc id="dbPerDay">{e.math.dbPerDay}</Calc>
           <dt>ملفات مرفوعة في اليوم</dt>
           <dd className="latin">{fmtBytes(e.storage.filesPerDay)}</dd>
+          <Calc id="filesPerDay">{e.math.filesPerDay}</Calc>
           <dt>
             الإجمالي في {e.input.years} سنة <small>(الداتا × {e.input.replication} نسخ)</small>
           </dt>
           <dd className="latin">
             <b>{fmtBytes(e.storage.total)}</b>
           </dd>
+          <Calc id="storageTotal">{e.math.storageTotal}</Calc>
           <dt>
             رامات الـ Cache <small>(أكتر 20% بيتقروا)</small>
           </dt>
           <dd className="latin">{fmtBytes(e.cacheBytes)}</dd>
+          <Calc id="cacheBytes">{e.math.cacheBytes}</Calc>
         </dl>
       </section>
 
@@ -159,8 +181,10 @@ export function Estimator({ design, onApply }: Props) {
         <dl className="est-dl">
           <dt>طالع للمستخدمين</dt>
           <dd className="latin">{fmtBits(e.bandwidth.out)}</dd>
+          <Calc id="bwOut">{e.math.bwOut}</Calc>
           <dt>داخل (كتابة ورفع)</dt>
           <dd className="latin">{fmtBits(e.bandwidth.in)}</dd>
+          <Calc id="bwIn">{e.math.bwIn}</Calc>
         </dl>
       </section>
 
@@ -188,9 +212,7 @@ export function Estimator({ design, onApply }: Props) {
                     </span>
                   )}
                   <small className="est-why">{r.why}.</small>
-                  <small className="est-calc latin" dir="ltr">
-                    {fmtCount(r.load)}/s ÷ ({r.cap} × {Math.round(e.input.target * 100)}%) → {r.need}
-                  </small>
+                  <Calc id={'need-' + r.type}>{r.calc}</Calc>
                 </div>
               )
             })}

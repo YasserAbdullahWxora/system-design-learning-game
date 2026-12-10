@@ -504,3 +504,24 @@ test.describe('Real tool: many boards, versions and SVG (R5)', () => {
     }
   });
 });
+
+test.describe('Real tool: estimation (docs/plan-playground-product.md, A1)', () => {
+  test.skip(target.name !== 'react', 'the estimator is React only');
+
+  test('every number shows the math behind it, and the math follows the inputs', async ({ pg, page }) => {
+    await pg.open();
+    await pg.openTab('pg-tab-estimate');
+    const est = page.getByTestId('pg-estimator');
+    const math = (id: string) => est.locator(`[data-testid="est-math"][data-id="${id}"]`);
+
+    for (const id of ['read', 'avg', 'peak', 'dbPerDay', 'storageTotal', 'cacheBytes', 'bwOut', 'bwIn', 'need-app']) {
+      await expect(math(id)).toBeVisible();
+    }
+    // the per-second line ends in the big number above it
+    const avg = (await est.getByTestId('est-qps').locator('.est-big b').first().textContent())!.trim();
+    await expect(math('avg')).toHaveText(new RegExp('= ' + avg + '/s$'));
+
+    await page.getByTestId('est-dau').fill('1000000');
+    await expect(math('read')).toContainText('1M users ×');
+  });
+});
