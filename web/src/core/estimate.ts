@@ -1,0 +1,194 @@
+/*
+ * Back-of-the-envelope estimation: from "how many users and what do they do" to requests per second, storage,
+ * bandwidth, and how many of each component the design needs. Pure functions; the Playground's «تقدير» tab shows
+ * them and can apply the result as the board's load.
+ *
+ * The method is the usual one (ByteByteGo, Grokking, Mission Compile's calculator):
+ *   requests/day = DAU × actions per user;  avg/s = per day ÷ 86,400;  peak = avg × peak multiplier
+ *   storage = what is written × its size × days (× replication);  bandwidth = peak/s × size
+ *   instances = peak load ÷ (one instance's capacity × target utilization), rounded up (AWS target tracking)
+ * Two things go further than a generic calculator: traffic is split by kind (reads, writes, static files, uploads),
+ * so only writes and uploads are stored; and sizing uses the engine's own capacities and hit rates, so the numbers
+ * match what the simulation then shows. Storage and bandwidth use base 10 (1 KB = 1,000 bytes), as is the convention.
+ */
+import { ALL_COMP } from './data.ts';
+import { HIT } from './engine.ts';
+import type { ComponentCatalog, Traffic } from './types.ts';
+
+export const SECONDS_PER_DAY = 86_400;
+
+export interface EstimateInput {
+  /** daily active users */
+  dau: number;
+  /** pages / reads each user opens a day */
+  readsPerUser: number;
+  /** writes (posts, orders, edits) each user makes a day */
+  writesPerUser: number;
+  /** heavy uploads (photos, videos) each user makes a day */
+  uploadsPerUser: number;
+  /** peak ÷ average (2–3 is common for consumer apps) */
+  peak: number;
+  /** static files (images, CSS, JS) each page loads */
+  staticPerRead: number;
+  /** size of one written record, KB */
+  writeKB: number;
+  /** size of one read response, KB */
+  readKB: number;
+  /** size of one static file, KB */
+  staticKB: number;
+  /** size of one upload, MB */
+  uploadMB: number;
+  /** how long data is kept, years */
+  years: number;
+  /** copies of every record (durability) */
+  replication: number;
+  /** utilization to plan for (0.5–0.7 leaves room for spikes) */
+  target: number;
+}
+
+export const DEFAULT_ESTIMATE: EstimateInput = {
+  dau: 100_000, readsPerUser: 20, writesPerUser: 2, uploadsPerUser: 0.1, peak: 2,
+  staticPerRead: 2, writeKB: 1, readKB: 10, staticKB: 200, uploadMB: 5, years: 1, replication: 3, target: 0.7,
+};
+
+/** Ready-made starting points (the student changes the numbers from there). */
+export const ESTIMATE_PRESETS: { id: string; label: string; input: Partial<EstimateInput> }[] = [
+  { id: 'blog', label: 'مدونة صغيرة', input: { dau: 5_000, readsPerUser: 5, writesPerUser: 0.05, uploadsPerUser: 0, peak: 2, staticPerRead: 3 } },
+  { id: 'shortener', label: 'تقصير لينكات', input: { dau: 1_000_000, readsPerUser: 3, writesPerUser: 0.1, uploadsPerUser: 0, peak: 2, staticPerRead: 0, readKB: 0.5, writeKB: 0.5 } },
+  { id: 'social', label: 'سوشيال ميديا', input: { dau: 300_000, readsPerUser: 30, writesPerUser: 3, uploadsPerUser: 0.3, peak: 3, staticPerRead: 4, uploadMB: 3 } },
+  { id: 'shop', label: 'متجر وقت العروض', input: { dau: 200_000, readsPerUser: 15, writesPerUser: 1, uploadsPerUser: 0, peak: 5, staticPerRead: 5 } },
+];
+
+export interface SizingRow {
+  /** component type in the catalog */
+  type: string;
+  /** how many the design needs at the peak, at the target utilization */
+  need: number;
+  /** the load (units/s) that component carries at the peak */
+  load: number;
+  /** one instance's capacity (units/s) */
+  cap: number;
+  /** why, in words (shown under the row) */
+  why: string;
+}
+
+export interface Estimate {
+  input: EstimateInput;
+  perDay: Traffic & { total: number };
+  /** average requests per second, by kind (the load the board simulates) */
+  avg: Traffic;
+  avgTotal: number;
+  peakTotal: number;
+  /** reads ÷ writes (Infinity when nothing is written) */
+  readWrite: number;
+  storage: {
+    /** database records written a day, bytes */
+    dbPerDay: number;
+    /** files uploaded a day, bytes */
+    filesPerDay: number;
+    /** everything kept for `years`, with `replication` copies of the database, bytes */
+    total: number;
+  };
+  /** at the peak, bits per second */
+  bandwidth: { out: number; in: number };
+  /** memory for the 20% of the day's reads that get read most (the 80/20 rule), bytes */
+  cacheBytes: number;
+  sizing: SizingRow[];
+  /** the writes alone outgrow one Database: it has to be split (sharding) */
+  needsSharding: boolean;
+}
+
+const KB = 1_000;
+const MB = 1_000_000;
+const up = (load: number, cap: number, target: number) => (load > 0 ? Math.max(1, Math.ceil(load / (cap * target))) : 0);
+const clean = (v: number, min = 0) => (Number.isFinite(v) ? Math.max(min, v) : min);
+
+/** Run the estimate. Inputs are clamped to sensible ranges, so a half-typed field never breaks it. */
+export function estimate(raw: EstimateInput, comp: ComponentCatalog = ALL_COMP): Estimate {
+  const i: EstimateInput = {
+    ...raw,
+    dau: clean(raw.dau), readsPerUser: clean(raw.readsPerUser), writesPerUser: clean(raw.writesPerUser),
+    uploadsPerUser: clean(raw.uploadsPerUser), peak: clean(raw.peak, 1), staticPerRead: clean(raw.staticPerRead),
+    writeKB: clean(raw.writeKB), readKB: clean(raw.readKB), staticKB: clean(raw.staticKB), uploadMB: clean(raw.uploadMB),
+    years: clean(raw.years), replication: clean(raw.replication, 1), target: Math.min(1, clean(raw.target, 0.1)),
+  };
+  const read = i.dau * i.readsPerUser;
+  const perDay = { read, write: i.dau * i.writesPerUser, static: read * i.staticPerRead, upload: i.dau * i.uploadsPerUser, total: 0 };
+  perDay.total = perDay.read + perDay.write + perDay.static + perDay.upload;
+  const avg: Traffic = {
+    static: perDay.static / SECONDS_PER_DAY, read: perDay.read / SECONDS_PER_DAY,
+    write: perDay.write / SECONDS_PER_DAY, upload: perDay.upload / SECONDS_PER_DAY,
+  };
+  const avgTotal = perDay.total / SECONDS_PER_DAY;
+  const pk = (t: keyof Traffic) => avg[t] * i.peak;
+
+  const dbPerDay = perDay.write * i.writeKB * KB;
+  const filesPerDay = perDay.upload * i.uploadMB * MB;
+  const days = i.years * 365;
+
+  // sizing for the usual shape of the design: a CDN serves static files, a Cache in front of the Database serves
+  // most reads, uploads go through a Queue to Workers (each line says it, so the student sees the assumption)
+  const cap = (t: string) => comp[t]?.cap || 1;
+  const appLoad = pk('read') + pk('write') + pk('upload');
+  const missReads = pk('read') * (1 - HIT.cache);
+  const writeUnits = pk('write') * 2; // a write costs the Database twice a read (engine weight)
+  const rows: SizingRow[] = [
+    { type: 'cdn', load: pk('static'), why: 'الملفات الثابتة (' + i.staticPerRead + ' لكل صفحة) بتتخدم من الـ CDN' },
+    { type: 'lb', load: appLoad, why: 'كل الطلبات اللي رايحة للسيرفرات. خلّي منه 2 علشان ميبقاش SPOF' },
+    { type: 'app', load: appLoad, why: 'القراءة والكتابة والرفع (الرفع بيعدّي بس ويروح Queue)' },
+    { type: 'cache', load: pk('read'), why: 'كل القراءات بتسأل الـ Cache الأول' },
+    { type: 'db', load: writeUnits, why: 'كل الكتابة لازم تروح للـ Database الأساسية (الكتابة بضعف القراءة)' },
+    { type: 'replica', load: missReads, why: Math.round((1 - HIT.cache) * 100) + '% من القراءة مش في الـ Cache، والـ Replicas بتخدمها' },
+    { type: 'queue', load: pk('upload'), why: 'الرفع بيستنى في الـ Queue لحد ما Worker ياخده' },
+    { type: 'worker', load: pk('upload'), why: 'كل Worker بيخلّص ' + cap('worker') + ' رفع في الثانية' },
+  ].map((r) => ({ ...r, cap: cap(r.type), need: up(r.load, cap(r.type), i.target) }));
+
+  return {
+    input: i,
+    perDay,
+    avg,
+    avgTotal,
+    peakTotal: avgTotal * i.peak,
+    readWrite: perDay.write ? perDay.read / perDay.write : Infinity,
+    storage: { dbPerDay, filesPerDay, total: days * (dbPerDay * i.replication + filesPerDay) },
+    bandwidth: {
+      out: (pk('read') * i.readKB * KB + pk('static') * i.staticKB * KB) * 8,
+      in: (pk('write') * i.writeKB * KB + pk('upload') * i.uploadMB * MB) * 8,
+    },
+    cacheBytes: perDay.read * i.readKB * KB * 0.2,
+    sizing: rows,
+    needsSharding: writeUnits > cap('db') * i.target,
+  };
+}
+
+/** Bytes in words: 3.4 TB, 120 GB, 800 MB (base 10). */
+export function fmtBytes(b: number): string {
+  const u = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+  let k = 0;
+  while (b >= 1000 && k < u.length - 1) {
+    b /= 1000;
+    k++;
+  }
+  return (b >= 100 || k === 0 ? Math.round(b) : Math.round(b * 10) / 10) + ' ' + u[k];
+}
+
+/** Bits per second in words: 2.7 Mbps, 1.2 Gbps. */
+export function fmtBits(bps: number): string {
+  const u = ['bps', 'Kbps', 'Mbps', 'Gbps', 'Tbps'];
+  let k = 0;
+  while (bps >= 1000 && k < u.length - 1) {
+    bps /= 1000;
+    k++;
+  }
+  return (bps >= 100 || k === 0 ? Math.round(bps) : Math.round(bps * 10) / 10) + ' ' + u[k];
+}
+
+/** A count in words: 2.3M, 15K, 116, 0.4. */
+export function fmtCount(n: number): string {
+  if (n >= 1e9) return Math.round(n / 1e8) / 10 + 'B';
+  if (n >= 1e6) return Math.round(n / 1e5) / 10 + 'M';
+  if (n >= 1e4) return Math.round(n / 1e3) + 'K';
+  if (n >= 1e3) return Math.round(n / 100) / 10 + 'K';
+  if (n >= 10) return String(Math.round(n));
+  return String(Math.round(n * 10) / 10);
+}

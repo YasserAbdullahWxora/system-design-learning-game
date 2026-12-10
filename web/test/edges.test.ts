@@ -1,6 +1,7 @@
 /* One arrow's connection on the board (core/edges.ts): rule, choice, override, reset, what gets saved. */
 import { describe, expect, it } from 'vitest';
-import { choicesFor, chooseEdge, edgeInfo, edgeToSave, resetEdge } from '@/core/edges.ts';
+import { choicesFor, chooseEdge, edgeInfo, edgeToSave, edgeWithChoice, resetEdge } from '@/core/edges.ts';
+import { optionsFor } from '@/core/edgeRules.ts';
 
 const e = { from: 'a', to: 'b' };
 
@@ -39,8 +40,45 @@ describe('choicesFor', () => {
   it('a decision offers the decision protocols, HTTP API first', () => {
     expect(choicesFor(edgeInfo(e, 'app', 'app')).map((c) => c.protocol)).toEqual(['HTTP API', 'gRPC', 'Event', 'Webhook']);
   });
-  it('an auto pair offers what the rule says first, then the rest', () => {
-    expect(choicesFor(edgeInfo(e, 'app', 'db')).map((c) => c.protocol)).toEqual(['SQL', 'HTTP API', 'gRPC', 'Event', 'Webhook']);
+  it('an auto pair offers only what makes sense for it, the rule first', () => {
+    expect(choicesFor(edgeInfo(e, 'app', 'db')).map((c) => c.protocol)).toEqual(['SQL']);
+    expect(choicesFor(edgeInfo(e, 'db', 'replica')).map((c) => c.protocol)).toEqual(['Replication', 'Sync replication']);
+  });
+  it('an arrow saved with a choice that no longer fits still shows it', () => {
+    const old = chooseEdge(e, { kind: 'async', protocol: 'Event' });
+    expect(choicesFor(edgeInfo(old, 'app', 'replica')).map((c) => c.protocol)).toEqual(['SQL', 'Event']);
+  });
+});
+
+describe('optionsFor: smart choices for a new connection', () => {
+  const kinds = (f: string, t: string) => optionsFor(f, t).map((o) => o.kind);
+  it('App → Read Replica / Database / Cache: sync only, no async Event', () => {
+    for (const t of ['replica', 'db', 'cache']) expect(kinds('app', t).every((k) => k === 'sync')).toBe(true);
+    expect(optionsFor('app', 'replica').map((o) => o.protocol)).not.toContain('Event');
+  });
+  it('Cache → Database offers the write policies; Cache → Read Replica only reads', () => {
+    expect(optionsFor('cache', 'db').map((o) => o.protocol)).toEqual(['Read-through', 'Write-through', 'Write-behind']);
+    expect(optionsFor('cache', 'replica').map((o) => o.protocol)).toEqual(['Read-through']);
+  });
+  it('App → Queue / Topic: async only', () => {
+    expect(kinds('app', 'queue')).toEqual(['async']);
+    expect(kinds('app', 'topic')).toEqual(['async']);
+  });
+  it('service ↔ service is a real choice; a 3rd party calls back with a webhook first', () => {
+    expect(optionsFor('app', 'app').map((o) => o.protocol)).toEqual(['HTTP API', 'gRPC', 'Event', 'Webhook']);
+    expect(optionsFor('thirdparty', 'app')[0].protocol).toBe('Webhook');
+  });
+  it('every option has a hint', () => {
+    for (const [f, t] of [['client', 'lb'], ['app', 'db'], ['cache', 'db'], ['queue', 'worker'], ['app', 'thirdparty']])
+      expect(optionsFor(f, t).every((o) => o.hint.length > 0)).toBe(true);
+  });
+});
+
+describe('edgeWithChoice', () => {
+  it("picking the rule's own option keeps the arrow auto; anything else is saved as a choice", () => {
+    expect(edgeWithChoice(e, { kind: 'sync', protocol: 'SQL' }, 'app', 'db')).toEqual(e);
+    expect(edgeWithChoice(e, { kind: 'sync', protocol: 'WebSocket' }, 'client', 'lb')).toMatchObject({ protocol: 'WebSocket', auto: false });
+    expect(edgeWithChoice(e, { kind: 'sync', protocol: 'HTTP API' }, 'app', 'app')).toMatchObject({ auto: false });
   });
 });
 

@@ -47,9 +47,11 @@ export function EdgeInspector({ ctrl, edgeKey }: { ctrl: BoardController; edgeKe
           <span className="ei-now latin" data-testid="edge-current">{labelOf({ ...info, auto: false })}</span>
           <span className="ei-why">السيستم اختارها لوحده: الوصلة دي بين حاجتين معروفين.</span>
           {info.rule.note && <span className="ei-note" data-testid="edge-note">{info.rule.note}</span>}
-          <button className="ei-link" data-testid="edge-override" onClick={() => setOpen(edgeKey)}>
-            غيّرها برضه
-          </button>
+          {info.options.length > 1 && (
+            <button className="ei-link" data-testid="edge-override" onClick={() => setOpen(edgeKey)}>
+              غيّرها برضه
+            </button>
+          )}
         </div>
       ) : (
         <>
@@ -65,6 +67,7 @@ export function EdgeInspector({ ctrl, edgeKey }: { ctrl: BoardController; edgeKe
                   className={'ei-opt' + (on ? ' on' : '')}
                   data-testid="edge-choice"
                   data-protocol={c.protocol}
+                  title={c.hint || undefined}
                   onClick={() => ctrl.setEdgeChoice(edgeKey, c)}
                 >
                   <b className="latin">{c.protocol}</b>

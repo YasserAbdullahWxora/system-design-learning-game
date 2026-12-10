@@ -60,7 +60,8 @@ const CASES: [string, { nodes: BoardNode[]; edges: BoardEdge[] }][] = [
 describe('board geometry parity', () => {
   it.each(CASES)('card routes: %s', (_name, g) => {
     const legacy = fake(g.nodes, g.edges, CARD, true).cardRoutes();
-    expect(cardRoutes(g.nodes, g.edges, CARD)).toEqual(legacy);
+    // `mid` (the bend handle) is new in React; the legacy board had no handle, so only the routes are compared
+    expect(cardRoutes(g.nodes, g.edges, CARD).map(({ mid: _mid, ...r }) => r)).toEqual(legacy);
   });
 
   it.each(CASES)('card mode paths: %s', (_name, g) => {

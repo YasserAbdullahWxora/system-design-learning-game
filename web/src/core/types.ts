@@ -68,6 +68,9 @@ export interface GraphNode {
   type: ComponentType;
   x?: number;
   y?: number;
+  /** The card's own size on the board when the student resized it (drawing only, the engine ignores it). */
+  w?: number;
+  h?: number;
   /** «رسم بس» (R4): drawn on the board, left out of the simulation (see simGraph in engine.ts). */
   visualOnly?: boolean;
 }

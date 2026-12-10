@@ -117,6 +117,72 @@ export function ruleForBehaviors(from: Behavior, to: Behavior): EdgeRule {
   return rule('sync', 'HTTP');
 }
 
+/** One choice the connect picker / inspector offers: a protocol, its kind, and a one-line why. */
+export interface EdgeOption { kind: EdgeKind; protocol: string; hint: string }
+
+const opt = (kind: EdgeKind, protocol: string, hint: string): EdgeOption => ({ kind, protocol, hint });
+
+const O = {
+  http: opt('sync', 'HTTP API', 'الأشهر: request وبيستنى الـ response.'),
+  grpc: opt('sync', 'gRPC', 'أسرع وأخف بين services جوه السيستم.'),
+  event: opt('async', 'Event', 'بيبعت حدث ويكمّل، التاني يشتغل براحته.'),
+  webhook: opt('async', 'Webhook', 'الطرف التاني هو اللي بيكلّمك لما حاجة تحصل.'),
+};
+
+/** Extra choices that make sense for a pair beyond what the rule says (never ones that don't, like Event to a replica). */
+function extrasFor(from: Behavior, to: Behavior): EdgeOption[] {
+  if (from === 'client') return [opt('sync', 'WebSocket', 'وصلة مفتوحة على طول: للـ realtime (chat، notifications).')];
+  if (from === 'edge') return [opt('sync', 'gRPC', 'لو الـ service جوه بتتكلم gRPC.')];
+  if (from === 'store' && to === 'store') return [opt('replication', 'Sync replication', 'الـ write مايخلصش غير لما النسخة تاخده: أبطأ، بس مفيش داتا بتضيع.')];
+  if (from === 'cache' && to === 'store') {
+    return [
+      opt('sync', 'Write-through', 'كل write بيروح للـ Cache والـ Database مع بعض.'),
+      opt('async', 'Write-behind', 'الـ Cache بيكتب في الـ Database بعدين: أسرع، بس ممكن داتا تضيع.'),
+    ];
+  }
+  if (isCaller(from) && to === 'blob') return [opt('sync', 'Signed URL', 'الـ client بيرفع / ينزّل الملف على طول بلينك مؤقت.')];
+  if (from === 'worker' && to === 'service') return [O.grpc];
+  return [];
+}
+
+const RULE_HINT: Partial<Record<string, string>> = {
+  HTTPS: 'المستخدم بيبعت request عادي.',
+  HTTP: 'بيعدّي الـ request للي وراه.',
+  SQL: 'query: بيقرا أو يكتب ويستنى النتيجة.',
+  Cache: 'بيقرا من الذاكرة الأول، أسرع بكتير.',
+  'Object API': 'بيرفع أو ينزّل ملفات.',
+  Enqueue: 'بيحط message في الطابور ويكمّل.',
+  Publish: 'بيبعت message لكل المشتركين.',
+  Search: 'بيسأل الـ search index.',
+  Replication: 'النسخة بتتنقل لوحدها في الخلفية (async).',
+  Sync: 'الداتا بتتنسخ في الخلفية.',
+  Index: 'الـ index بيتملي في الخلفية.',
+  'Read-through': 'لو الـ Cache مالقاش الحاجة، بيجيبها هو من الـ Database.',
+  Consume: 'الـ worker بياخد الـ messages ويشتغل عليها.',
+  Schedule: 'بيشغّل الشغل في ميعاد ثابت.',
+};
+
+/** What makes sense to connect `from` → `to` with, best first. Decision pairs offer the decision protocols. */
+export function optionsForBehaviors(from: Behavior, to: Behavior): EdgeOption[] {
+  if (from === 'service' && to === 'service') return [O.http, O.grpc, O.event, O.webhook];
+  // a 3rd party reaches you with a webhook (or calls your API); you reach it with its API
+  if (from === 'external' && isCaller(to)) return [O.webhook, O.http];
+  if (isCaller(from) && to === 'external') return [O.http, O.grpc, O.webhook];
+  const r = ruleForBehaviors(from, to);
+  const first = opt(r.kind, r.protocol, RULE_HINT[r.protocol] || 'ده الطبيعي بين الاتنين دول.');
+  return [first, ...extrasFor(from, to).filter((x) => x.protocol !== first.protocol)];
+}
+
+/** The choices for an arrow between two component types (custom components follow their base). */
+export function optionsFor(fromType: string, toType: string, comp: ComponentCatalog = ALL_COMP): EdgeOption[] {
+  const list = optionsForBehaviors(behaviorOf(fromType, comp), behaviorOf(toType, comp));
+  // a read replica only serves reads: nothing writes into it but replication
+  const replica = toType === 'replica' || comp[toType]?.base === 'replica';
+  return replica ? list.filter((o) => !WRITES.has(o.protocol)) : list;
+}
+
+const WRITES = new Set(['Write-through', 'Write-behind']);
+
 /** The connection an arrow between two component types gets (custom components follow their base). */
 export function ruleFor(fromType: string, toType: string, comp: ComponentCatalog = ALL_COMP): EdgeRule {
   return ruleForBehaviors(behaviorOf(fromType, comp), behaviorOf(toType, comp));

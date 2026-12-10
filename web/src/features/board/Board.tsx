@@ -9,9 +9,10 @@
  */
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ACTIONS, BoardController, KEY_HELP, TOOLS, type Tool } from './BoardController'
-import { CORNERS, clamp } from './geometry'
+import { CORNERS, HANDLES, clamp, sideMid, sizeOf, type BendHandle, type Side } from './geometry'
 import { ComponentTip, type TipAt } from './ComponentTip'
-import { liveLine, liveRole, nodeLive, ownership } from '@/core'
+import { behaviorOf, liveLine, liveRole, nodeLive, ownership } from '@/core'
+import { ConnectPicker } from './ConnectPicker'
 import { EdgeInspector } from './EdgeInspector'
 import { Icon } from './Icon'
 import { iconHtml, sfx } from './legacyHelpers'
@@ -71,6 +72,10 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
   // frames say what is inside them (R4, Playground only; core/frames.ts decides who is inside)
   const owns = ctrl.inspectsEdges ? frameOwns(ctrl) : {}
   const sel = ctrl.inspectsEdges && !ctrl.running && ctrl.selected ? ctrl.nodeById(ctrl.selected) : undefined
+  // the arrows' middle handles: only while editing the Playground board, not while traffic runs
+  const bendable = ctrl.inspectsEdges && !ctrl.running && t !== 'eraser'
+  // in focus: a hovered component and its connections, or a hovered arrow and its two ends
+  const fe = ctrl.focusEdge && !ctrl.running ? ctrl.edgeByKey(ctrl.focusEdge) : undefined
   const near = new Set<string>()
   if (ctrl.focus) {
     near.add(ctrl.focus)
@@ -78,6 +83,9 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
       if (e.from === ctrl.focus || e.to === ctrl.focus) near.add(e.from).add(e.to)
     })
   }
+  if (fe) near.add(fe.from).add(fe.to)
+  const lit = (from: string, to: string) =>
+    (!!ctrl.focus && (from === ctrl.focus || to === ctrl.focus)) || (!!fe && fe.from === from && fe.to === to)
 
   return (
     <div className={cx(className, ctrl.running && 'is-running')} data-testid={testId}>
@@ -88,13 +96,14 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
           'board',
           ctrl.mode === 'mini' && 'mini',
           ctrl.cards && 'cards',
+          ctrl.inspectsEdges && 'inspect',
           (t === 'hand' || ctrl.space) && 'hand',
           t === 'connect' && 't-connect',
           t === 'note' && 't-note',
           t === 'eraser' && 't-eraser',
           t === 'rect' && 't-rect',
           ctrl.selCount() > 1 && 'multi',
-          !!ctrl.focus && 'focus',
+          (!!ctrl.focus || !!fe) && 'focus',
           !!ctrl.linkFrom && 'linking',
           ctrl.showUtil && 'show-util',
           ctrl.running && 'running',
@@ -121,12 +130,13 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
             <g className="eg">
               {ctrl.edgeList.map((p) =>
                 ctrl.cards ? (
-                  <g key={p.key} className={cx('edge', !!ctrl.focus && (p.from === ctrl.focus || p.to === ctrl.focus) && 'hl')} data-from={p.from} data-to={p.to}>
+                  <g key={p.key} className={cx('edge', lit(p.from, p.to) && 'hl', ctrl.selEdge === p.from + '>' + p.to && 'sel')} data-from={p.from} data-to={p.to}>
                     <path className="edge-hit" data-i={p.i} d={p.hit}>
-                      {ctrl.inspectsEdges && <title>دوس على الخط تمسح الوصلة، وعلى الكلمة تشوف نوعها</title>}
+                      {ctrl.inspectsEdges && <title>دوس على الخط تحدّده: تسحب طرفه لأي جنب في الكارت، و Delete تمسحه</title>}
                     </path>
                     <path className="edge-line" data-testid="board-edge" d={p.line} />
                     <path className="edge-head" d={p.head} />
+                    {bendable && p.mid && p.mid.len >= BEND_MIN_LEN && <BendGrip i={p.i} mid={p.mid} on={ctrl.bending === p.key} z={ctrl.z} />}
                   </g>
                 ) : (
                   <Fragment key={p.key}>
@@ -145,7 +155,6 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
             )}
           </svg>
           <div className="layer">
-            {ctrl.cards && <EdgeLabels ctrl={ctrl} />}
             {ctrl.nodes.map((n) => (
               <NodeCard key={n.id} ctrl={ctrl} n={n} near={near.has(n.id)} />
             ))}
@@ -157,6 +166,9 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
             {ctrl.stickies.map((s) => (
               <StickyNote key={s.id} ctrl={ctrl} s={s} owns={owns[s.id]} />
             ))}
+            {/* after the cards and frames, so a word is never hidden behind a card on a busy board */}
+            {ctrl.cards && <EdgeLabels ctrl={ctrl} lit={lit} />}
+            {bendable && ctrl.selEdge && <EdgeEnds ctrl={ctrl} edgeKey={ctrl.selEdge} />}
             {ctrl.drawing && (
               <div className="snote srect drawing" style={{ left: ctrl.drawing.x, top: ctrl.drawing.y, width: ctrl.drawing.w, height: ctrl.drawing.h }} />
             )}
@@ -189,8 +201,9 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
           at={tip}
           live={tip?.id && ctrl.cards && ctrl.showUtil ? nodeLive(ctrl.liveAn, tip.id, sends(tip.type)) : null}
         />
-        {ctrl.inspectsEdges && ctrl.selEdge && !ctrl.running && <EdgeInspector ctrl={ctrl} edgeKey={ctrl.selEdge} />}
-        {sel && sel.type !== 'client' && <NodeBar ctrl={ctrl} n={sel} />}
+        {ctrl.inspectsEdges && ctrl.selEdge && ctrl.edgeInspector && !ctrl.running && <EdgeInspector ctrl={ctrl} edgeKey={ctrl.selEdge} />}
+        {sel && sel.type !== 'client' && !ctrl.pendingLink && <NodeBar ctrl={ctrl} n={sel} />}
+        {ctrl.inspectsEdges && ctrl.pendingLink && !ctrl.running && <ConnectPicker ctrl={ctrl} />}
         {ctrl.marquee && (
           <div className="marquee" style={{ left: ctrl.marquee.x, top: ctrl.marquee.y, width: ctrl.marquee.w, height: ctrl.marquee.h }} />
         )}
@@ -199,8 +212,71 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
   )
 }
 
+/** A middle piece shorter than this has nothing worth bending (the arrow is almost straight): no handle. */
+const BEND_MIN_LEN = 16
+
+/** The handle on an arrow's middle piece: drag it to slide that piece (double-click puts it back). */
+function BendGrip({ i, mid, on, z }: { i: number; mid: BendHandle; on: boolean; z: number }) {
+  // a pill lying along the piece: tall on a vertical piece (slides left/right), wide on a horizontal one. It keeps
+  // about the same size on screen when zoomed out (up to 3×), but never longer than the piece itself.
+  const k = 1 / clamp(z, 1 / 3, 1)
+  const long = Math.min(22 * k, mid.len - 4), thin = 8 * k
+  const w = mid.axis === 'x' ? thin : long, h = mid.axis === 'x' ? long : thin
+  return (
+    <rect
+      className={cx('edge-bend', mid.axis === 'x' ? 'ax-x' : 'ax-y', on && 'on')}
+      data-i={i}
+      data-testid="edge-bend"
+      x={mid.x - w / 2}
+      y={mid.y - h / 2}
+      width={w}
+      height={h}
+      rx={4 * k}
+      style={{ strokeWidth: 1.5 * k }}
+    >
+      <title>اسحب تحرّك الخط، ودبل كليك يرجّعه مكانه</title>
+    </rect>
+  )
+}
+
+const SIDES: Side[] = ['l', 'r', 't', 'b']
+
+/**
+ * The selected arrow's two ends: drag one anywhere along any side of its card (double-click: back to where the board
+ * puts it). While an end is dragged, the card's four sides show as thin bars, the one the end is on lit.
+ */
+function EdgeEnds({ ctrl, edgeKey }: { ctrl: BoardController; edgeKey: string }) {
+  const e = ctrl.edgeByKey(edgeKey), pts = ctrl.routes[edgeKey]
+  if (!e || !pts || pts.length < 2) return null
+  const drag = ctrl.endDrag, dn = drag && ctrl.nodeById(drag.node)
+  const ends: ['from' | 'to', [number, number], boolean][] = [
+    ['from', pts[0], !!e.fromSide],
+    ['to', pts[pts.length - 1], !!e.toSide],
+  ]
+  return (
+    <>
+      {dn && SIDES.map((sd) => {
+        // each side of the card as a thin bar; the one the end is on now is lit
+        const z = sizeOf(dn, ctrl.size), m = sideMid(dn, sd, ctrl.size), v = sd === 'l' || sd === 'r'
+        const w = v ? 0 : z.w, h = v ? z.h : 0
+        return <span key={sd} className={cx('eside', v ? 'v' : 'h', drag!.side === sd && 'on')} style={{ left: m.x - w / 2, top: m.y - h / 2, width: w, height: h }} />
+      })}
+      {ends.map(([end, [x, y], pinned]) => (
+        <span
+          key={end}
+          className={cx('eend', pinned && 'pinned', !!drag && 'dragging')}
+          data-end={end}
+          data-testid={'edge-end-' + end}
+          style={{ left: x, top: y }}
+          title="اسحب لأي جنب في الكارت (دبل كليك يرجّعه)"
+        />
+      ))}
+    </>
+  )
+}
+
 /** The word on each arrow: faded when the system picked it, solid when it is a design decision or the student's choice. */
-function EdgeLabels({ ctrl }: { ctrl: BoardController }) {
+function EdgeLabels({ ctrl, lit }: { ctrl: BoardController; lit: (from: string, to: string) => boolean }) {
   return (
     <>
       {ctrl.edges.map((e, i) => {
@@ -212,7 +288,7 @@ function EdgeLabels({ ctrl }: { ctrl: BoardController }) {
         return (
           <button
             key={key}
-            className={cx('elab', info.auto ? 'auto' : 'chosen', info.decision && 'decision', at.along === 'v' && 'v', ctrl.selEdge === key && 'sel')}
+            className={cx('elab', 'k-' + info.kind, info.auto ? 'auto' : 'chosen', info.decision && 'decision', at.along === 'v' && 'v', ctrl.selEdge === key && 'sel', lit(e.from, e.to) && 'hl')}
             data-i={i}
             data-testid="edge-label"
             data-from={e.from}
@@ -258,12 +334,13 @@ function NodeCard({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; near
         near && 'near',
         ctrl.linkFrom === n.id && 'src',
         n.visualOnly && 'visual',
+        (n.w || n.h) && 'sized',
       )}
       data-id={n.id}
       data-visual={n.visualOnly ? '1' : undefined}
       data-type={n.type}
       data-testid="board-node"
-      style={{ left: n.x, top: n.y }}
+      style={{ left: n.x, top: n.y, ...(ctrl.cards && n.w ? { width: n.w } : {}), ...(ctrl.cards && n.h ? { height: n.h } : {}) }}
     >
       {ctrl.cards ? (
         <>
@@ -295,6 +372,9 @@ function NodeCard({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; near
           <i style={{ width: clamp(m.u * 100, 0, 100) + '%', background: barColor }} />
         </div>
       )}
+      {edit && ctrl.cards && HANDLES.map((c) => (
+        <i key={c} className={'nrz ' + c} data-c={c} title="اسحب علشان تكبّر الكارت (دبل كليك يرجّعه)" />
+      ))}
       {edit && <div className="port" title="اسحب لتوصيل" />}
       {edit && !d.fixed && (
         <button className="del" aria-label="حذف">
@@ -366,10 +446,13 @@ function frameOwns(ctrl: BoardController): Record<string, string> {
 /** The bar over the selected component (Playground): «رسم بس» = drawn on the board, left out of the simulation. */
 function NodeBar({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
   const on = !!n.visualOnly
-  const left = (n.x + ctrl.size.w / 2) * ctrl.z + ctrl.pan.x
+  const left = (n.x + ctrl.sizeOf(n).w / 2) * ctrl.z + ctrl.pan.x
   const top = n.y * ctrl.z + ctrl.pan.y
+  // a 3rd-party API stands for a real outside service (Stripe, Twilio…): the student names it
+  const renamable = behaviorOf(n.type, registry.comp) === 'external'
   return (
     <div className="nbar" role="toolbar" aria-label="الـ component" data-testid="node-bar" style={{ left, top }}>
+      {renamable && <NodeName key={n.id} ctrl={ctrl} n={n} />}
       <button
         className={cx('nb-vo', on && 'on')}
         aria-pressed={on}
@@ -383,6 +466,37 @@ function NodeBar({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
         رسم بس
       </button>
     </div>
+  )
+}
+
+/** The name field for a component the student can rename (a 3rd-party API). Enter / leaving the field saves. */
+function NodeName({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
+  const def = registry.comp[n.type]?.label || ''
+  const [v, setV] = useState(n.label || def)
+  const skip = useRef(false)
+  const save = () => {
+    if (skip.current) { skip.current = false; setV(n.label || def); return }
+    ctrl.renameNode(n.id, v)
+  }
+  return (
+    <input
+      className="nb-name"
+      data-testid="node-rename"
+      aria-label="اسم الـ component"
+      dir="auto"
+      maxLength={40}
+      placeholder={def}
+      value={v}
+      onChange={(e) => setV(e.target.value)}
+      onFocus={(e) => e.target.select()}
+      onBlur={save}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation()
+        if (e.key === 'Enter') e.currentTarget.blur()
+        if (e.key === 'Escape') { skip.current = true; e.currentTarget.blur() }
+      }}
+    />
   )
 }
 

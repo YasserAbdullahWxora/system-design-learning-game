@@ -6,11 +6,23 @@
  * starts as `HTTP API · sync`. The student can pick for a decision, override an auto one («غيّرها برضه»), or reset.
  */
 import { ALL_COMP } from './data.ts';
-import { DECISION_PROTOCOLS, EDGE_KINDS, ruleFor, type EdgeKind, type EdgeRule } from './edgeRules.ts';
+import { EDGE_KINDS, optionsFor, ruleFor, type EdgeKind, type EdgeOption, type EdgeRule } from './edgeRules.ts';
 import type { ComponentCatalog } from './types.ts';
 
-/** An arrow on the board. `kind` / `protocol` are kept only with `auto: false` (the student chose). */
-export interface EdgeLike { from: string; to: string; kind?: EdgeKind; protocol?: string; auto?: boolean }
+/** An arrow on the board. `kind` / `protocol` are kept only with `auto: false` (the student chose).
+ *  `bend` = how far the student dragged the arrow's middle piece (px, drawing only). */
+export interface EdgeLike {
+  from: string; to: string; kind?: EdgeKind; protocol?: string; auto?: boolean; bend?: number;
+  fromSide?: EdgeSide; toSide?: EdgeSide;
+  /** Where along the picked side (0..1, from its left / top end) the arrow's end sits. */
+  fromAt?: number; toAt?: number;
+}
+/** A card's side (left, right, top, bottom): where an arrow leaves or arrives when the student picked it. */
+export type EdgeSide = 'l' | 'r' | 't' | 'b';
+export const EDGE_SIDES: readonly EdgeSide[] = ['l', 'r', 't', 'b'];
+const isSide = (v: unknown): v is EdgeSide => EDGE_SIDES.includes(v as EdgeSide);
+/** A spot along a side: a number from 0 to 1. */
+export const isSideAt = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
 
 export interface EdgeChoice { kind: EdgeKind; protocol: string }
 
@@ -24,6 +36,8 @@ export interface EdgeInfo extends EdgeRule {
   /** The label on the arrow: `Enqueue` when auto, `HTTP API · sync` when chosen or a decision, empty when obvious
    *  (an auto SQL / Cache arrow: the protocol is still kept, the board just shows no word). */
   label: string;
+  /** What makes sense for this pair, best first (core/edgeRules.ts optionsFor): no Event to a replica. */
+  options: EdgeOption[];
 }
 
 const chosen = (e: EdgeLike): e is EdgeLike & EdgeChoice =>
@@ -37,14 +51,21 @@ export function edgeInfo(e: EdgeLike, fromType: string, toType: string, comp: Co
   const decision = !rule.auto;
   const r: EdgeRule = chosen(e) ? { kind: e.kind, protocol: e.protocol, auto: false } : rule;
   const overridden = !decision && chosen(e) && (e.kind !== rule.kind || e.protocol !== rule.protocol);
-  return { ...r, decision, overridden, rule, label: r.auto && rule.quiet ? '' : labelOf(r) };
+  const options = optionsFor(fromType, toType, comp);
+  return { ...r, decision, overridden, rule, label: r.auto && rule.quiet ? '' : labelOf(r), options };
 }
 
-/** What the inspector offers: the decision protocols, plus (for an auto pair) what the rule says, first. */
-export function choicesFor(info: EdgeInfo): EdgeChoice[] {
-  const list: EdgeChoice[] = info.decision ? [] : [{ kind: info.rule.kind, protocol: info.rule.protocol }];
-  for (const c of DECISION_PROTOCOLS) if (!list.some((x) => x.kind === c.kind && x.protocol === c.protocol)) list.push({ ...c });
+/** What the inspector offers: only what makes sense for the pair, plus the arrow's current choice if it is not one. */
+export function choicesFor(info: EdgeInfo): EdgeOption[] {
+  const list = [...info.options];
+  if (!list.some((x) => x.kind === info.kind && x.protocol === info.protocol)) list.push({ kind: info.kind, protocol: info.protocol, hint: '' });
   return list;
+}
+
+/** The arrow for a new connection with the option picked in the connect picker: the rule's own pick stays auto. */
+export function edgeWithChoice<E extends EdgeLike>(e: E, c: EdgeChoice, fromType: string, toType: string, comp: ComponentCatalog = ALL_COMP): E {
+  const rule = ruleFor(fromType, toType, comp);
+  return rule.auto && rule.kind === c.kind && rule.protocol === c.protocol ? resetEdge(e) : chooseEdge(e, c);
 }
 
 /** The arrow with the student's choice saved. */
@@ -61,7 +82,16 @@ export function resetEdge<E extends EdgeLike>(e: E): E {
   return out;
 }
 
-/** Only the fields worth saving: from/to, plus kind/protocol/auto when the student chose. */
+/** A saved bend: a finite number other than 0 (0 = the arrow sits where the board puts it). */
+const bendOf = (e: EdgeLike) => ({
+  ...(typeof e.bend === 'number' && Number.isFinite(e.bend) && e.bend !== 0 ? { bend: e.bend } : {}),
+  ...(isSide(e.fromSide) ? { fromSide: e.fromSide, ...(isSideAt(e.fromAt) ? { fromAt: e.fromAt } : {}) } : {}),
+  ...(isSide(e.toSide) ? { toSide: e.toSide, ...(isSideAt(e.toAt) ? { toAt: e.toAt } : {}) } : {}),
+});
+
+/** Only the fields worth saving: from/to, plus kind/protocol/auto when the student chose, plus its shape (bend, sides) if set. */
 export function edgeToSave(e: EdgeLike): EdgeLike {
-  return chosen(e) ? { from: e.from, to: e.to, kind: e.kind, protocol: e.protocol, auto: false } : { from: e.from, to: e.to };
+  return chosen(e)
+    ? { from: e.from, to: e.to, kind: e.kind, protocol: e.protocol, auto: false, ...bendOf(e) }
+    : { from: e.from, to: e.to, ...bendOf(e) };
 }

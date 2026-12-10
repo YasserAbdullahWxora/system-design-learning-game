@@ -50,7 +50,7 @@ function noteBox(n: { x: number; y: number; text: string }): Rect {
 export function toSVG(d: Design, comp: ComponentCatalog = ALL_COMP): string {
   const S = NODE_SIZE;
   const types = new Map(d.nodes.map((n) => [n.id, n.type]));
-  const boxOf = new Map(d.nodes.map((n) => [n.id, { x: n.x, y: n.y, w: S.w, h: S.h }]));
+  const boxOf = new Map(d.nodes.map((n) => [n.id, { x: n.x, y: n.y, w: n.w || S.w, h: n.h || S.h }]));
   const notes = d.notes.map((n) => ({ ...n, box: noteBox(n) }));
 
   // the picture covers everything, frame titles included (they sit above the frame)
@@ -123,12 +123,13 @@ export function toSVG(d: Design, comp: ComponentCatalog = ALL_COMP): string {
     const cat: ColorCat = c?.cat || 'compute';
     const sub = n.visualOnly ? 'رسم بس' : c?.en && c.en !== name ? c.en : CAT_EN[cat];
     const vo = !!n.visualOnly;
+    const W = n.w || S.w, H = n.h || S.h, my = n.y + H / 2;
     out.push(`<g class="sd-node${vo ? ' visual' : ''}" data-id="${esc(n.id)}"${vo ? ' opacity="0.55"' : ''}>`);
-    if (!vo) out.push(`<rect x="${r1(n.x)}" y="${r1(n.y + 4)}" width="${S.w}" height="${S.h}" rx="10" fill="${INK}"/>`);
-    out.push(`<rect x="${r1(n.x)}" y="${r1(n.y)}" width="${S.w}" height="${S.h}" rx="10" fill="#fff" stroke="${INK}" stroke-width="2"${vo ? ' stroke-dasharray="6 4"' : ''}/>`);
-    out.push(`<rect x="${r1(n.x + S.w - 46)}" y="${r1(n.y + 10)}" width="36" height="38" rx="8" fill="${vo ? '#e8e2d3' : TILE[cat]}" stroke="${INK}" stroke-width="2"/>`);
-    out.push(`<text x="${r1(n.x + 12)}" y="${r1(n.y + 26)}" font-size="13" font-weight="900" fill="${INK}"${hasArabic(name) ? ' unicode-bidi="plaintext"' : ''}>${esc(name)}</text>`);
-    out.push(`<text x="${r1(n.x + 12)}" y="${r1(n.y + 43)}" font-size="10" font-weight="700" fill="${MUTED}"${vo ? '' : ` font-family="${esc(MONO)}"`}>${esc(sub)}</text>`);
+    if (!vo) out.push(`<rect x="${r1(n.x)}" y="${r1(n.y + 4)}" width="${r1(W)}" height="${r1(H)}" rx="10" fill="${INK}"/>`);
+    out.push(`<rect x="${r1(n.x)}" y="${r1(n.y)}" width="${r1(W)}" height="${r1(H)}" rx="10" fill="#fff" stroke="${INK}" stroke-width="2"${vo ? ' stroke-dasharray="6 4"' : ''}/>`);
+    out.push(`<rect x="${r1(n.x + W - 46)}" y="${r1(my - 19)}" width="36" height="38" rx="8" fill="${vo ? '#e8e2d3' : TILE[cat]}" stroke="${INK}" stroke-width="2"/>`);
+    out.push(`<text x="${r1(n.x + 12)}" y="${r1(my - 3)}" font-size="13" font-weight="900" fill="${INK}"${hasArabic(name) ? ' unicode-bidi="plaintext"' : ''}>${esc(name)}</text>`);
+    out.push(`<text x="${r1(n.x + 12)}" y="${r1(my + 14)}" font-size="10" font-weight="700" fill="${MUTED}"${vo ? '' : ` font-family="${esc(MONO)}"`}>${esc(sub)}</text>`);
     out.push(`</g>`);
   }
 

@@ -25,7 +25,8 @@ import type {
 } from './types.ts';
 
 export const TYPES: TrafficType[] = ['static', 'read', 'write', 'upload'];
-const HIT = { cdn: 0.9, cache: 0.8 };
+/** How much a CDN / a Cache serves without passing the request on (core/estimate.ts sizes with the same numbers). */
+export const HIT = { cdn: 0.9, cache: 0.8 };
 const AWARE: Record<string, 1> = { client: 1, lb: 1, app: 1, cache: 1, gateway: 1, frontend: 1 }; // node types that skip dead targets (health checks / failover)
 const ENTRY = [['lb', 'app', 'gateway'], ['frontend'], ['cdn']];
 const STATIC_ENTRY = [['cdn'], ['frontend'], ['storage'], ['lb', 'app', 'gateway']];

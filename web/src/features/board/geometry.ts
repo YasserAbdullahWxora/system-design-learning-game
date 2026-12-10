@@ -16,7 +16,7 @@ export const snap = (v: number) => Math.round(v / 10) * 10
 
 export interface Size { w: number; h: number }
 type Pt = [number, number]
-type Side = 'l' | 'r' | 't' | 'b'
+export type Side = 'l' | 'r' | 't' | 'b'
 
 /** id → node, first match wins (like Array.find). */
 export function indexById(nodes: BoardNode[]) {
@@ -27,6 +27,9 @@ export function indexById(nodes: BoardNode[]) {
 
 /** A frame's corner: north-west, north-east, south-west, south-east. */
 export type Corner = 'nw' | 'ne' | 'sw' | 'se'
+/** A card's resize handle: a side (n, s, e, w) or a corner. */
+export type Handle = Corner | 'n' | 's' | 'e' | 'w'
+export const HANDLES: readonly Handle[] = ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se']
 export const CORNERS: readonly Corner[] = ['nw', 'ne', 'sw', 'se']
 export const FRAME_MIN = { w: 60, h: 40 }
 
@@ -34,18 +37,19 @@ export const FRAME_MIN = { w: 60, h: 40 }
  * Resize a frame by dragging one corner (dx, dy = how far the mouse moved). The opposite corner stays put,
  * the moving edges snap to the grid, and the frame never gets smaller than FRAME_MIN.
  */
-export function resizeBox(b: { x: number; y: number; w: number; h: number }, c: Corner, dx: number, dy: number, min = FRAME_MIN) {
+export function resizeBox(b: { x: number; y: number; w: number; h: number }, c: Handle, dx: number, dy: number, min = FRAME_MIN, max = { w: Infinity, h: Infinity }) {
   let { x, y, w, h } = b
-  if (c === 'ne' || c === 'se') w = Math.max(min.w, snap(b.w + dx))
-  else {
+  // a side handle moves one edge; a corner moves two
+  if (c.includes('e')) w = clamp(snap(b.w + dx), min.w, max.w)
+  else if (c.includes('w')) {
     const right = b.x + b.w
-    x = Math.min(snap(b.x + dx), right - min.w)
+    x = clamp(snap(b.x + dx), right - max.w, right - min.w)
     w = right - x
   }
-  if (c === 'sw' || c === 'se') h = Math.max(min.h, snap(b.h + dy))
-  else {
+  if (c.includes('s')) h = clamp(snap(b.h + dy), min.h, max.h)
+  else if (c.includes('n')) {
     const bottom = b.y + b.h
-    y = Math.min(snap(b.y + dy), bottom - min.h)
+    y = clamp(snap(b.y + dy), bottom - max.h, bottom - min.h)
     h = bottom - y
   }
   return { x, y, w, h }
@@ -61,11 +65,21 @@ export function labelPoint(pts: [number, number][]): { x: number; y: number; alo
   return at
 }
 
-export const center = (n: { x: number; y: number }, s: Size) => ({ x: n.x + s.w / 2, y: n.y + s.h / 2 })
+/** A card's own size: the board's default unless the student resized this card (w, h saved on the node). */
+export const sizeOf = (n: { w?: number; h?: number }, s: Size): Size => ({ w: n.w || s.w, h: n.h || s.h })
+/** The smallest and largest a resized card can be. */
+export const NODE_MIN = { w: 120, h: 50 }
+export const NODE_MAX = { w: 520, h: 240 }
+
+export const center = (n: { x: number; y: number; w?: number; h?: number }, s: Size) => {
+  const z = sizeOf(n, s)
+  return { x: n.x + z.w / 2, y: n.y + z.h / 2 }
+}
 
 /** Tile mode: a straight line between the two boxes, clipped to their borders. */
 export function edgeGeom(a: BoardNode, b: BoardNode, s: Size) {
   const ca = center(a, s), cb = center(b, s)
+  s = sizeOf(a, s)
   const dx = cb.x - ca.x, dy = cb.y - ca.y
   const len = Math.hypot(dx, dy) || 1
   const clip = (ux: number, uy: number) => Math.min(Math.abs(ux) > 1e-6 ? s.w / 2 / Math.abs(ux) : 1e9, Math.abs(uy) > 1e-6 ? s.h / 2 / Math.abs(uy) : 1e9)
@@ -74,14 +88,36 @@ export function edgeGeom(a: BoardNode, b: BoardNode, s: Size) {
   return { x1: ca.x + ux * t, y1: ca.y + uy * t, x2: cb.x - ux * (t + 4), y2: cb.y - uy * (t + 4) }
 }
 
-/** Which sides an edge leaves and enters: left→right flow when the target is ahead, top/bottom when stacked. */
-export function edgeSides(a: BoardNode, b: BoardNode, s: Size): [Side, Side] {
-  if (b.x >= a.x + s.w * 0.6) return ['r', 'l']
-  if (b.x + s.w * 0.6 <= a.x) return ['l', 'r']
+/**
+ * Which sides an edge leaves and enters: the student's pick (fromSide / toSide) when there is one, else left→right
+ * flow when the target is ahead, top/bottom when stacked.
+ */
+export function edgeSides(a: BoardNode, b: BoardNode, s: Size, e?: Pick<BoardEdge, 'fromSide' | 'toSide'>): [Side, Side] {
+  const [sa, sb] = autoSides(a, b, s)
+  return [e?.fromSide || sa, e?.toSide || sb]
+}
+function autoSides(a: BoardNode, b: BoardNode, s: Size): [Side, Side] {
+  if (b.x >= a.x + sizeOf(a, s).w * 0.6) return ['r', 'l']
+  if (b.x + sizeOf(b, s).w * 0.6 <= a.x) return ['l', 'r']
   return b.y > a.y ? ['b', 't'] : ['t', 'b']
 }
 
-export interface Route { e: BoardEdge; i: number; pts: Pt[]; dir: Pt }
+/**
+ * The handle on an arrow's middle piece (card mode). Dragging it slides that piece along `axis` (x = left/right,
+ * y = up/down): the piece sits at `auto + bend`, kept between `min` and `max` so it never crosses past an end.
+ * `x, y` = where the handle is drawn; `len` = how long the piece is (a straight arrow has nothing to bend).
+ */
+export interface BendHandle { x: number; y: number; axis: 'x' | 'y'; auto: number; min: number; max: number; len: number }
+export interface Route { e: BoardEdge; i: number; pts: Pt[]; dir: Pt; mid: BendHandle }
+
+/** How far from each end the middle piece must stay (room for the rounded corners). */
+const BEND_MARGIN = 14
+/** Where the middle piece sits: the board's spot moved by the student's bend, kept between the two ends. */
+export function bendAt(auto: number, a: number, b: number, bend = 0) {
+  const lo = Math.min(a, b), hi = Math.max(a, b), m = Math.min(BEND_MARGIN, (hi - lo) / 2)
+  const min = Math.min(lo + m, auto), max = Math.max(hi - m, auto)
+  return { at: clamp(auto + (Number.isFinite(bend) ? bend : 0), min, max), min, max }
+}
 
 /**
  * Card mode: right-angle routes with rounded corners. Edges sharing a side are spread along it (sorted by the
@@ -89,7 +125,6 @@ export interface Route { e: BoardEdge; i: number; pts: Pt[]; dir: Pt }
  * one trunk. `pts` is the polyline from the port to the arrow tip; `dir` is the direction it enters the target.
  */
 export function cardRoutes(nodes: BoardNode[], edges: BoardEdge[], s: Size): Route[] {
-  const W = s.w, H = s.h
   const byId = indexById(nodes)
   type R = { e: BoardEdge; i: number; a: BoardNode; b: BoardNode; sa: Side; sb: Side; ap?: Pt; bp?: Pt }
   const groups: Record<string, [R, 'a' | 'b'][]> = {}
@@ -98,11 +133,15 @@ export function cardRoutes(nodes: BoardNode[], edges: BoardEdge[], s: Size): Rou
   edges.forEach((e, i) => {
     const a = byId.get(e.from), b = byId.get(e.to)
     if (!a || !b) return
-    const [sa, sb] = edgeSides(a, b, s)
+    const [sa, sb] = edgeSides(a, b, s, e)
     const r: R = { e, i, a, b, sa, sb }
     list.push(r)
-    ;(groups[e.from + sa] ||= []).push([r, 'a'])
-    ;(groups[e.to + sb] ||= []).push([r, 'b'])
+    // an end the student put at a spot sits right there; the others on that side spread out as before
+    const fa = e.fromSide && sideAtOk(e.fromAt) ? e.fromAt! : null, tb = e.toSide && sideAtOk(e.toAt) ? e.toAt! : null
+    if (fa !== null) r.ap = sidePoint(a, sa, fa, s)
+    else (groups[e.from + sa] ||= []).push([r, 'a'])
+    if (tb !== null) r.bp = sidePoint(b, sb, tb, s)
+    else (groups[e.to + sb] ||= []).push([r, 'b'])
     inDeg[e.to] = (inDeg[e.to] || 0) + 1
     outDeg[e.from] = (outDeg[e.from] || 0) + 1
   })
@@ -110,6 +149,7 @@ export function cardRoutes(nodes: BoardNode[], edges: BoardEdge[], s: Size): Rou
     const side = g[0][1] === 'a' ? g[0][0].sa : g[0][0].sb, vert = side === 'l' || side === 'r'
     const other = ([r, end]: [R, 'a' | 'b']) => (end === 'a' ? r.b : r.a)
     g.sort((p, q) => (vert ? other(p).y - other(q).y : other(p).x - other(q).x))
+    const own = g[0][1] === 'a' ? g[0][0].a : g[0][0].b, { w: W, h: H } = sizeOf(own, s)
     const span = (vert ? H : W) * 0.56, step = g.length > 1 ? span / (g.length - 1) : 0
     g.forEach(([r, end], k) => {
       const off = g.length > 1 ? -span / 2 + k * step : 0, n = end === 'a' ? r.a : r.b
@@ -122,18 +162,110 @@ export function cardRoutes(nodes: BoardNode[], edges: BoardEdge[], s: Size): Rou
   return list.map((r) => {
     const [x1, y1] = r.ap!, din = DIR[r.sb]
     const x2 = r.bp![0] + din[0] * 3, y2 = r.bp![1] + din[1] * 3 // the arrow tip stops just off the card
-    let pts: Pt[]
-    if (r.sa === 'l' || r.sa === 'r') {
+    let pts: Pt[], mid: BendHandle
+    if (r.e.fromSide || r.e.toSide) {
+      // the student picked a side: any pair of sides can meet, so route it the general way
+      ;({ pts, mid } = freeRoute([x1, y1], DIR[r.sa], [x2, y2], din, r.e.bend))
+    } else if (r.sa === 'l' || r.sa === 'r') {
       const dir = Math.sign(x2 - x1) || 1, ind = inDeg[r.e.to], outd = outDeg[r.e.from]
       const room = Math.abs(x2 - x1), near = Math.min(34, room / 2)
-      const mx = ind > 1 && ind >= outd ? x2 - dir * near : outd > 1 ? x1 + dir * near : (x1 + x2) / 2
+      const auto = ind > 1 && ind >= outd ? x2 - dir * near : outd > 1 ? x1 + dir * near : (x1 + x2) / 2
+      const { at: mx, min, max } = bendAt(auto, x1, x2, r.e.bend)
       pts = [[x1, y1], [mx, y1], [mx, y2], [x2, y2]]
+      mid = { x: mx, y: (y1 + y2) / 2, axis: 'x', auto, min, max, len: Math.abs(y2 - y1) }
     } else {
-      const my = (y1 + y2) / 2
+      const auto = (y1 + y2) / 2
+      const { at: my, min, max } = bendAt(auto, y1, y2, r.e.bend)
       pts = [[x1, y1], [x1, my], [x2, my], [x2, y2]]
+      mid = { x: (x1 + x2) / 2, y: my, axis: 'y', auto, min, max, len: Math.abs(x2 - x1) }
     }
-    return { e: r.e, i: r.i, pts, dir: din }
+    return { e: r.e, i: r.i, pts, dir: din, mid }
   })
+}
+
+/** How far an arrow goes straight out of a card before it turns (general routes). */
+const STUB = 24
+/** How far a U-turn or a detour can be dragged out. */
+const REACH = 400
+const flip = (p: Pt): Pt => [p[1], p[0]]
+
+/**
+ * A right-angle route between any two sides (the student picked at least one). `p1` = the port, `nA` = the way out
+ * of the source side; `tip` = the arrow tip, `nB` = the way out of the target side (the arrow enters against it).
+ */
+export function freeRoute(p1: Pt, nA: Pt, tip: Pt, nB: Pt, bend = 0): { pts: Pt[]; mid: BendHandle } {
+  const hA = nA[0] !== 0, hB = nB[0] !== 0
+  if (hA && hB) return sameAxis(p1, nA, tip, nB, bend)
+  if (!hA && !hB) {
+    // the same thing turned on its side: solve it as left/right, then swap x and y back
+    const r = sameAxis(flip(p1), flip(nA), flip(tip), flip(nB), bend)
+    return { pts: r.pts.map(flip), mid: { ...r.mid, x: r.mid.y, y: r.mid.x, axis: r.mid.axis === 'x' ? 'y' : 'x' } }
+  }
+  // one side faces left/right, the other up/down
+  const [x1, y1] = p1, [x2, y2] = tip
+  const corner: Pt = hA ? [x2, y1] : [x1, y2]
+  const ok = hA ? (x2 - x1) * nA[0] > 0 && (y1 - y2) * nB[1] > 0 : (y2 - y1) * nA[1] > 0 && (x1 - x2) * nB[0] > 0
+  const flat = { x: corner[0], y: corner[1], axis: 'x' as const, auto: 0, min: 0, max: 0, len: 0 }
+  // an L when the corner lies outside both cards; else out, across, and in through a stub
+  if (ok) return { pts: [p1, corner, tip], mid: flat }
+  const a1: Pt = [x1 + nA[0] * STUB, y1 + nA[1] * STUB], b1: Pt = [x2 + nB[0] * STUB, y2 + nB[1] * STUB]
+  const turn: Pt = hA ? [a1[0], b1[1]] : [b1[0], a1[1]]
+  return { pts: [p1, a1, turn, b1, tip], mid: flat }
+}
+
+/** Both sides face left/right: facing each other (Z), the same way (U), or away from each other (S). */
+function sameAxis(p1: Pt, nA: Pt, tip: Pt, nB: Pt, bend: number): { pts: Pt[]; mid: BendHandle } {
+  const [x1, y1] = p1, [x2, y2] = tip, da = nA[0]
+  if (da === -nB[0] && (x2 - x1) * da > 0) {
+    // facing each other with room between: the board's usual Z, its middle piece slides left/right
+    const auto = (x1 + x2) / 2, { at, min, max } = bendAt(auto, x1, x2, bend)
+    return { pts: [p1, [at, y1], [at, y2], tip], mid: { x: at, y: (y1 + y2) / 2, axis: 'x', auto, min, max, len: Math.abs(y2 - y1) } }
+  }
+  if (da === nB[0]) {
+    // both the same way: a U that goes out past the further card; it can be dragged further out, not in
+    const auto = da > 0 ? Math.max(x1, x2) + STUB : Math.min(x1, x2) - STUB
+    const min = da > 0 ? auto : auto - REACH, max = da > 0 ? auto + REACH : auto
+    const at = clamp(auto + (Number.isFinite(bend) ? bend : 0), min, max)
+    return { pts: [p1, [at, y1], [at, y2], tip], mid: { x: at, y: (y1 + y2) / 2, axis: 'x', auto, min, max, len: Math.abs(y2 - y1) } }
+  }
+  // away from each other (or no room): out of each side, then across between them; the cross piece slides up/down
+  const a1: Pt = [x1 + da * STUB, y1], b1: Pt = [x2 + nB[0] * STUB, y2]
+  const auto = (y1 + y2) / 2, at = clamp(auto + (Number.isFinite(bend) ? bend : 0), auto - REACH, auto + REACH)
+  return {
+    pts: [p1, a1, [a1[0], at], [b1[0], at], b1, tip],
+    mid: { x: (a1[0] + b1[0]) / 2, y: at, axis: 'y', auto, min: auto - REACH, max: auto + REACH, len: Math.abs(b1[0] - a1[0]) },
+  }
+}
+
+const sideAtOk = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1
+/** An end can't sit right in a rounded corner: it stays this far (as a share of the side) from each end. */
+export const SIDE_EDGE = 0.08
+
+/** The point `at` (0..1, from the left / top end) along a card's side. */
+export function sidePoint(n: { x: number; y: number; w?: number; h?: number }, side: Side, at: number, s: Size): Pt {
+  const z = sizeOf(n, s), t = clamp(at, SIDE_EDGE, 1 - SIDE_EDGE)
+  return side === 'l' ? [n.x, n.y + t * z.h] : side === 'r' ? [n.x + z.w, n.y + t * z.h]
+    : side === 't' ? [n.x + t * z.w, n.y] : [n.x + t * z.w, n.y + z.h]
+}
+/** Where a point falls along a card's side (0..1), kept off the corners. Near the middle it snaps to the middle. */
+export function sideAt(n: { x: number; y: number; w?: number; h?: number }, side: Side, p: { x: number; y: number }, s: Size): number {
+  const z = sizeOf(n, s)
+  const t = side === 'l' || side === 'r' ? (p.y - n.y) / z.h : (p.x - n.x) / z.w
+  const at = clamp(t, SIDE_EDGE, 1 - SIDE_EDGE)
+  return Math.abs(at - 0.5) < 0.04 ? 0.5 : Math.round(at * 1000) / 1000
+}
+
+/** Which side of a card a point is nearest to (the card's own shape counts: a wide card has wide top and bottom). */
+export function nearestSide(n: { x: number; y: number; w?: number; h?: number }, p: { x: number; y: number }, s: Size): Side {
+  const z = sizeOf(n, s), c = center(n, s)
+  const dx = (p.x - c.x) / (z.w / 2), dy = (p.y - c.y) / (z.h / 2)
+  return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'r' : 'l') : dy >= 0 ? 'b' : 't'
+}
+/** The middle of a card's side (where the side targets sit while an arrow end is dragged). */
+export function sideMid(n: { x: number; y: number; w?: number; h?: number }, side: Side, s: Size): { x: number; y: number } {
+  const z = sizeOf(n, s)
+  return side === 'l' ? { x: n.x, y: n.y + z.h / 2 } : side === 'r' ? { x: n.x + z.w, y: n.y + z.h / 2 }
+    : side === 't' ? { x: n.x + z.w / 2, y: n.y } : { x: n.x + z.w / 2, y: n.y + z.h }
 }
 
 /** SVG path through right-angle points, each corner rounded (radius up to 12). */
@@ -149,21 +281,21 @@ export function orthoPath(pts: Pt[]): string {
   return d + 'L' + last[0] + ' ' + last[1]
 }
 
-export interface EdgePaths { key: string; i: number; from: string; to: string; hit: string; line: string; head?: string }
+export interface EdgePaths { key: string; i: number; from: string; to: string; hit: string; line: string; head?: string; mid?: BendHandle }
 
 /** The SVG paths for every edge: hit area, visible line and (card mode) the arrow head. Also returns the routes. */
 export function edgePaths(nodes: BoardNode[], edges: BoardEdge[], s: Size, cards: boolean): { paths: EdgePaths[]; routes: Record<string, Pt[]> } {
   const routes: Record<string, Pt[]> = {}
   const paths: EdgePaths[] = []
   if (cards) {
-    cardRoutes(nodes, edges, s).forEach(({ e, i, pts, dir }) => {
+    cardRoutes(nodes, edges, s).forEach(({ e, i, pts, dir, mid }) => {
       routes[e.from + '>' + e.to] = pts
       const [x, y] = pts[pts.length - 1], ux = -dir[0], uy = -dir[1], L = 9, Wd = 5
       const bx = x - ux * L, by = y - uy * L
       const head = 'M' + x + ' ' + y + 'L' + (bx - uy * Wd) + ' ' + (by + ux * Wd) + 'L' + (bx + uy * Wd) + ' ' + (by - ux * Wd) + 'Z'
       // the line stops at the arrow's base so its end doesn't poke through the tip
       const line = pts.slice(0, -1).concat([[bx + ux * 1, by + uy * 1]])
-      paths.push({ key: i + ':' + e.from + '>' + e.to, i, from: e.from, to: e.to, hit: orthoPath(pts), line: orthoPath(line), head })
+      paths.push({ key: i + ':' + e.from + '>' + e.to, i, from: e.from, to: e.to, hit: orthoPath(pts), line: orthoPath(line), head, mid })
     })
     return { paths, routes }
   }

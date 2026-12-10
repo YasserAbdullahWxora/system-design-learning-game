@@ -17,7 +17,10 @@ import type { Analysis, TrafficType } from '@/core'
 import { clamp } from './geometry'
 import { sfx } from './legacyHelpers'
 import { registry } from './registry'
-import type { BoardNode } from './types'
+import type { BoardEdge, BoardNode } from './types'
+
+/** Who waits for a 3rd-party API it is linked to, on every request it handles (core/engine.ts CALLS_EXTERNAL). */
+const CALLS_EXTERNAL = new Set(['app', 'worker'])
 
 /** The CSS token each request kind is drawn in (the dock's legend reads the same map). */
 export const TRAFFIC_COLOR_VAR: Record<TrafficType, string> = { read: '--primary', write: '--accent', static: '--muted-foreground', upload: '--success' }
@@ -39,6 +42,7 @@ const TAU = Math.PI * 2
 /** What the animation reads from the board. */
 export interface TrafficHost {
   nodes: BoardNode[]
+  edges: BoardEdge[]
   cards: boolean
   routes: Record<string, Pt[]>
   pan: { x: number; y: number }
@@ -53,6 +57,8 @@ interface Path { pts: Pt[]; segs: number[]; len: number }
 interface Dot {
   type: TrafficType
   async: boolean
+  /** a call out to a 3rd-party API, beside the request (it ends there); `fails` = the API didn't answer it */
+  side?: 'ok' | 'fails'
   from: { x: number; y: number }
   to: { x: number; y: number }
   toId: string
@@ -67,7 +73,7 @@ interface Dot {
   jit: { x: number; y: number }
 }
 interface Ring { x: number; y: number; color: string; life: number; max: number; r: number; w: number }
-interface Request { type: TrafficType; parent: string | null; async: boolean }
+interface Request { type: TrafficType; parent: string | null; async: boolean; side?: 'ok' | 'fails' }
 
 function readColors(): Colors {
   const cs = getComputedStyle(document.documentElement)
@@ -208,11 +214,31 @@ export class LiveTraffic {
     if (!an || !n) return
     const c = h.center(n)
     const col = this.cols()
+    // a 3rd-party call reached the API: it ends here (the request itself went on, or failed, at the caller)
+    if (d.side) {
+      if (d.side === 'fails') this.burst(c.x, c.y, col.fail, 6)
+      else this.burst(c.x, c.y, col[d.type], 3)
+      return
+    }
     if (!d.async && Math.random() > (an.nsurv[id] == null ? 1 : an.nsurv[id])) {
       this.burst(c.x, c.y, col.fail, 6)
       this.stats.failed++
       if (Math.random() < 0.15) sfx('drip')
       return
+    }
+    // an App / Worker calls every 3rd-party API it is linked to on each request (core/engine.ts): a dot goes out to
+    // each; when one doesn't answer, the request fails here
+    if (d.type !== 'static' && CALLS_EXTERNAL.has(this.baseOf(n))) {
+      let lost = false
+      for (const x of this.externalsOf(id)) {
+        const fails = Math.random() > (an.nsurv[x] == null ? 1 : an.nsurv[x])
+        this.send({ ...d, side: fails ? 'fails' : 'ok' }, id, x)
+        if (fails) lost = true
+      }
+      if (lost) {
+        if (!d.async) { this.stats.failed++; if (Math.random() < 0.15) sfx('drip') }
+        return
+      }
     }
     const acts = an.resolve(n, d.type, d.parent)
     let r = Math.random(), s = 0, a = acts[acts.length - 1]
@@ -231,13 +257,37 @@ export class LiveTraffic {
       if (a.async && !d.async) a.async.forEach((wid) => this.arrive({ type: a.asyncType || 'upload', parent: id, async: true }, wid))
       return
     }
-    const to = h.nodeById(a.to)
-    if (!to) return
+    this.send(d, id, a.to)
+  }
+
+  /** The base type a component behaves like (a custom component follows its `base`). */
+  private baseOf(n: BoardNode) {
+    return registry.comp[n.type]?.base || n.type
+  }
+
+  /** The 3rd-party APIs a component is linked to (simulated ones only: not «رسم بس», not down for good). */
+  private externalsOf(id: string): string[] {
+    const out: string[] = []
+    for (const e of this.host.edges) {
+      if (e.from !== id) continue
+      const t = this.host.nodeById(e.to)
+      if (t && !t.visualOnly && this.baseOf(t) === 'thirdparty') out.push(t.id)
+    }
+    return out
+  }
+
+  /** Put a dot on the arrow `id` → `toId`: it rides the drawn route and arrives at `toId`. */
+  private send(d: Request, id: string, toId: string) {
+    const an = this.an!
+    const h = this.host
+    const n = h.nodeById(id), to = h.nodeById(toId)
+    if (!n || !to) return
+    const c = h.center(n)
     const u = an.util[id] || 0
     const wait = u > 1.02 && n.type !== 'client' ? Math.min(1.4, (u - 1) * 1.2) * Math.random() : 0
     const cb = h.center(to)
     // card mode: ride the drawn route (port to arrow tip) instead of a straight line between centers
-    const pts = h.cards ? h.routes[id + '>' + a.to] : undefined
+    const pts = h.cards ? h.routes[id + '>' + toId] : undefined
     let path: Path | null = null, dist = Math.hypot(cb.x - c.x, cb.y - c.y)
     if (pts) {
       const segs: number[] = []
@@ -251,7 +301,7 @@ export class LiveTraffic {
       dist = len
     }
     this.dots.push({
-      type: d.type, async: d.async, from: c, to: cb, toId: a.to, parentId: id, t: 0, path, k: 0, before: 0,
+      type: d.type, async: d.async, side: d.side, from: c, to: cb, toId, parentId: id, t: 0, path, k: 0, before: 0,
       speed: (220 + Math.random() * 60) / Math.max(40, dist), wait, jit: { x: (Math.random() - 0.5) * 30, y: (Math.random() - 0.5) * 30 },
     })
   }
@@ -355,7 +405,7 @@ export class LiveTraffic {
       } else {
         d.t += d.speed * dt
         if (d.t >= 1) {
-          if (this.an) this.arrive({ type: d.type, parent: d.parentId, async: d.async }, d.toId)
+          if (this.an) this.arrive({ type: d.type, parent: d.parentId, async: d.async, side: d.side }, d.toId)
           continue
         }
       }

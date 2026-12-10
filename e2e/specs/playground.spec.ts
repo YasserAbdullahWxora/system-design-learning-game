@@ -123,6 +123,33 @@ test.describe('Playground: simulation', () => {
     await expect(pg.verdict.locator('.pg-verdict')).toHaveClass(/good/);
   });
 
+  test('React: the «تقدير» tab estimates the size from users, compares it with the board, and can set the load', async ({ pg, page }) => {
+    test.skip(target.name !== 'react', 'the estimator is React only');
+    await pg.loadUseCase('blog');
+    await page.getByTestId('pg-tab-estimate').click();
+    const est = page.getByTestId('pg-estimator');
+    await expect(est).toBeVisible();
+    // 1M users × 10 pages, x3 peak, nothing else → 116/s, 347/s at the peak
+    await page.getByTestId('est-dau').fill('1000000');
+    await page.getByTestId('est-readsPerUser').fill('10');
+    await page.getByTestId('est-writesPerUser').fill('0');
+    await page.getByTestId('est-uploadsPerUser').fill('0');
+    await page.getByTestId('est-peak').fill('3');
+    await expect(est.getByTestId('est-qps')).toContainText('116');
+    await expect(est.getByTestId('est-qps')).toContainText('347');
+    // the App Server row says how many are needed and how many the board has (the blog has 1)
+    const app = est.locator('[data-testid="est-row"][data-type="app"]');
+    await expect(app).toContainText('عندك');
+    await expect(app).toHaveClass(/miss/);
+    // a preset fills the numbers; applying sets the board's load
+    await est.locator('[data-testid="est-preset"][data-id="social"]').click();
+    await page.getByTestId('est-apply').click();
+    await expect(pg.toasts.last()).toContainText('الحمل بقى');
+    // 300K users × 30 pages ÷ 86,400 ≈ 104 reads/s, and the preset's x3 peak
+    await expect.poll(async () => (await pg.savedBoard())?.spike).toBe(3);
+    expect(Math.round((await pg.savedBoard()).traffic.read)).toBe(104);
+  });
+
   test('more traffic makes a single server choke', async ({ pg }) => {
     test.skip(target.name === 'react', 'React has no load controls in the Playground any more');
     await pg.loadUseCase('blog');

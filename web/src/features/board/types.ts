@@ -30,11 +30,32 @@ export interface BoardNode {
   x: number
   y: number
   label?: string
+  /** the card's own size when the student resized it (Playground cards); missing = the default card */
+  w?: number
+  h?: number
   /** «رسم بس» (R4): drawn on the board, left out of the simulation */
   visualOnly?: boolean
 }
-/** An arrow. `kind` / `protocol` / `auto: false` only when the student chose (core/edges.ts). */
-export interface BoardEdge { from: string; to: string; kind?: 'sync' | 'async' | 'replication'; protocol?: string; auto?: boolean }
+/**
+ * An arrow. `kind` / `protocol` / `auto: false` only when the student chose (core/edges.ts). `bend` (card mode):
+ * how far the student dragged the arrow's middle piece from where the board puts it (px); missing = not moved.
+ */
+export interface BoardEdge {
+  from: string
+  to: string
+  kind?: 'sync' | 'async' | 'replication'
+  protocol?: string
+  auto?: boolean
+  bend?: number
+  /** the side of the card the arrow leaves from / arrives at, when the student picked one (missing = the board decides) */
+  fromSide?: EdgeSide
+  toSide?: EdgeSide
+  /** where along that side (0 = its start: left or top, 1 = its end) the student put the end; missing = the board spreads it */
+  fromAt?: number
+  toAt?: number
+}
+/** A card's side: left, right, top, bottom. */
+export type EdgeSide = 'l' | 'r' | 't' | 'b'
 /** A note (text) or, with kind 'rect', a frame. */
 export interface Sticky { id: string; kind?: 'rect'; x: number; y: number; w?: number; h?: number; text: string }
 /** A read-only label placed on the board by a level (not editable). */

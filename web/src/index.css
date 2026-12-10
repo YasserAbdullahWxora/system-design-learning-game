@@ -21,9 +21,33 @@
 .srect .rz.sw { bottom: -10px; left: -10px; cursor: nesw-resize; }
 .srect .rz:hover::after, .srect.sel .rz::after { opacity: 1; }
 .board.multi .srect .rz, .board.t-eraser .srect .rz { display: none; }
+/* a card's sides and corners resize it (Playground cards): invisible strips with a resize cursor, corner squares when selected */
+.board.cards .node .nrz { position: absolute; z-index: 3; }
+.board.cards .node .nrz.e { top: 10px; bottom: 10px; right: -6px; width: 10px; cursor: ew-resize; }
+.board.cards .node .nrz.w { top: 10px; bottom: 10px; left: -6px; width: 10px; cursor: ew-resize; }
+.board.cards .node .nrz.n { left: 10px; right: 10px; top: -6px; height: 10px; cursor: ns-resize; }
+.board.cards .node .nrz.s { left: 10px; right: 10px; bottom: -8px; height: 10px; cursor: ns-resize; }
+.board.cards .node .nrz.nw, .board.cards .node .nrz.ne, .board.cards .node .nrz.sw, .board.cards .node .nrz.se { width: 14px; height: 14px; }
+.board.cards .node .nrz.nw { top: -8px; left: -8px; cursor: nwse-resize; }
+.board.cards .node .nrz.se { bottom: -8px; right: -8px; cursor: nwse-resize; }
+.board.cards .node .nrz.ne { top: -8px; right: -8px; cursor: nesw-resize; }
+.board.cards .node .nrz.sw { bottom: -8px; left: -8px; cursor: nesw-resize; }
+.board.cards .node .nrz:is(.nw, .ne, .sw, .se)::after { content: ''; position: absolute; inset: 2px; background: hsl(var(--card)); border: 2px solid #000; border-radius: 2px; opacity: 0; transition: opacity .12s; }
+.board.cards .node.sel .nrz::after { opacity: 1; }
+.board.cards .node.sel .nrz.se { display: none; } /* the delete button sits on that corner when selected */
+.board.running .node .nrz, .board.multi .node .nrz, .board.t-eraser .node .nrz, .board.linking .node .nrz { display: none; }
+/* a resized card shows the whole name: it wraps onto more lines instead of being cut with … */
+.board.cards .node.sized .nl { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
 /* the edges layer covers the whole board: only the arrows' hit strokes catch the mouse (.edge-hit sets its own
    pointer-events), so a frame's border and corners under it can still be grabbed */
 .board svg.edges { pointer-events: none; }
+/* an arrow's middle handle (Playground): shows on hover, drag it to slide the middle piece, double-click resets */
+.board.cards .edge-bend { fill: hsl(var(--card)); stroke: hsl(var(--foreground)); stroke-width: 1.5; pointer-events: all; opacity: 0; transition: opacity .12s, fill .12s; }
+.board.cards .edge-bend.ax-x { cursor: ew-resize; }
+.board.cards .edge-bend.ax-y { cursor: ns-resize; }
+.board.cards .edge:hover .edge-bend, .board.cards .edge-bend.on { opacity: 1; }
+.board.cards .edge-bend:hover, .board.cards .edge-bend.on { fill: hsl(var(--primary)); }
+.board.linking .edge-bend, .board.panning .edge-bend, .board.hand .edge-bend { display: none; }
 
 /* ---------- cards: live numbers inside (from the Build POC's Live card) ---------- */
 .board.cards .node .txt { flex: 1; }
@@ -53,13 +77,43 @@
 
 /* ---------- arrow labels (R2): faded when the system picked it, solid when it is a decision or a choice ---------- */
 /* the arrow's word sits above the line (beside it when the line is vertical), so the line stays clear */
-.board .elab { position: absolute; z-index: 2; transform: translate(-50%, calc(-100% - 4px)); padding: .05rem .35rem; border: 0; border-radius: 5px; background: hsl(var(--background) / .85); color: hsl(var(--foreground)); font-family: var(--font-mono); font-size: .68rem; font-weight: 700; line-height: 1.4; white-space: nowrap; direction: ltr; cursor: pointer; pointer-events: auto; }
+/* the connection's word: a rounded pill with a dot for its kind (sync ink, async green, replication violet), so it
+   never reads like a frame's square title. Drawn above the cards (z-index over .node) so a busy board can't hide it. */
+.board .elab { position: absolute; z-index: 4; transform: translate(-50%, calc(-100% - 4px)); display: inline-flex; align-items: center; gap: .3rem; padding: .08rem .5rem .08rem .4rem; border: 1px solid hsl(var(--foreground) / .22); border-radius: 999px; background: hsl(var(--card)); color: hsl(var(--foreground)); box-shadow: 0 1px 3px hsl(var(--foreground) / .14); font-family: var(--font-mono); font-size: .64rem; font-weight: 700; line-height: 1.35; letter-spacing: .01em; white-space: nowrap; direction: ltr; cursor: pointer; pointer-events: auto; transition: opacity .12s, box-shadow .12s; }
+.board .elab::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--k, hsl(var(--foreground))); }
+.board .elab.k-sync { --k: hsl(var(--foreground)); }
+.board .elab.k-async { --k: #4d9a1f; }
+.board .elab.k-replication { --k: #7a5cf0; }
 .board .elab.v { transform: translate(6px, -50%); }
-.board .elab.auto { opacity: .78; }
-.board .elab.auto:hover { opacity: 1; }
-.board .elab.chosen { border: 1.5px solid #000; background: hsl(var(--card)); font-weight: 800; box-shadow: 0 2px 0 #000; }
-.board .elab.sel { opacity: 1; outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
+.board .elab.auto { color: hsl(var(--foreground) / .72); }
+.board .elab.auto:hover { color: hsl(var(--foreground)); }
+.board .elab.chosen { border: 1.5px solid var(--k, hsl(var(--foreground))); font-weight: 800; }
+.board .elab:hover { box-shadow: 0 2px 6px hsl(var(--foreground) / .22); z-index: 6; }
+.board .elab.sel { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; z-index: 6; }
 .board.running .elab { pointer-events: none; }
+/* a hovered component or arrow: the other words step back with the other arrows */
+.board.cards.focus .elab:not(.hl) { opacity: .2; }
+/* the Playground selects an arrow on click (it doesn't delete it), so the line under the pointer goes blue, not red */
+.board.cards.inspect .edge-hit:hover + .edge-line { stroke: hsl(var(--primary)); stroke-width: 3; }
+.board.cards.inspect .edge-hit:hover ~ .edge-head { fill: hsl(var(--primary)); }
+.board.cards.inspect.t-eraser .edge-hit:hover + .edge-line { stroke: hsl(var(--destructive)); }
+.board.cards.inspect.t-eraser .edge-hit:hover ~ .edge-head { fill: hsl(var(--destructive)); }
+/* the selected arrow (Playground: a click on the line selects it) */
+.board.cards .edge.sel .edge-line { stroke: hsl(var(--primary)); stroke-width: 3; }
+.board.cards .edge.sel .edge-head { fill: hsl(var(--primary)); }
+/* its two ends: drag one around the card to move it to another side; a filled end is one the student pinned */
+.board .eend { position: absolute; z-index: 7; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid hsl(var(--primary)); border-radius: 50%; background: hsl(var(--card)); box-shadow: 0 0 0 2px hsl(var(--card)); cursor: grab; pointer-events: auto; }
+.board .eend:hover { transform: scale(1.2); }
+.board .eend.pinned { background: hsl(var(--primary)); }
+.board .eend.dragging { cursor: grabbing; }
+.board .eside { position: absolute; z-index: 6; border-radius: 3px; background: hsl(var(--primary) / .25); pointer-events: none; transition: background .1s; }
+.board .eside.v { margin-left: -2px; border-left: 4px solid transparent; }
+.board .eside.h { margin-top: -2px; border-top: 4px solid transparent; }
+.board .eside.on.v { border-left-color: hsl(var(--primary)); }
+.board .eside.on.h { border-top-color: hsl(var(--primary)); }
+.board .eside:not(.on) { background: none; }
+.board .eside.v:not(.on) { border-left: 2px dashed hsl(var(--primary) / .45); margin-left: -1px; }
+.board .eside.h:not(.on) { border-top: 2px dashed hsl(var(--primary) / .45); margin-top: -1px; }
 .board.tidying .elab { opacity: 0; }
 
 /* ---------- arrow inspector ---------- */
@@ -94,6 +148,19 @@
 .nbar button:hover { background: hsl(var(--muted)); }
 .nbar button.on { background: hsl(var(--accent)); color: #0d0d0d; }
 .board.tidying .nbar, .board.panning .nbar { display: none; }
+.nbar .nb-name { width: 150px; padding: .15rem .45rem; border: 1.5px solid #000; border-radius: 6px; background: hsl(var(--background)); color: inherit; font: inherit; font-size: .78rem; font-weight: 800; }
+.nbar .nb-name:focus { outline: 2px solid hsl(var(--accent)); outline-offset: 1px; }
+
+/* ---------- the connect picker: choose the connection type before the arrow is added ---------- */
+.cpick { width: 300px; }
+.cpick .cp-opts { display: grid; gap: .35rem; }
+.cpick .cp-opt { display: grid; gap: .1rem; padding: .35rem .5rem; border: 2px solid #000; border-radius: 8px; background: hsl(var(--card)); color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.cpick .cp-opt:hover, .cpick .cp-opt:focus-visible { background: hsl(var(--accent) / .45); outline: none; box-shadow: 0 2px 0 #000; }
+.cpick .cp-top { display: flex; align-items: center; gap: .4rem; direction: ltr; }
+.cpick .cp-top b { font-size: .8rem; font-weight: 900; }
+.cpick .cp-top kbd { display: grid; place-items: center; width: 18px; height: 18px; border: 1.5px solid #000; border-radius: 4px; font-family: var(--font-mono); font-size: .62rem; font-weight: 800; }
+.cpick .cp-top .ei-kind { margin-inline-start: auto; }
+.cpick .cp-hint { color: hsl(var(--muted-foreground)); font-size: .74rem; line-height: 1.45; }
 /* a frame says what is inside it */
 .srect .owns { position: absolute; bottom: 4px; left: 6px; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .66rem; font-weight: 700; color: hsl(var(--muted-foreground)); pointer-events: none; direction: ltr; }
 .srect .owns b { font-family: var(--font-mono); font-weight: 800; color: hsl(var(--foreground) / .75); margin-inline-end: .2rem; }
@@ -223,3 +290,49 @@
 .pg-run .req.miss .req-v { color: hsl(0 70% 42%); }
 .uc-more .uc-req-h { display: block; margin-top: .5rem; font-size: .82rem; }
 .uc-more .uc-reqs li::marker { content: '◎ '; }
+
+/* ---------- «تقدير»: back-of-the-envelope calculator in the drawer (core/estimate.ts) ---------- */
+.est { display: flex; flex-direction: column; gap: .7rem; padding-bottom: .4rem; }
+.est .lib-sub { margin: 0; line-height: 1.6; }
+.est-presets { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; font-size: .78rem; font-weight: 700; color: hsl(var(--muted-foreground)); }
+.est-chip { border: 1.5px solid #000; border-radius: 20px; background: hsl(var(--card)); color: hsl(var(--foreground)); padding: .15rem .6rem; font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; }
+.est-chip:hover { background: hsl(var(--accent) / .5); }
+.est-fields { display: grid; gap: .45rem; }
+.est-f { display: grid; grid-template-columns: 1fr 96px auto; align-items: center; column-gap: .45rem; font-size: .82rem; font-weight: 700; }
+.est-f input { width: 100%; box-sizing: border-box; border: 2px solid #000; border-radius: 8px; padding: .3rem .45rem; font-family: var(--font-en); font-size: .9rem; font-weight: 700; background: hsl(var(--card)); color: inherit; direction: ltr; text-align: right; }
+.est-f input:focus { outline: 2px solid hsl(var(--primary)); outline-offset: 1px; }
+.est-f i { font-style: normal; font-weight: 800; color: hsl(var(--muted-foreground)); }
+.est-f small { grid-column: 1 / -1; font-size: .72rem; font-weight: 600; color: hsl(var(--muted-foreground)); }
+.est-more { display: flex; align-items: center; gap: .4rem; border: 0; background: none; color: hsl(var(--primary)); padding: 0; font: inherit; font-size: .8rem; font-weight: 800; cursor: pointer; text-align: start; }
+.est-more .chev { transform: rotate(90deg); transition: transform .15s; }
+.est-more[aria-expanded="true"] .chev { transform: rotate(-90deg); }
+.est-sec { border-top: 1px solid hsl(var(--foreground) / .12); padding-top: .6rem; }
+.est-sec h5 { margin: 0 0 .45rem; font-size: .88rem; font-weight: 800; }
+.est-sec h5 small { font-size: .74rem; font-weight: 600; color: hsl(var(--muted-foreground)); }
+.est-big { display: grid; grid-template-columns: 1fr 1fr; }
+.est-big > div + div { border-inline-start: 1px solid hsl(var(--foreground) / .12); padding-inline-start: .8rem; }
+.est-big b { display: block; direction: ltr; text-align: right; font-family: var(--font-en); font-size: 1.5rem; line-height: 1.15; }
+.est-big small { font-size: .74rem; font-weight: 700; color: hsl(var(--muted-foreground)); }
+.est-kinds, .est-note { margin: .45rem 0 0; font-size: .78rem; font-weight: 600; line-height: 1.6; color: hsl(var(--muted-foreground)); }
+.est-kinds b { color: hsl(var(--foreground)); }
+.est-formula { margin: .35rem 0 0; font-size: .72rem; color: hsl(var(--muted-foreground)); background: hsl(var(--muted) / .6); border-radius: 6px; padding: .25rem .45rem; text-align: left; }
+.est-dl { display: grid; grid-template-columns: 1fr auto; gap: .3rem .6rem; margin: 0; font-size: .8rem; }
+.est-dl dt { font-weight: 600; color: hsl(var(--muted-foreground)); }
+.est-dl dt small { font-size: .7rem; }
+.est-dl dd { margin: 0; font-family: var(--font-en); font-weight: 700; direction: ltr; text-align: left; }
+.est-rows { display: grid; }
+.est-row { display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; column-gap: .55rem; padding: .45rem 0; }
+.est-row + .est-row { border-top: 1px solid hsl(var(--foreground) / .08); }
+.est-name { font-size: .84rem; font-weight: 800; }
+.est-need { font-family: var(--font-en); font-size: 1.15rem; }
+.est-have { font-size: .74rem; font-weight: 700; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+.est-row.ok .est-have b { color: hsl(142 70% 28%); }
+.est-row.miss .est-have b { color: hsl(0 70% 42%); }
+.est-why { grid-column: 1 / -1; font-size: .72rem; font-weight: 600; line-height: 1.55; color: hsl(var(--muted-foreground)); }
+
+.est-warn { margin: .5rem 0 0; padding: .45rem .55rem; border-radius: 8px; background: hsl(var(--destructive) / .12); color: hsl(0 70% 34%); font-size: .78rem; font-weight: 700; line-height: 1.55; }
+.est-apply { justify-content: center; width: 100%; height: 40px; }
+.est-calc { grid-column: 1 / -1; display: block; margin-top: .15rem; font-size: .7rem; color: hsl(var(--muted-foreground)); text-align: right; unicode-bidi: isolate; }
+
+/* the empty Playground board: one small faded mark instead of a sentence */
+.board .pg-empty-icon { display: grid; place-items: center; width: 64px; height: 64px; border: 2px dashed hsl(var(--foreground) / .25); border-radius: 16px; color: hsl(var(--foreground) / .3); }

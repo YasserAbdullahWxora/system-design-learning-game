@@ -133,8 +133,10 @@ test.describe('Real tool: arrows (R2)', () => {
     await expect(insp).toBeVisible();
     await expect(page.getByTestId('edge-choice')).toHaveCount(0);
     await page.getByTestId('edge-override').click();
-    await page.locator('[data-testid="edge-choice"][data-protocol="gRPC"]').click();
-    await expect(https).toHaveText('gRPC · sync');
+    // only what makes sense for User → App: no Event, no Webhook
+    await expect(page.locator('[data-testid="edge-choice"][data-protocol="Event"]')).toHaveCount(0);
+    await page.locator('[data-testid="edge-choice"][data-protocol="WebSocket"]').click();
+    await expect(https).toHaveText('WebSocket · sync');
     await page.getByTestId('edge-reset').click();
     await expect(https).toHaveText('HTTPS');
     await page.keyboard.press('Escape');
@@ -160,19 +162,92 @@ test.describe('Real tool: arrows (R2)', () => {
     expect(file.edges).toContainEqual(expect.objectContaining({ kind: 'async', protocol: 'Event', auto: false }));
   });
 
-  test('clicking the arrow\'s word opens the inspector; clicking the line itself deletes the arrow', async ({ pg, page }) => {
+  test('connecting opens the picker first: only the types that fit the pair, Esc adds nothing', async ({ pg, page }) => {
+    await pg.open();
+    await pg.addComponent('app');
+    await pg.addComponent('replica');
+    await pg.board.locator('[data-tool="connect"]').first().click();
+    await pg.node('app').click({ force: true });
+    await pg.node('replica').click({ force: true });
+    const picker = page.getByTestId('connect-picker');
+    await expect(picker).toBeVisible();
+    await expect(pg.edges).toHaveCount(0); // nothing is added before a pick
+    // App → Read Replica: sync SQL, never an async Event
+    await expect(picker.locator('[data-protocol="Event"]')).toHaveCount(0);
+    await expect(picker.getByTestId('connect-choice')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(picker).toHaveCount(0);
+    await expect(pg.edges).toHaveCount(0);
+
+    // App → App offers the real choices; the pick is what the arrow says
+    await pg.addComponent('app');
+    await pg.connect(pg.node('app').nth(0), pg.node('app').nth(1), 'gRPC');
+    await expect(page.getByTestId('edge-label')).toHaveText('gRPC · sync');
+  });
+
+  test('a 3rd-party API can be renamed, and the name is saved', async ({ pg, page }) => {
+    await pg.open();
+    await pg.addComponent('thirdparty');
+    await pg.node('thirdparty').click({ force: true });
+    const name = page.getByTestId('node-rename');
+    await name.fill('Stripe');
+    await name.press('Enter');
+    await expect(pg.node('thirdparty')).toContainText('Stripe');
+    await page.reload();
+    await expect(pg.node('thirdparty')).toContainText('Stripe');
+    // other components have no name field
+    await pg.addComponent('app');
+    await pg.node('app').click({ force: true });
+    await expect(page.getByTestId('node-bar')).toBeVisible();
+    await expect(page.getByTestId('node-rename')).toHaveCount(0);
+  });
+
+  test('clicking the arrow\'s word opens the inspector; clicking the line selects it, Delete removes it', async ({ pg, page }) => {
     await pg.open();
     await pg.loadUseCase('blog');
     await page.locator('[data-testid="edge-label"][data-to="a1"]').click();
     await expect(page.getByTestId('edge-inspector')).toBeVisible();
     await expect(pg.edges).toHaveCount(2);
     await page.keyboard.press('Escape');
-    // the line, away from its word
+    // the line, away from its word: selects the arrow (its two ends show), it is not removed
     const line = pg.board.locator('.edge[data-to="d1"] .edge-hit');
     const box = (await line.boundingBox())!;
     await page.mouse.click(box.x + box.width * 0.25, box.y + box.height / 2);
+    await expect(pg.edges).toHaveCount(2);
+    await expect(pg.board.locator('.edge[data-to="d1"]')).toHaveClass(/\bsel\b/);
+    await expect(page.getByTestId('edge-end-from')).toBeVisible();
+    await page.keyboard.press('Delete');
     await expect(pg.edges).toHaveCount(1);
     await expect(page.getByTestId('edge-inspector')).toHaveCount(0);
+  });
+
+  test('an arrow end dragged to another side of its card moves there; double-click puts it back; Ctrl+Z undoes', async ({ pg, page }) => {
+    await pg.open();
+    await pg.loadUseCase('blog');
+    const edge = pg.board.locator('.edge[data-to="d1"]');
+    const before = await edge.locator('.edge-line').getAttribute('d');
+    // App → Database has no word (SQL is obvious): select it by its line
+    const hit = (await edge.locator('.edge-hit').boundingBox())!;
+    await page.mouse.click(hit.x + hit.width * 0.25, hit.y + hit.height / 2);
+    const end = page.getByTestId('edge-end-to');
+    await expect(end).toBeVisible();
+    // drag the arrow's tip to just under the Database card: it now arrives at its bottom
+    const db = (await pg.node('db').boundingBox())!;
+    const e0 = (await end.boundingBox())!;
+    await page.mouse.move(e0.x + e0.width / 2, e0.y + e0.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(db.x + db.width / 2, db.y + db.height + 6, { steps: 6 });
+    await expect(pg.board.locator('.eside.on')).toHaveCount(1);
+    await page.mouse.up();
+    await expect(end).toHaveClass(/pinned/);
+    const bottom = (await end.boundingBox())!;
+    expect(Math.abs(bottom.y + bottom.height / 2 - (db.y + db.height))).toBeLessThan(10);
+    expect(await edge.locator('.edge-line').getAttribute('d')).not.toBe(before);
+    await end.dblclick();
+    await expect(end).not.toHaveClass(/pinned/);
+    expect(await edge.locator('.edge-line').getAttribute('d')).toBe(before);
+    await page.keyboard.press('Control+z');
+    await expect(end).toHaveClass(/pinned/);
   });
 
   test('a Cache → Database arrow says read-through and that cache-aside is the usual way', async ({ pg, page }) => {
@@ -228,12 +303,11 @@ test.describe('Real tool: the Advanced block (R3)', () => {
     }
   });
 
-  test('«شغّل الـ cron دلوقتي» floods what comes after it; «وقّع الـ 3rd party» takes down what waits for it', async ({ pg, page }) => {
+  test('«شغّل الـ cron دلوقتي» floods what comes after it; a 3rd party gets traffic and has no take-down button', async ({ pg, page }) => {
     await pg.open();
     await pg.importFile.setInputFiles({ name: 'adv.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(design)) });
     await expect(pg.nodes).toHaveCount(7);
     const cron = page.getByTestId('pg-run-cron');
-    const drop = page.getByTestId('pg-drop-external');
     await expect(cron).toBeDisabled(); // only while the traffic runs
     await pg.live.click();
 
@@ -243,11 +317,7 @@ test.describe('Real tool: the Advanced block (R3)', () => {
     await expect(pg.node('cron').getByTestId('node-live')).toHaveText('300 req/s');
 
     await expect(pg.node('thirdparty').getByTestId('node-live')).toContainText('req/s');
-    await drop.click();
-    await expect(pg.toasts.last()).toContainText('الـ 3rd-party API وقع');
-    await expect(pg.node('thirdparty').getByTestId('node-live')).toHaveText('واقع');
-    await drop.click();
-    await expect(pg.node('thirdparty').getByTestId('node-live')).toContainText('req/s');
+    await expect(page.getByTestId('pg-drop-external')).toHaveCount(0);
   });
 
   test('a custom component can behave like an Advanced one («بيتصرف زي إيه؟»)', async ({ pg, page }) => {
@@ -312,6 +382,36 @@ test.describe('Real tool: «رسم بس» and frames that say who is inside (R4)
     await expect(pg.node('queue')).not.toHaveAttribute('data-visual', '1');
     await pg.openSim();
     await expect(pg.warnings).toContainText('Queue');
+  });
+
+  test('a card resizes from its side so a long name shows whole; double-click resets, Ctrl+Z undoes', async ({ pg, page }) => {
+    await pg.open();
+    const named = { ...design, nodes: design.nodes.map((n) => (n.id === 'd' ? { ...n, label: 'Cloud SQL Postgres (+ outbox)' } : n)) };
+    await pg.importFile.setInputFiles({ name: 'r4.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(named)) });
+    const db = pg.node('db');
+    const nl = db.locator('.nl');
+    const cut = () => nl.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+    expect(await cut()).toBe(true); // the default card cuts the name with …
+    const w0 = (await db.boundingBox())!.width;
+
+    // drag the right side 200px
+    const h = (await db.locator('.nrz.e').boundingBox())!;
+    await page.mouse.move(h.x + h.width / 2, h.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(h.x + 100, h.y + 4, { steps: 4 });
+    await page.mouse.move(h.x + 200, h.y + 4, { steps: 4 });
+    await page.mouse.up();
+    expect((await db.boundingBox())!.width).toBeGreaterThan(w0 + 120);
+    expect(await cut()).toBe(false);
+    const saved = await pg.savedBoard();
+    expect(saved.nodes.find((n: { id: string }) => n.id === 'd').w).toBeGreaterThan(200);
+    await expect(db).toHaveClass(/sized/);
+
+    // double-click a handle: back to the default card; Ctrl+Z brings the size back
+    await db.locator('.nrz.e').dblclick({ position: { x: 4, y: 3 } });
+    await expect(db).not.toHaveClass(/sized/);
+    await page.keyboard.press('Control+z');
+    await expect(db).toHaveClass(/sized/);
   });
 
   test('a frame says which components are inside it', async ({ pg }) => {

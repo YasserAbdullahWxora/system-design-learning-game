@@ -3,7 +3,8 @@
  * Column 0 = the user(s); every arrow points to a later column. Components no arrow reaches go in a last column.
  * Inside a column a card sits near its parents (then the old top-to-bottom order), centered on the old middle.
  */
-export interface LayoutNode { id: string; type: string; x: number; y: number }
+/** w, h = a resized card's own size (missing = the default card size in TidyOptions). */
+export interface LayoutNode { id: string; type: string; x: number; y: number; w?: number; h?: number }
 export interface LayoutEdge { from: string; to: string }
 
 export interface TidyOptions {
@@ -82,11 +83,18 @@ export function tidyLayout(nodes: LayoutNode[], edges: LayoutEdge[], o: TidyOpti
   const mid = (Math.min(...nodes.map((n) => n.y)) + Math.max(...nodes.map((n) => n.y))) / 2;
   const out: Record<string, { x: number; y: number }> = {};
   // columns are packed in order, so an empty depth leaves no hole
-  [...cols.keys()].sort((a, b) => a - b).forEach((d, ci) => {
+  // a column is as wide as its widest card; its cards stack by their own heights, centered on the middle
+  let x = left;
+  [...cols.keys()].sort((a, b) => a - b).forEach((d) => {
     const list = cols.get(d)!;
+    const hs = list.map((n) => n.h || o.h);
+    const total = hs.reduce((a, b) => a + b, 0) + gapY * (list.length - 1);
+    let y = mid + o.h / 2 - total / 2;
     list.forEach((n, i) => {
-      out[n.id] = { x: snap(left + ci * (o.w + gapX)), y: snap(mid + (i - (list.length - 1) / 2) * (o.h + gapY)) };
+      out[n.id] = { x: snap(x), y: snap(y) };
+      y += hs[i] + gapY;
     });
+    x += Math.max(...list.map((n) => n.w || o.w)) + gapX;
   });
   return out;
 }

@@ -15,19 +15,19 @@ const inside = (px: number, py: number, f: FrameBox) => px >= f.x && px <= f.x +
 /**
  * Which nodes sit inside which frame. A node is inside when its center is; frames inside frames give each node to
  * the smallest one around it (the Order Service frame owns the DB, not the Backend frame around both).
- * The user (client) is never owned. `size` = the size of a node, its top-left corner being (x, y).
+ * The user (client) is never owned. `size` = the default size of a node (a resized one carries its own w, h), its top-left corner being (x, y).
  */
 export function ownership(
   frames: FrameBox[],
-  nodes: { id: string; type?: string; x?: number; y?: number }[],
+  nodes: { id: string; type?: string; x?: number; y?: number; w?: number; h?: number }[],
   size: { w: number; h: number } = NODE_SIZE,
 ): Ownership {
   const own: Ownership = {};
   frames.forEach((f) => (own[f.id] = []));
   for (const n of nodes) {
     if (n.type === 'client') continue;
-    const cx = (n.x || 0) + size.w / 2;
-    const cy = (n.y || 0) + size.h / 2;
+    const cx = (n.x || 0) + (n.w || size.w) / 2;
+    const cy = (n.y || 0) + (n.h || size.h) / 2;
     let best: FrameBox | null = null;
     for (const f of frames) {
       if (f.w > 0 && f.h > 0 && inside(cx, cy, f) && (!best || f.w * f.h < best.w * best.h)) best = f;

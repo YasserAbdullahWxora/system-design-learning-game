@@ -102,13 +102,19 @@ export class PlaygroundPage {
     await m.up();
   }
 
-  /** Connect tool (C): click the source node, then the target node. Returns to the select tool after. */
-  async connect(from: Locator, to: Locator) {
+  /** Connect tool (C): click the source node, then the target node, then (React Playground) pick the connection type
+   *  in the connect picker: `protocol`, or the first (recommended) one. Returns to the select tool after. */
+  async connect(from: Locator, to: Locator, protocol?: string) {
     const before = await this.edges.count();
     await this.board.locator('[data-tool="connect"]').first().click();
     // overloaded nodes shake (CSS animation), so skip the "stable" wait; the click still lands on the node
     await from.click({ force: true });
     await to.click({ force: true });
+    const picker = this.page.getByTestId('connect-picker');
+    if (await picker.isVisible().catch(() => false)) {
+      const choice = protocol ? picker.locator(`[data-testid="connect-choice"][data-protocol="${protocol}"]`) : picker.getByTestId('connect-choice').first();
+      await choice.click();
+    }
     await expect(this.edges).toHaveCount(before + 1);
     await this.page.keyboard.press('Escape');
   }

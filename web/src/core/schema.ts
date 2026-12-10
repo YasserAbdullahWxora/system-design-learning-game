@@ -10,7 +10,7 @@
  */
 import { ALL_COMP, CATS, basesOf } from './data.ts';
 import { EDGE_KINDS, type EdgeKind } from './edgeRules.ts';
-import { edgeInfo } from './edges.ts';
+import { EDGE_SIDES, edgeInfo, isSideAt, type EdgeSide } from './edges.ts';
 import type { ComponentCatalog, CustomComponent } from './types.ts';
 
 export const DESIGN_SCHEMA = 'sd-design';
@@ -22,6 +22,9 @@ export interface DesignNode {
   x: number;
   y: number;
   label?: string;
+  /** The card's size when it was resized on the board (missing = the default card, NODE_SIZE). */
+  w?: number;
+  h?: number;
   /** Drawn on the board but left out of the simulation (R4). */
   visualOnly?: boolean;
 }
@@ -33,6 +36,14 @@ export interface DesignEdge {
   protocol: string;
   /** true = the system picked kind and protocol; false = the student did. */
   auto: boolean;
+  /** How far the arrow's middle piece was dragged from where the board puts it (px, drawing only). */
+  bend?: number;
+  /** The card side the arrow leaves from / arrives at, when the student picked one (drawing only). */
+  fromSide?: EdgeSide;
+  toSide?: EdgeSide;
+  /** Where along that side the end sits (0..1, from its left / top end). */
+  fromAt?: number;
+  toAt?: number;
 }
 
 /** A box around nodes that says who owns them ("Order Service"). */
@@ -54,8 +65,8 @@ export interface Design {
 
 /** The board's shape, as the Playground keeps it and as `sd2:playground` saved it. */
 export interface BoardLike {
-  nodes: { id: string; type: string; x?: number; y?: number; label?: string; visualOnly?: boolean }[];
-  edges: { from: string; to: string; kind?: EdgeKind; protocol?: string; auto?: boolean }[];
+  nodes: { id: string; type: string; x?: number; y?: number; w?: number; h?: number; label?: string; visualOnly?: boolean }[];
+  edges: { from: string; to: string; kind?: EdgeKind; protocol?: string; auto?: boolean; bend?: number; fromSide?: EdgeSide; toSide?: EdgeSide; fromAt?: number; toAt?: number }[];
   stickies?: { id: string; kind?: 'rect'; x: number; y: number; w?: number; h?: number; text: string }[];
 }
 
@@ -75,7 +86,17 @@ const num = (v: unknown, d = 0) => (isNum(v) ? v : d);
 /** Fill in an arrow's kind: a saved choice stays, everything else follows the rule (core/edges.ts decides). */
 function edgeOf(e: BoardLike['edges'][number], types: Map<string, string>, comp: ComponentCatalog): DesignEdge {
   const i = edgeInfo(e, types.get(e.from) || '', types.get(e.to) || '', comp);
-  return { from: e.from, to: e.to, kind: i.kind, protocol: i.protocol, auto: i.auto };
+  const out: DesignEdge = { from: e.from, to: e.to, kind: i.kind, protocol: i.protocol, auto: i.auto };
+  if (isNum(e.bend) && e.bend !== 0) out.bend = e.bend;
+  if (EDGE_SIDES.includes(e.fromSide as EdgeSide)) {
+    out.fromSide = e.fromSide;
+    if (isSideAt(e.fromAt)) out.fromAt = e.fromAt;
+  }
+  if (EDGE_SIDES.includes(e.toSide as EdgeSide)) {
+    out.toSide = e.toSide;
+    if (isSideAt(e.toAt)) out.toAt = e.toAt;
+  }
+  return out;
 }
 
 /**
@@ -90,6 +111,8 @@ export function fromBoard(board: BoardLike, comp: ComponentCatalog = ALL_COMP, c
     types.set(n.id, n.type);
     const node: DesignNode = { id: n.id, type: n.type, x: num(n.x), y: num(n.y) };
     if (n.label) node.label = n.label;
+    if (n.w && n.w > 0) node.w = num(n.w);
+    if (n.h && n.h > 0) node.h = num(n.h);
     if (n.visualOnly) node.visualOnly = true;
     nodes.push(node);
   }
@@ -180,6 +203,7 @@ export function validate(raw: unknown, comp: ComponentCatalog = ALL_COMP): strin
     ids.add(n.id);
     if (!known.has(n.type)) errs.push(`الـ component "${n.type}" مش معروف.`);
     if (n.label !== undefined && !isStr(n.label)) errs.push(`اسم الـ node "${n.id}" لازم يبقى كلام.`);
+    for (const k of ['w', 'h'] as const) if (n[k] !== undefined && !(isNum(n[k]) && (n[k] as number) > 0)) errs.push(`مقاس الـ node "${n.id}" لازم يبقى رقم أكبر من صفر.`);
     if (n.visualOnly !== undefined && typeof n.visualOnly !== 'boolean') errs.push(`"رسم بس" في الـ node "${n.id}" لازم يبقى true أو false.`);
   });
 
@@ -195,6 +219,11 @@ export function validate(raw: unknown, comp: ComponentCatalog = ALL_COMP): strin
     if (!EDGE_KINDS.includes(e.kind as EdgeKind)) errs.push(`${at}: النوع لازم يبقى sync أو async أو replication.`);
     if (!isId(e.protocol)) errs.push(`${at}: الـ protocol ناقص.`);
     if (typeof e.auto !== 'boolean') errs.push(`${at}: "auto" لازم يبقى true أو false.`);
+    if (e.bend !== undefined && !isNum(e.bend)) errs.push(`${at}: "bend" لازم يبقى رقم.`);
+    for (const k of ['fromSide', 'toSide'] as const)
+      if (e[k] !== undefined && !EDGE_SIDES.includes(e[k] as EdgeSide)) errs.push(`${at}: "${k}" لازم يبقى l أو r أو t أو b.`);
+    for (const k of ['fromAt', 'toAt'] as const)
+      if (e[k] !== undefined && !isSideAt(e[k])) errs.push(`${at}: "${k}" لازم يبقى رقم من 0 لـ 1.`);
   });
 
   (raw.frames as unknown[]).forEach((f, i) => {

@@ -7,6 +7,7 @@
  *   step 6: the board itself is React (features/board), no legacy adapter any more.
  *   R1 (real tool): Export / Import the design as a JSON file (core/schema.ts decides, app/files.ts touches the browser).
  *   R5: many boards and their versions (core/boards.ts) in the file bar, and Export SVG (core/exportSvg.ts).
+ *   «تقدير»: a back-of-the-envelope calculator in the drawer (core/estimate.ts); it can set the board's load.
  * Contract: render the same data-testids as legacy/js/playground.js (see e2e/pages/playground.ts)
  * and read/write the same localStorage keys (see e2e/support/fixtures.ts → STORAGE).
  */
@@ -21,24 +22,27 @@ import { registry } from '@/features/board/registry'
 import { CustomComponentModal } from './CustomComponentModal'
 import { blankBoard, fromSaved, usePlaygroundStore, type BoardDesign, type Opened } from './usePlaygroundStore'
 import { FileBar } from './FileBar'
+import { Estimator } from './Estimator'
 import { Help } from './Help'
 import { Library } from './Library'
 import { SimPanel } from './SimPanel'
 import { type SimSettings } from './traffic'
-import { CATS, fileSlug, fromBoard, fromJSON, missingCustom, toBoard, toJSON, toSVG, type BoardData, type BoardLike, type Graph } from '@/core'
+import { CATS, fileSlug, type Traffic, fromBoard, fromJSON, missingCustom, toBoard, toJSON, toSVG, type BoardData, type BoardLike, type Graph } from '@/core'
 import { datedName, downloadText, readText } from '@/app/files'
 import { UseCases } from './UseCases'
 import { spread } from './cards'
 import { toast } from './toast'
 
+/** The empty board: a small faded «+» mark, no sentence (the drawer and Use cases are right there). */
 const EMPTY_TEXT =
-  '<div class="pg-empty"><b>البورد فاضية</b><span>اسحب components من الدرج اللي على اليمين ووصّلها بالمستخدم</span><span>أو افتح <b>Use case</b> جاهزة</span></div>'
+  '<div class="pg-empty-icon" role="img" aria-label="البورد فاضية"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>'
 const TOUR_KEY = 'sd2:tour:pg:v2'
 
-type Tab = 'comps' | 'uc' | 'help'
+type Tab = 'comps' | 'uc' | 'calc' | 'help'
 const TABS: Record<Tab, { title: string; hint: string; icon: string; label: string; testId?: string }> = {
   comps: { title: 'Components', hint: 'اسحب على البورد أو دوس', icon: 'app', label: 'Components', testId: 'pg-tab-comps' },
   uc: { title: 'Use cases', hint: 'تصميمات جاهزة', icon: 'layers', label: 'Use cases', testId: 'pg-tab-usecases' },
+  calc: { title: 'تقدير الحجم', hint: 'Back-of-the-envelope', icon: 'calc', label: 'تقدير', testId: 'pg-tab-estimate' },
   help: { title: 'إزاي تلعب', hint: '', icon: 'help', label: 'مساعدة', testId: 'pg-tab-help' },
 }
 const typing = (t: EventTarget | null) => {
@@ -222,6 +226,15 @@ export function Playground() {
     setUc(u.id)
     sfx('unlock')
     toast('اتفتح: ' + u.title + '. Ctrl+Z يرجّع تصميمك القديم.', 'good')
+  }
+  /* «جرّب الحمل ده على البورد»: the estimate becomes the load (per kind, so the mix is «مخصص») and its peak */
+  const applyEstimate = (traffic: Traffic, peak: number) => {
+    const round = (v: number) => Math.round(v * 100) / 100
+    const t: Traffic = { static: round(traffic.static), read: round(traffic.read), write: round(traffic.write), upload: round(traffic.upload) }
+    setSim((s) => ({ ...s, traffic: t, mix: 'custom', spike: peak }))
+    sfx('unlock')
+    const total = Math.round(t.static + t.read + t.write + t.upload)
+    toast('الحمل بقى ' + total + ' req/s، والذروة x' + peak + '. شغّل الـ traffic وشوف التصميم يستحمل؟', 'good')
   }
   /* ---------- custom components ---------- */
   const saveCustom = (c: CustomComponent) => {
@@ -467,6 +480,11 @@ export function Playground() {
         {tab === 'uc' && (
           <div className="lib-body">
             <UseCases current={uc} onLoad={loadUc} onBlank={blank} />
+          </div>
+        )}
+        {tab === 'calc' && (
+          <div className="lib-body">
+            <Estimator design={design} onApply={applyEstimate} />
           </div>
         )}
         {tab === 'help' && (

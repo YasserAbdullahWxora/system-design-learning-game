@@ -4,3 +4,4 @@ playwright-report/
 blob-report/
 .playwright/
 dist/
+.DS_Store

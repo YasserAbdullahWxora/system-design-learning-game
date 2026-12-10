@@ -3,7 +3,7 @@
  *   side panel (top-left, only while live traffic runs): the verdict, what the design has to meet (the use case's
  *   requirements, core/requirements.ts) with pass / fail and how to fix a miss, the key numbers, and the notes.
  *   dock (bottom): run live traffic, Chaos, and
- *   for the Advanced block (R3): «شغّل الـ cron دلوقتي» and «وقّع الـ 3rd party», shown when the board has one.
+ *   for the Advanced block (R3): «شغّل الـ cron دلوقتي» shown when the board has a Scheduler.
  * The analysis is recomputed whenever the board changes or the load changes (a use case or a saved board brings its
  * own load). While traffic is off the board stays clean; while it runs the analysis paints it (utilization colors,
  * numbered pins on problem components) and feeds the live simulation.
@@ -69,7 +69,6 @@ export function SimPanel({ board, design, sim, useCase, open, setOpen, scoreRef,
   const ucTitle = USECASES.find((u) => u.id === useCase)?.title
 
   const crons = useMemo(() => idsLike(G, 'cron'), [G])
-  const externals = useMemo(() => idsLike(G, 'thirdparty'), [G])
   /** The analysis the live traffic shows: the load, plus whatever the scenario says. */
   const scenarioAn = (s: Scenario = scn.current) =>
     analyze(G!, { mult: sim.spike, dead: s.dead.length ? new Set(s.dead) : undefined, cronBurst: s.cronBurst || undefined }, registry.comp)
@@ -79,7 +78,6 @@ export function SimPanel({ board, design, sim, useCase, open, setOpen, scoreRef,
     if (board && G && liveRef.current) board.setScenario(scenarioAn(s))
   }
   const now = shown.on === design ? shown.s : CALM
-  const extDown = now.dead.some((id) => externals.includes(id))
   const cronOn = now.cronBurst
 
   // a board edit brings back whatever was taken down, and stops a Scheduler run
@@ -196,24 +194,6 @@ export function SimPanel({ board, design, sim, useCase, open, setOpen, scoreRef,
     clearTimeout(cronT.current)
     cronT.current = setTimeout(() => setScn({ ...scn.current, cronBurst: false }), CRON_RUN_MS)
   }
-  /** «وقّع الـ 3rd party» / «رجّعه»: every 3rd-party API on the board goes down, or comes back. */
-  const toggleExternal = () => {
-    if (!live || !board || !G || !externals.length) return
-    const down = scn.current.dead.some((id) => externals.includes(id))
-    if (down) {
-      setScn({ ...scn.current, dead: scn.current.dead.filter((id) => !externals.includes(id)) })
-      toast('الـ 3rd-party API رجع يرد.', 'good')
-      return
-    }
-    sfx('alarm')
-    externals.forEach((id) => {
-      const n = board.nodeById(id)
-      if (n) board.burst(board.center(n).x, board.center(n).y, 'hsl(var(--destructive))', 30)
-    })
-    setScn({ ...scn.current, dead: [...new Set([...scn.current.dead, ...externals])] })
-    toast('الـ 3rd-party API وقع. اللي مستنيه في كل طلب هيقع معاه.', 'bad')
-  }
-
   /* ---------- side panel ---------- */
   const comp = registry.comp
   const p = m?.peak
@@ -361,18 +341,6 @@ export function SimPanel({ board, design, sim, useCase, open, setOpen, scoreRef,
           >
             <Icon name="clock" size={16} />
             <span>{cronOn ? 'الـ cron شغال…' : 'شغّل الـ cron دلوقتي'}</span>
-          </button>
-        )}
-        {externals.length > 0 && (
-          <button
-            className={'pbtn adv-act' + (extDown ? ' danger' : '')}
-            data-testid="pg-drop-external"
-            disabled={!live}
-            title={live ? (extDown ? 'رجّع الـ 3rd-party API' : 'وقّع الـ 3rd-party API وشوف مين بيقع معاه') : 'شغّل الـ traffic الأول، وبعدين وقّع الـ 3rd party'}
-            onClick={toggleExternal}
-          >
-            <Icon name="plug" size={16} />
-            <span>{extDown ? 'رجّع الـ 3rd party' : 'وقّع الـ 3rd party'}</span>
           </button>
         )}
       </div>

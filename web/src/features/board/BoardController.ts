@@ -10,8 +10,8 @@
  * .snote[data-nid], .edge-hit[data-i]...), exactly like the legacy board, so behavior and CSS stay identical.
  */
 import type { Evaluation, Analysis, Graph, Traffic } from '@/core'
-import { chooseEdge, edgeInfo, edgeToSave, resetEdge, tidyLayout, type EdgeChoice } from '@/core'
-import { CARD, TILE, ZOOM_MAX, ZOOM_MIN, center, clamp, edgePaths, labelPoint, resizeBox, snap, type Corner, type EdgePaths, type Size } from './geometry'
+import { chooseEdge, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, tidyLayout, type EdgeChoice } from '@/core'
+import { CARD, NODE_MAX, NODE_MIN, TILE, ZOOM_MAX, ZOOM_MIN, center, clamp, edgePaths, labelPoint, nearestSide, resizeBox, sideAt, sizeOf, snap, type Corner, type EdgePaths, type Handle, type Side, type Size } from './geometry'
 import { sfx } from './legacyHelpers'
 import { LiveTraffic } from './liveTraffic'
 import { registry } from './registry'
@@ -53,7 +53,13 @@ const typing = (t: EventTarget | null) => {
 }
 const closest = (t: EventTarget | null, sel: string) => ((t as Element | null)?.closest?.(sel) as HTMLElement | null) ?? null
 /** A node as saved: «رسم بس» only when on, so a board without it saves exactly as before. */
-const nodeShape = (n: BoardNode) => (n.visualOnly ? { id: n.id, type: n.type, x: n.x, y: n.y, visualOnly: true } : { id: n.id, type: n.type, x: n.x, y: n.y })
+const nodeShape = (n: BoardNode) => ({
+  id: n.id, type: n.type, x: n.x, y: n.y,
+  ...(n.label ? { label: n.label } : {}),
+  ...(n.w ? { w: n.w } : {}),
+  ...(n.h ? { h: n.h } : {}),
+  ...(n.visualOnly ? { visualOnly: true } : {}),
+})
 const stickyShape = (t: Sticky): Sticky =>
   t.kind === 'rect' ? { id: t.id, kind: 'rect', x: t.x, y: t.y, w: t.w, h: t.h, text: t.text } : { id: t.id, x: t.x, y: t.y, text: t.text }
 /** Run `mv` on every pointer move until the pointer is released, then `up`. */
@@ -118,6 +124,8 @@ export class BoardController implements BoardApi {
   private editFresh = false
   /** hovered component (card mode): its connections light up */
   focus: string | null = null
+  /** hovered arrow (card mode, `from>to`): its two ends stay lit, everything else steps back */
+  focusEdge: string | null = null
   hot = new Set<string>()
   pins: Pins = {}
   analysis: Evaluation | null = null
@@ -126,9 +134,15 @@ export class BoardController implements BoardApi {
   routes: Record<string, [number, number][]> = {}
   /** Arrow labels (cards boards): key `from>to` → where the label sits */
   labelAt: Record<string, { x: number; y: number; along: 'h' | 'v' }> = {}
+  /** A connection waiting for its type: the connect picker is open (Playground only); nothing is added until a pick */
+  pendingLink: { from: string; to: string } | null = null
   /** The selected arrow (`from>to`), whose inspector is open (Playground only) */
   selEdge: string | null = null
   edgeList: EdgePaths[] = []
+  /** The arrow whose middle piece is being dragged (its EdgePaths key), so its handle stays lit */
+  bending: string | null = null
+  /** An end of the selected arrow being dragged to another side: the card it is on and the side it is over now */
+  endDrag: { node: string; side: Side } | null = null
 
   /* ---------- DOM (set by <Board> on mount) ---------- */
   el!: HTMLElement
@@ -216,9 +230,12 @@ export class BoardController implements BoardApi {
     }
     if (this.cards) {
       // hover a component: its connections light up and everything else steps back
+      // hover an arrow (its line, its middle handle or its word): only its two components stay lit
       on(el, 'mouseover', (e: MouseEvent) => {
         const id = closest(e.target, '.node')?.dataset.id ?? null
-        if (id !== this.focus) this.focusNode(id)
+        const ed = id ? null : closest(e.target, '.edge, .elab')
+        const key = ed ? ed.dataset.from + '>' + ed.dataset.to : null
+        if (id !== this.focus || key !== this.focusEdge) this.focusNode(id, key)
       })
       on(el, 'mouseleave', () => this.focusNode(null))
     }
@@ -284,6 +301,8 @@ export class BoardController implements BoardApi {
   }
   nodeById(id: string) { return this.nodes.find((n) => n.id === id) }
   center(n: BoardNode) { return center(n, this.size) }
+  /** A card's size on the board: its own when resized, else the default card. */
+  sizeOf(n: BoardNode) { return sizeOf(n, this.size) }
   get selected() { return this.selN.size === 1 && !this.selS.size ? [...this.selN][0] : null }
   selCount() { return this.selN.size + this.selS.size }
   get canUndo() { return this.hist.length > 0 }
@@ -406,11 +425,53 @@ export class BoardController implements BoardApi {
       this.opts.onToast?.('الوصلة دي موجودة فعلا.', 'bad')
       return false
     }
+    // the Playground asks what kind of connection first (the connect picker); other boards connect right away
+    if (this.inspectsEdges) {
+      this.selEdge = null
+      this.pendingLink = { from: a, to: b }
+      sfx('pick')
+      this.emit()
+      return true
+    }
     this.edges.push({ from: a, to: b })
     sfx('connect')
     this.redraw()
     this.changed()
     return true
+  }
+  /** The options the connect picker offers for the pending connection, best first. */
+  pendingOptions() {
+    const p = this.pendingLink
+    if (!p) return []
+    return optionsFor(this.nodeById(p.from)?.type || '', this.nodeById(p.to)?.type || '', registry.comp)
+  }
+  /** Add the pending connection with the picked type (null = cancel: nothing is added). One undo step. */
+  confirmLink(c: EdgeChoice | null) {
+    const p = this.pendingLink
+    if (!p) return
+    this.pendingLink = null
+    const a = this.nodeById(p.from), b = this.nodeById(p.to)
+    if (!c || !a || !b || this.running || this.edges.some((e) => e.from === p.from && e.to === p.to)) {
+      this.emit()
+      return
+    }
+    this.edges.push(edgeWithChoice({ from: p.from, to: p.to }, c, a.type, b.type, registry.comp))
+    sfx('connect')
+    this.redraw()
+    this.changed()
+  }
+  /** Rename a component on the board (empty = back to its catalog name). One undo step. */
+  renameNode(id: string, name: string) {
+    const n = this.nodeById(id)
+    if (!n || this.running) return
+    const clean = name.trim().slice(0, 40)
+    const def = registry.comp[n.type]?.label
+    const next = clean && clean !== def ? clean : undefined
+    if ((n.label || undefined) === next) return
+    if (next) n.label = next
+    else delete n.label
+    this.redraw()
+    this.changed()
   }
   /* ---------- arrows: kind and protocol (R2, core/edges.ts decides) ---------- */
   /** Arrows can be selected and inspected (the Playground); elsewhere a click on an arrow removes it. */
@@ -420,10 +481,13 @@ export class BoardController implements BoardApi {
   infoOf(e: BoardEdge) {
     return edgeInfo(e, this.nodeById(e.from)?.type || '', this.nodeById(e.to)?.type || '', registry.comp)
   }
-  selectEdge(key: string | null) {
-    if (key === this.selEdge) return
+  /** Whether the selected arrow's inspector is open: its word opens it, a click on its line only selects the arrow. */
+  edgeInspector = false
+  selectEdge(key: string | null, inspect = true) {
+    if (key === this.selEdge && (!key || inspect === this.edgeInspector)) return
     if (key) this.setSelection([], [])
     this.selEdge = key
+    this.edgeInspector = !!key && inspect
     this.emit()
   }
   /** Save the student's choice on an arrow (null = back to what the rule says). One undo step. */
@@ -535,6 +599,7 @@ export class BoardController implements BoardApi {
     const nn = this.nodes.filter((n) => this.selN.has(n.id) && n.type !== 'client').map((n) => {
       const c: BoardNode = { id: 'n' + this.nextNode++, type: n.type, x: n.x + 30, y: n.y + 30 }
       if (n.visualOnly) c.visualOnly = true
+      if (n.label) c.label = n.label
       map[n.id] = c.id
       return c
     })
@@ -582,8 +647,7 @@ export class BoardController implements BoardApi {
     return { w: el ? el.offsetWidth : fw, h: el ? el.offsetHeight : fh }
   }
   private bounds() {
-    const { w: NW, h: NH } = this.size
-    const items = this.nodes.map((n) => ({ x: n.x, y: n.y, w: NW, h: NH }))
+    const items = this.nodes.map((n) => ({ x: n.x, y: n.y, ...this.sizeOf(n) }))
       .concat(this.stickies.map((t) => ({ x: t.x, y: t.y, ...this.noteSize(t, 140, 40) })))
     if (!items.length) return null
     const x0 = Math.min(...items.map((i) => i.x)), y0 = Math.min(...items.map((i) => i.y))
@@ -621,6 +685,8 @@ export class BoardController implements BoardApi {
       return
     }
     this.nodes.forEach((n) => { if (pos[n.id]) Object.assign(n, pos[n.id]) })
+    // a tidy board starts clean: the arrows go back to the board's own routes
+    this.edges.forEach((e) => { delete e.bend })
     this.tidying = true
     this.reroute()
     this.changed()
@@ -695,8 +761,11 @@ export class BoardController implements BoardApi {
     this.pins = pins || {}
     this.emit()
   }
-  private focusNode(id: string | null) {
-    this.focus = this.running || this.linkFrom ? null : id
+  private focusNode(id: string | null, edgeKey: string | null = null) {
+    const off = this.running || !!this.linkFrom
+    this.focus = off ? null : id
+    // not while an arrow's middle is being dragged: the pointer may slide off it, the arrow stays the one in focus
+    if (!this.bending) this.focusEdge = off ? null : edgeKey
     this.emit()
   }
 
@@ -751,6 +820,7 @@ export class BoardController implements BoardApi {
     const full = this.tools === 'full'
     const mod = e.ctrlKey || e.metaKey
     if (e.key === 'Escape') {
+      if (this.pendingLink) { this.confirmLink(null); return }
       this.cancelLink()
       this.toggleKeys(false)
       if (full && this.tool !== 'select') this.setTool('select')
@@ -805,7 +875,13 @@ export class BoardController implements BoardApi {
     }
   }
   private onDblClick(e: MouseEvent) {
+    const nrz = closest(e.target, '.nrz'), nd = nrz && closest(e.target, '.node')
+    if (nd) return this.resetNodeSize(nd.dataset.id!)
     if (this.running) return
+    const bg = closest(e.target, '.edge-bend')
+    if (bg) return this.resetBend(parseInt(bg.dataset.i!, 10))
+    const ee = closest(e.target, '.eend')
+    if (ee && this.selEdge) return this.resetSide(this.selEdge, ee.dataset.end as 'from' | 'to')
     const nt = closest(e.target, '.snote')
     if (nt) {
       this.selectNote(nt.dataset.nid!)
@@ -813,7 +889,7 @@ export class BoardController implements BoardApi {
       return
     }
     // tldraw-like: double click on empty canvas drops a note
-    if (this.tools === 'full' && this.tool === 'select' && !closest(e.target, '.node, .tbox, .kbd-panel, .edge-hit')) {
+    if (this.tools === 'full' && this.tool === 'select' && !closest(e.target, '.node, .tbox, .kbd-panel, .edge-hit, .edge-bend, .eend')) {
       const p = this.local(e)
       this.addSticky(p.x, p.y)
     }
@@ -822,7 +898,7 @@ export class BoardController implements BoardApi {
     const t = e.target
     if (closest(t, '.btools, .tbox, .zbox, .kbd-panel, .einsp, .nbar')) return
     // anything but an arrow (or its label) closes the arrow inspector
-    const onEdge = closest(t, '.edge-hit, .elab')
+    const onEdge = closest(t, '.edge-hit, .edge-bend, .elab, .eend')
     if (!onEdge && this.selEdge) this.selectEdge(null)
     if (closest(t, '.snote.editing')) return
     if (e.button === 1 || (e.button === 0 && (this.tool === 'hand' || this.space))) return this.beginPan(e)
@@ -833,6 +909,9 @@ export class BoardController implements BoardApi {
     // a frame's corner resizes it, even with the frame tool still on
     const rz = noteEl && closest(t, '.rz')
     if (rz) return this.beginResize(e, noteEl.dataset.nid!, ((rz as HTMLElement).dataset.c || 'se') as Corner)
+    // a card's side or corner resizes it (Playground cards), so a long name fits
+    const nrz = nodeEl && closest(t, '.nrz')
+    if (nrz) return this.beginNodeResize(e, nodeEl.dataset.id!, ((nrz as HTMLElement).dataset.c || 'e') as Handle)
     if (this.tool === 'rect' && !nodeEl) return this.beginRect(e)
     if (this.tool === 'note' && !nodeEl && !noteEl) {
       const p = this.local(e)
@@ -846,6 +925,12 @@ export class BoardController implements BoardApi {
       this.cancelLink()
       return this.beginMove(e, null, noteEl.dataset.nid!)
     }
+    // the handle on an arrow's middle piece slides that piece (the arrow's shape, not what it connects)
+    const bg = closest(t, '.edge-bend')
+    if (bg) return this.beginBend(e, parseInt(bg.dataset.i!, 10))
+    // an end of the selected arrow: drag it to another side of its card
+    const ee = closest(t, '.eend')
+    if (ee && this.selEdge) return this.beginEndDrag(e, this.selEdge, ee.dataset.end as 'from' | 'to')
     // the arrow's word opens its inspector; the line itself (red on hover) removes the arrow
     const lab = closest(t, '.elab')
     if (lab) {
@@ -853,7 +938,12 @@ export class BoardController implements BoardApi {
       return e && this.selectEdge(e.from + '>' + e.to)
     }
     const hit = closest(t, '.edge-hit')
-    if (hit) return this.removeEdge(parseInt(hit.dataset.i!, 10))
+    if (hit) {
+      const i = parseInt(hit.dataset.i!, 10), ed = this.edges[i]
+      // the Playground selects the arrow (its inspector and its two ends show; Delete removes it); elsewhere a click removes it
+      if (this.inspectsEdges) return ed && this.selectEdge(ed.from + '>' + ed.to, false)
+      return this.removeEdge(i)
+    }
     if (closest(t, '.del') && nodeEl) return this.removeNode(nodeEl.dataset.id!)
     if (closest(t, '.port') && nodeEl) return this.beginLink(nodeEl.dataset.id!, e)
     if (this.linkFrom) {
@@ -911,6 +1001,108 @@ export class BoardController implements BoardApi {
       this.changed()
     })
   }
+  /** Drag a card's side or corner: the opposite side stays put, between NODE_MIN and NODE_MAX. */
+  private beginNodeResize(e: PointerEvent, id: string, handle: Handle) {
+    e.preventDefault()
+    e.stopPropagation()
+    const n = this.nodeById(id)
+    if (!n) return
+    this.select(id)
+    const p0 = this.local(e), z0 = this.sizeOf(n), b0 = { x: n.x, y: n.y, w: z0.w, h: z0.h }
+    let moved = false
+    track((ev) => {
+      const p = this.local(ev)
+      const b = resizeBox(b0, handle, p.x - p0.x, p.y - p0.y, NODE_MIN, NODE_MAX)
+      n.x = b.x; n.y = b.y
+      // back to the default size = no saved size (the board stays as it was)
+      const def = (v: number, d: number) => v === d || v === snap(d)
+      if (def(b.w, this.size.w)) delete n.w; else n.w = b.w
+      if (def(b.h, this.size.h)) delete n.h; else n.h = b.h
+      moved = true
+      this.redraw()
+    }, () => { if (moved) this.changed() })
+  }
+  /**
+   * Drag an arrow's middle handle: the middle piece slides along its axis (geometry.bendAt keeps it between the two
+   * ends). It snaps back to the board's own spot when dropped close to it. One undo step.
+   */
+  private beginBend(e: PointerEvent, i: number) {
+    e.preventDefault()
+    e.stopPropagation()
+    const edge = this.edges[i], p = this.edgeList.find((x) => x.i === i), mid = p?.mid
+    if (!edge || !p || !mid) return
+    const p0 = this.local(e), bend0 = edge.bend || 0
+    let moved = false
+    this.bending = p.key
+    this.emit()
+    track((ev) => {
+      const q = this.local(ev)
+      const want = mid.auto + bend0 + (mid.axis === 'x' ? q.x - p0.x : q.y - p0.y)
+      const at = Math.abs(want - mid.auto) < 6 ? mid.auto : clamp(Math.round(want), mid.min, mid.max)
+      const bend = Math.round(at - mid.auto)
+      if (bend === (edge.bend || 0)) return
+      if (bend) edge.bend = bend
+      else delete edge.bend
+      moved = true
+      this.redraw()
+    }, () => {
+      this.bending = null
+      if (moved) this.changed()
+      else this.emit()
+    })
+  }
+  /**
+   * Drag one end of the selected arrow around its card: it follows the pointer smoothly, to any spot on whichever side
+   * the pointer is nearest (geometry.nearestSide / sideAt), and the route follows live. Moving to another side drops
+   * the old bend (it belonged to the old route). One undo step.
+   */
+  private beginEndDrag(e: PointerEvent, key: string, end: 'from' | 'to') {
+    e.preventDefault()
+    e.stopPropagation()
+    const edge = this.edgeByKey(key), n = edge && this.nodeById(end === 'from' ? edge.from : edge.to)
+    if (!edge || !n || this.running) return
+    const sideK = end === 'from' ? 'fromSide' : 'toSide', atK = end === 'from' ? 'fromAt' : 'toAt'
+    const before = JSON.stringify([edge[sideK], edge[atK]])
+    track((ev) => {
+      const p = this.local(ev), side = nearestSide(n, p, this.size), at = sideAt(n, side, p, this.size)
+      this.endDrag = { node: n.id, side }
+      if (side === edge[sideK] && at === edge[atK]) return this.emit()
+      if (side !== edge[sideK]) delete edge.bend
+      edge[sideK] = side
+      edge[atK] = at
+      this.redraw()
+    }, () => {
+      this.endDrag = null
+      if (JSON.stringify([edge[sideK], edge[atK]]) !== before) { sfx('click'); this.changed() }
+      else this.emit()
+    })
+  }
+  /** Double-click an end of the selected arrow: that end goes back to the side the board picks. One undo step. */
+  resetSide(key: string, end: 'from' | 'to') {
+    const edge = this.edgeByKey(key), prop = end === 'from' ? 'fromSide' : 'toSide'
+    if (!edge || !edge[prop] || this.running) return
+    delete edge[prop]
+    delete edge[end === 'from' ? 'fromAt' : 'toAt']
+    delete edge.bend
+    this.redraw()
+    this.changed()
+  }
+  /** Double-click an arrow's middle handle: the arrow goes back to where the board puts it. One undo step. */
+  resetBend(i: number) {
+    const edge = this.edges[i]
+    if (!edge || edge.bend === undefined || this.running) return
+    delete edge.bend
+    this.redraw()
+    this.changed()
+  }
+  /** Double-click a card's handle: back to the default size. */
+  resetNodeSize(id: string) {
+    const n = this.nodeById(id)
+    if (!n || (!n.w && !n.h)) return
+    delete n.w; delete n.h
+    this.redraw()
+    this.changed()
+  }
   /** Drag a frame's corner: the opposite corner stays put (geometry.resizeBox decides the new box). */
   private beginResize(e: PointerEvent, id: string, corner: Corner) {
     e.preventDefault()
@@ -933,7 +1125,6 @@ export class BoardController implements BoardApi {
     const sx = e.clientX - r.left, sy = e.clientY - r.top
     const add = e.shiftKey
     const baseN = add ? [...this.selN] : [], baseS = add ? [...this.selS] : []
-    const { w: NW, h: NH } = this.size
     let moved = false
     track((ev) => {
       const cx = ev.clientX - r.left, cy = ev.clientY - r.top
@@ -944,7 +1135,7 @@ export class BoardController implements BoardApi {
       // to world coords
       const wx0 = (x0 - this.pan.x) / this.z, wy0 = (y0 - this.pan.y) / this.z, wx1 = wx0 + w / this.z, wy1 = wy0 + h / this.z
       const hit = (x: number, y: number, ww: number, hh: number) => x < wx1 && x + ww > wx0 && y < wy1 && y + hh > wy0
-      const ns = this.nodes.filter((n) => hit(n.x, n.y, NW, NH)).map((n) => n.id)
+      const ns = this.nodes.filter((n) => { const z = this.sizeOf(n); return hit(n.x, n.y, z.w, z.h) }).map((n) => n.id)
       const ss = this.stickies.filter((t) => {
         if (t.kind === 'rect') return t.x >= wx0 && t.y >= wy0 && t.x + t.w! <= wx1 && t.y + t.h! <= wy1 // frames: only when fully inside
         const s = this.noteSize(t, 120, 36)
@@ -1010,6 +1201,7 @@ export class BoardController implements BoardApi {
     this.linkFrom = id
     this.dragging = true
     this.focus = null
+    this.focusEdge = null
     sfx('pick')
     this.moveTemp(e)
     let moved = false

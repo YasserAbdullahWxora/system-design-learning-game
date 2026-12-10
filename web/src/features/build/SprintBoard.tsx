@@ -1,7 +1,7 @@
 /*
  * Outside: Yehia's tasks, kept simple. Yehia says in one line what this page is and which task to start with,
- * then four plain columns: locked (its lesson is still ahead) · new · in progress (you asked or drew) · done
- * (Yehia accepted it with at least one star). No sprint jargon: no points, dates, priorities or ticket numbers.
+ * then four plain columns, named in English: Backlog (its lesson is still ahead) · To do · In progress (you asked or drew) ·
+ * Shipped (Yehia accepted it with at least one star). No sprint jargon: no points, dates, priorities or ticket numbers.
  */
 import { useEffect } from 'react'
 import { Icon } from '@/features/board/Icon'
@@ -11,10 +11,10 @@ import type { BuildStore } from './useBuildStore'
 
 /* Read right to left (RTL): locked first on the right, done last on the left. */
 const COLS: [Status, string, string][] = [
-  ['backlog', 'لسه مقفولة', 'بتتفتح مع الدروس الجاية'],
-  ['todo', 'جديدة', 'جاهزة تبدأ فيها'],
-  ['doing', 'شغال عليها', 'بدأتها ولسه ماسلّمتهاش'],
-  ['done', 'خلصت', 'يحيى قبلها'],
+  ['backlog', 'Backlog', 'بتتفتح مع الدروس الجاية'],
+  ['todo', 'To do', 'جاهزة تبدأ فيها'],
+  ['doing', 'In progress', 'بدأتها ولسه ماسلّمتهاش'],
+  ['done', 'Shipped', 'يحيى قبلها'],
 ]
 const EMPTY: Record<Status, string> = { todo: 'مفيش تاسكات جديدة دلوقتي', doing: 'افتح تاسك جديدة وابدأ', done: 'لسه ماسلّمتش حاجة', backlog: 'مفيش' }
 
@@ -89,7 +89,7 @@ function Card({ t, st, store, fresh, onOpen }: { t: Task; st: Status; store: Bui
   const L = lessonById(t.lesson)
   const body = (
     <>
-      {fresh && <span className="sb-new">اتسلّمت</span>}
+      {fresh && <span className="sb-new">Shipped</span>}
       <span className="sb-t">{t.title}</span>
       <span className="sb-short">{t.short}</span>
       {st === 'doing' && w && t.questions.length > 0 && (
