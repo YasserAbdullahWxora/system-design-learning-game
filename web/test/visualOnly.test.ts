@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  analyze, chaosVictim, evaluate, findSpofs, fromBoard, fullRun, ownership, practiceCtx, simGraph,
+  analyze, chaosVictim, evaluate, findSpofs, fullRun, ownership, practiceCtx, simGraph,
   type Graph, type GraphEdge, type GraphNode, type Traffic,
 } from '@/core';
 
@@ -82,10 +82,6 @@ describe('the engine skips «رسم بس» nodes', () => {
     expect(a.cost).toBe(b.cost);
     expect(practiceCtx(drawn).n('cache')).toBe(0);
     expect(practiceCtx(drawn).link('app', 'cache')).toBe(false);
-  });
-  it('the design file keeps the flag', () => {
-    const d = fromBoard({ nodes: drawn.nodes.map((n) => ({ ...n, x: 0, y: 0 })), edges: drawn.edges });
-    expect(d.nodes.filter((n) => n.visualOnly).map((n) => n.id)).toEqual(['ca', 'q', 'a3']);
   });
 });
 

@@ -143,7 +143,7 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
             <g className="eg">
               {ctrl.edgeList.map((p) =>
                 ctrl.cards ? (
-                  <g key={p.key} className={cx('edge', lit(p.from, p.to) && 'hl', ctrl.selEdge === p.from + '>' + p.to && 'sel')} data-from={p.from} data-to={p.to}>
+                  <g key={p.key} className={cx('edge', 'k-' + kindOf(ctrl, p.i), lit(p.from, p.to) && 'hl', ctrl.selEdge === p.from + '>' + p.to && 'sel')} data-from={p.from} data-to={p.to}>
                     <path className="edge-hit" data-i={p.i} d={p.hit}>
                       {ctrl.inspectsEdges && <title>دوس على الخط تحدّده: تسحب طرفه لأي جنب في الكارت، و Delete تمسحه</title>}
                     </path>
@@ -256,6 +256,12 @@ function BendGrip({ i, mid, on, z }: { i: number; mid: BendHandle; on: boolean; 
 
 const SIDES: Side[] = ['l', 'r', 't', 'b']
 
+/** sync / async / replication for an arrow (by its index), so its line can be drawn that way. */
+function kindOf(ctrl: BoardController, i: number) {
+  const e = ctrl.edges[i]
+  return e ? ctrl.infoOf(e).kind : 'sync'
+}
+
 /**
  * The selected arrow's two ends: drag one anywhere along any side of its card (double-click: back to where the board
  * puts it). While an end is dragged, the card's four sides show as thin bars, the one the end is on lit.
@@ -313,7 +319,10 @@ function EdgeLabels({ ctrl, lit }: { ctrl: BoardController; lit: (from: string, 
             style={{ left: at.x, top: at.y }}
             tabIndex={-1}
           >
-            {info.label}
+            {/* the protocol shows; the kind is kept in the text but hidden: the line itself says it (solid / dashed / dotted) */}
+            {info.label.split(' · ').map((part, k) => (
+              <span key={k} className={k ? 'ek' : 'ep'}>{k ? ' · ' + part : part}</span>
+            ))}
           </button>
         )
       })}

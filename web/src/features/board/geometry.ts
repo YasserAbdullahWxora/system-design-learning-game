@@ -55,14 +55,37 @@ export function resizeBox(b: { x: number; y: number; w: number; h: number }, c: 
   return { x, y, w, h }
 }
 
-/** Where an arrow's label sits: the middle of its longest straight piece (room for the text, away from corners). */
-export function labelPoint(pts: [number, number][]): { x: number; y: number; along: 'h' | 'v' } {
-  let best = 0, at = { x: pts[0][0], y: pts[0][1], along: 'h' as 'h' | 'v' }
+/**
+ * Where an arrow's label sits: the middle of its longest straight piece (room for the text, away from corners).
+ * With `avoid` (the cards' boxes), a spot over a card is skipped: a wire can run behind a card, and its word would
+ * then sit on the card's name. It tries other spots along the long pieces first, longest first; if every spot is
+ * over a card, the plain middle of the longest piece stays.
+ */
+export function labelPoint(pts: [number, number][], avoid: { x: number; y: number; w: number; h: number }[] = []): { x: number; y: number; along: 'h' | 'v' } {
+  const segs: { ax: number; ay: number; bx: number; by: number; len: number; along: 'h' | 'v' }[] = []
   for (let k = 1; k < pts.length; k++) {
-    const [ax, ay] = pts[k - 1], [bx, by] = pts[k], len = Math.hypot(bx - ax, by - ay)
-    if (len > best) { best = len; at = { x: (ax + bx) / 2, y: (ay + by) / 2, along: Math.abs(bx - ax) >= Math.abs(by - ay) ? 'h' : 'v' } }
+    const [ax, ay] = pts[k - 1], [bx, by] = pts[k]
+    segs.push({ ax, ay, bx, by, len: Math.hypot(bx - ax, by - ay), along: (Math.abs(bx - ax) >= Math.abs(by - ay) ? 'h' : 'v') as 'h' | 'v' })
   }
-  return at
+  if (!segs.length) return { x: pts[0][0], y: pts[0][1], along: 'h' }
+  // the longest piece first (the first of equals, as before)
+  const order = segs.map((_, k) => k).sort((p, q) => segs[q].len - segs[p].len || p - q)
+  const first = segs[order[0]], plain = { x: (first.ax + first.bx) / 2, y: (first.ay + first.by) / 2, along: first.along }
+  if (!avoid.length) return plain
+  // the word sits just above a flat piece (about 14px tall) or just right of an upright one (about 60px wide)
+  const clear = (x: number, y: number, along: 'h' | 'v') => avoid.every((b) => {
+    const [x0, x1, y0, y1] = along === 'h' ? [x - 24, x + 24, y - 16, y] : [x, x + 60, y - 7, y + 7]
+    return x1 < b.x - 4 || x0 > b.x + b.w + 4 || y1 < b.y - 4 || y0 > b.y + b.h + 4
+  })
+  for (const k of order) {
+    const s = segs[k]
+    if (s.len < 40) break
+    for (const t of [0.5, 0.35, 0.65, 0.2, 0.8, 0.12, 0.88]) {
+      const x = s.ax + (s.bx - s.ax) * t, y = s.ay + (s.by - s.ay) * t
+      if (clear(x, y, s.along)) return { x, y, along: s.along }
+    }
+  }
+  return plain
 }
 
 /** A card's own size: the board's default unless the student resized this card (w, h saved on the node). */

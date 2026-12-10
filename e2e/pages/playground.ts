@@ -21,9 +21,6 @@ export class PlaygroundPage {
   /** the dot/ring color legend above the dock while traffic runs (React only) */
   readonly legend: Locator;
   readonly clear: Locator;
-  /** Export / Import the design as a JSON file (React only, real tool R1) */
-  readonly exportJson: Locator;
-  readonly importFile: Locator;
   readonly sim: Locator;
   readonly simToggle: Locator;
   readonly simStats: Locator;
@@ -49,8 +46,6 @@ export class PlaygroundPage {
     this.chaos = id('pg-chaos');
     this.legend = id('pg-legend');
     this.clear = id('pg-clear');
-    this.exportJson = id('pg-export');
-    this.importFile = id('pg-import-file');
     this.sim = id('pg-sim');
     this.simToggle = id('pg-sim-toggle');
     this.simStats = id('pg-sim-stats');
@@ -140,6 +135,20 @@ export class PlaygroundPage {
   /** The value shown under a metric label in the simulation panel (e.g. "نجاح الطلبات" → "100%"). */
   metric(label: string) {
     return this.metrics.locator('.pm', { hasText: label }).locator('b');
+  }
+
+  /**
+   * Open the Playground on a given design (nodes, edges, frames, notes), the way a returning student's saved board
+   * opens: it goes in the save (`sd2:playground`, card layout) with no board list, so the app makes its first board from it.
+   */
+  async loadDesign(d: { nodes: object[]; edges: object[]; frames?: { id: string; x: number; y: number; w: number; h: number; text: string }[]; notes?: object[] }) {
+    const stickies = [...(d.frames || []).map((f) => ({ ...f, kind: 'rect' })), ...(d.notes || [])];
+    await this.page.evaluate((saved) => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('sd3:board')) localStorage.removeItem(k);
+      localStorage.setItem('sd2:playground', JSON.stringify(saved));
+    }, { layout: 'cards', nodes: d.nodes, edges: d.edges, stickies });
+    await this.page.reload();
+    await expect(this.nodes).toHaveCount(d.nodes.length);
   }
 
   savedBoard() {

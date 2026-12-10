@@ -75,6 +75,7 @@ function track(mv: (e: PointerEvent) => void, up: (e: PointerEvent) => void) {
 
 export interface Box { x: number; y: number; w: number; h: number }
 
+
 export class BoardController implements BoardApi {
   /* ---------- options (read once) ---------- */
   readonly mode: 'edit' | 'mini'
@@ -193,7 +194,11 @@ export class BoardController implements BoardApi {
     this.edgeList = paths
     this.routes = routes
     this.labelAt = {}
-    if (this.cards) for (const k in routes) this.labelAt[k] = labelPoint(routes[k])
+    if (this.cards) {
+      // the cards' boxes, so a word never lands on a card a wire runs behind
+      const boxes = this.nodes.map((n) => ({ x: n.x, y: n.y, ...this.sizeOf(n) }))
+      for (const k in routes) this.labelAt[k] = labelPoint(routes[k], boxes)
+    }
     if (this.selEdge && !this.edgeByKey(this.selEdge)) this.selEdge = null
   }
   /** The model changed shape (nodes/edges moved, added, removed): re-route and re-render. */

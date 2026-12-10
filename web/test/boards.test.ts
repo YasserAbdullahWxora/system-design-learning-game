@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  AUTO_EVERY, BOARDS_KEY, MAX_AUTO, boardKey, clock, fileSlug, fromBoard, memoryStorage, openBoards, toSVG,
+  AUTO_EVERY, BOARDS_KEY, MAX_AUTO, boardKey, clock, fileSlug, memoryStorage, openBoards,
   uniqueName, versionsKey, whenLabel, type BoardData,
 } from '@/core';
 
@@ -177,58 +177,5 @@ describe('names and times', () => {
     expect(fileSlug('Shop v2')).toBe('shop-v2');
     expect(fileSlug('  تصميم الشات!  ')).toBe('تصميم-الشات');
     expect(fileSlug('***')).toBe('system-design');
-  });
-});
-
-describe('toSVG', () => {
-  const design = fromBoard({
-    nodes: [
-      { id: 'client', type: 'client', x: 40, y: 200 }, { id: 'a', type: 'app', x: 300, y: 200 },
-      { id: 'd', type: 'db', x: 560, y: 200 }, { id: 'q', type: 'queue', x: 300, y: 400, visualOnly: true },
-      { id: 'x', type: 'thirdparty', x: 560, y: 400 },
-    ],
-    edges: [{ from: 'client', to: 'a' }, { from: 'a', to: 'd' }, { from: 'a', to: 'x' }],
-    stickies: [
-      { id: 's1', kind: 'rect', x: 270, y: 160, w: 480, h: 140, text: 'Order <Service>' },
-      { id: 's2', x: 40, y: 500, text: 'الـ index بيتأخر\nثانيتين' },
-    ],
-  }, undefined, [], 'Shop v2');
-  const svg = toSVG(design);
-
-  it('is one SVG document with a title', () => {
-    expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
-    expect(svg.endsWith('</svg>')).toBe(true);
-    expect(svg).toContain('<title>Shop v2</title>');
-  });
-  it('draws every component as a card, a «رسم بس» one faded and dashed', () => {
-    expect(svg.match(/<g class="sd-node/g)).toHaveLength(5);
-    expect(svg).toContain('App Server');
-    expect(svg).toContain('<g class="sd-node visual" data-id="q" opacity="0.55">');
-    expect(svg).toContain('رسم بس');
-  });
-  it('draws every arrow, with the word only where the board shows one', () => {
-    expect(svg.match(/<line class="sd-edge"/g)).toHaveLength(3);
-    expect(svg).toContain('HTTP API · sync'); // App → 3rd party: a design decision
-    expect(svg).not.toContain('>SQL<'); // App → Database: obvious, no word
-  });
-  it('draws the frame with what it owns, and the note line by line', () => {
-    expect(svg).toContain('Order &lt;Service&gt;');
-    expect(svg).toMatch(/<text class="sd-owns"[^>]*><tspan[^>]*>owns<\/tspan> App Server · Database<\/text>/);
-    expect(svg).toContain('>الـ index بيتأخر</text>');
-    expect(svg).toContain('>ثانيتين</text>');
-  });
-  it('the picture covers everything, frame titles included', () => {
-    const [x, y, w, h] = svg.match(/viewBox="([^"]+)"/)![1].split(' ').map(Number);
-    expect(x).toBeLessThanOrEqual(40 - 40);
-    expect(y).toBeLessThanOrEqual(160 - 26 - 40);
-    expect(x + w).toBeGreaterThanOrEqual(750 + 40);
-    expect(y + h).toBeGreaterThan(540);
-  });
-  it('an empty design is still a picture', () => {
-    const e = toSVG(fromBoard({ nodes: [], edges: [] }));
-    expect(e).toMatch(/^<svg[^>]+viewBox="-40 -40 240 138"/);
-  });
-  it('the same design gives the same picture', () => {
-    expect(toSVG(design)).toBe(svg);
   });
 });

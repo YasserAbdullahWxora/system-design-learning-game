@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { CARD, SIDE_EDGE, cardRoutes, edgeSides, nearestSide, sideAt, sideMid, sidePoint, type Side } from '@/features/board/geometry';
 import type { BoardEdge } from '@/features/board/types';
 import { edgeToSave } from '@/core/edges.ts';
-import { fromBoard, fromJSON, toBoard, toJSON } from '@/core/schema.ts';
 
 // a (server) on the left, b (database) to the right and a bit lower
 const a = { id: 'a', type: 'app', x: 0, y: 0 };
@@ -111,20 +110,4 @@ describe('a picked side is saved', () => {
     expect(edgeToSave({ from: 'a', to: 'b', toSide: 't', toAt: 7 })).toEqual({ from: 'a', to: 'b', toSide: 't' });
   });
 
-  it('goes into the design file and back; a wrong side is refused', () => {
-    const d = fromBoard({ nodes: [a, b], edges: [{ from: 'a', to: 'b', toSide: 'r', toAt: 0.25 }] });
-    expect(d.edges[0].toSide).toBe('r');
-    expect(d.edges[0].toAt).toBe(0.25);
-    expect(d.edges[0]).not.toHaveProperty('fromSide');
-    const back = fromJSON(toJSON(d));
-    expect(back.ok).toBe(true);
-    if (back.ok) expect(toBoard(back.design).edges[0]).toMatchObject({ toSide: 'r', toAt: 0.25 });
-    const bad = JSON.parse(toJSON(d));
-    bad.edges[0].fromSide = 'up';
-    const out = fromJSON(JSON.stringify(bad));
-    expect(out.ok).toBe(false);
-    const far = JSON.parse(toJSON(d));
-    far.edges[0].toAt = 3;
-    expect(fromJSON(JSON.stringify(far)).ok).toBe(false);
-  });
 });

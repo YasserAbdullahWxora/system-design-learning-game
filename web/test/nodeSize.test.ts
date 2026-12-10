@@ -1,10 +1,8 @@
 /* A card the student resized (Playground): its own w, h drive the arrows, frames, tidy, the file and the SVG. */
 import { describe, expect, it } from 'vitest';
 import { CARD, NODE_MAX, NODE_MIN, cardRoutes, center, resizeBox, sizeOf } from '@/features/board/geometry';
-import { fromBoard, fromJSON, toBoard } from '@/core/schema.ts';
 import { ownership } from '@/core/frames.ts';
 import { tidyLayout } from '@/core/layout.ts';
-import { toSVG } from '@/core/exportSvg.ts';
 
 const wide = { id: 'a', type: 'app', x: 0, y: 0, w: 300, h: 100 };
 const plain: { id: string; type: string; x: number; y: number; w?: number; h?: number } = { id: 'b', type: 'db', x: 500, y: 0 };
@@ -45,19 +43,4 @@ describe('a resized card', () => {
     expect(pos.b.x - pos.a.x).toBeGreaterThanOrEqual(300 + 90);
   });
 
-  it('the size survives the design file, and a bad size is refused', () => {
-    const d = fromBoard({ nodes: [wide, plain], edges: [] });
-    expect(d.nodes[0]).toMatchObject({ w: 300, h: 100 });
-    expect(d.nodes[1].w).toBeUndefined();
-    expect(toBoard(d).nodes[0]).toMatchObject({ w: 300, h: 100 });
-    const back = fromJSON(JSON.stringify(d));
-    expect(back.ok && back.design.nodes[0]).toMatchObject({ w: 300, h: 100 });
-    const bad = fromJSON(JSON.stringify({ ...d, nodes: [{ ...wide, w: -5 }] }));
-    expect(bad.ok).toBe(false);
-  });
-
-  it('the SVG draws it at its size', () => {
-    const svg = toSVG(fromBoard({ nodes: [wide], edges: [] }));
-    expect(svg).toContain('width="300" height="100"');
-  });
 });

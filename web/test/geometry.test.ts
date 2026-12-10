@@ -35,5 +35,12 @@ describe('labelPoint', () => {
     const { labelPoint } = await import('@/features/board/geometry.ts');
     expect(labelPoint([[0, 0], [30, 0], [30, 100], [200, 100]])).toEqual({ x: 115, y: 100, along: 'h' });
     expect(labelPoint([[0, 0], [10, 0], [10, 300], [20, 300]])).toEqual({ x: 10, y: 150, along: 'v' });
+    // a card over the middle of the long piece: the word moves along it to a clear spot
+    const card = { x: 100, y: 70, w: 40, h: 50 };
+    expect(labelPoint([[0, 0], [30, 0], [30, 100], [300, 100]], [card])).toEqual({ x: 205.5, y: 100, along: 'h' });
+    // the whole long piece under a card: the next piece takes the word
+    expect(labelPoint([[0, 0], [30, 0], [30, 100], [200, 100]], [{ x: 30, y: 80, w: 180, h: 40 }])).toEqual({ x: 30, y: 50, along: 'v' });
+    // nowhere clear: the plain middle of the longest piece
+    expect(labelPoint([[0, 0], [100, 0]], [{ x: -50, y: -50, w: 200, h: 100 }])).toEqual({ x: 50, y: 0, along: 'h' });
   });
 });

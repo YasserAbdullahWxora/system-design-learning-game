@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ADVANCED, ADVANCED_COMP, CATS, CRON_BURST, CRON_RPS, EXT_LAT, SEARCH_SHARE, analyze, basesOf, catOf, createCustomRegistry,
-  evaluate, findSpofs, fromBoard, ruleFor, validate, type Graph, type GraphEdge, type GraphNode, type Traffic,
+  evaluate, findSpofs, ruleFor, type Graph, type GraphEdge, type GraphNode, type Traffic,
 } from '@/core';
 
 const T = (t: Partial<Traffic>): Traffic => ({ static: 0, read: 0, write: 0, upload: 0, ...t });
@@ -204,13 +204,6 @@ describe('custom components can behave like an Advanced one', () => {
     close(load(an, 'w1'), 10);
     close(an.util.k, 10 / 9000);
     expect(ruleFor('app', 'xkafka', reg.comp)).toMatchObject({ kind: 'async', protocol: 'Publish' });
-  });
-  it('a design file accepts an Advanced base in its category and refuses it in another', () => {
-    const d = fromBoard({ nodes: [{ id: 'c', type: 'client' }], edges: [] });
-    const ok = { ...d, custom: [{ id: 'x1', label: 'Elastic', catId: 'database', base: 'search', cap: 500, cost: 70 }] };
-    const bad = { ...d, custom: [{ id: 'x2', label: 'Cron?', catId: 'storage', base: 'cron', cap: 1, cost: 1 }] };
-    expect(validate(ok)).toEqual([]);
-    expect(validate(bad)).toHaveLength(1);
   });
 });
 

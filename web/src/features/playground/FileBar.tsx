@@ -1,6 +1,6 @@
 /*
  * The file bar (R5), top center of the Playground: which board is open (its menu: every board, its versions, new,
- * copy, Import JSON), the «اتحفظ» word, and Export (SVG, PNG, PDF). core/boards.ts decides everything; this only shows it and
+ * copy), the «اتحفظ» word, and Export (SVG, PNG, PDF). core/boards.ts decides everything; this only shows it and
  * reports clicks. Design: legacy/design-poc/real-tool/ (?s=boards).
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
@@ -20,7 +20,6 @@ type Props = {
   onDelete: (id: string) => void
   onRestore: (versionId: string) => void
   onNameVersion: (name: string) => void
-  onImport: () => void
   onExport: (format: ExportFormat) => void
 }
 
@@ -55,7 +54,7 @@ function NameInput({ initial, placeholder, testId, onDone }: { initial: string; 
   )
 }
 
-export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename, onDelete, onRestore, onNameVersion, onImport, onExport }: Props) {
+export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename, onDelete, onRestore, onNameVersion, onExport }: Props) {
   const [open, setOpen] = useState(false)
   const [exp, setExp] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -221,15 +220,6 @@ export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename,
           <button className="fb-act" role="menuitem" data-testid="pg-board-copy" onClick={act(onCopy)}>
             <Icon name="copy" size={16} />
             <b>اعمل نسخة من {cur.name}</b>
-          </button>
-          <button className="fb-act" role="menuitem" data-testid="pg-board-import" onClick={act(onImport)}>
-            <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
-              <path d="M12 15V4m-4 4 4-4 4 4" />
-            </svg>
-            <b className="latin" dir="ltr">
-              Import JSON
-            </b>
           </button>
         </div>
       )}

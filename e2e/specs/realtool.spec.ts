@@ -3,41 +3,6 @@ import { expect, test } from '../support/fixtures';
 import { target } from '../support/targets';
 
 /* The Playground as a real tool (docs/plan-react-migration.md, R1–R9). New in React only: legacy is frozen. */
-test.describe('Real tool: the design as a JSON file (R1)', () => {
-  test.skip(target.name !== 'react', 'the real-tool features are React only');
-
-  test('export then import gives back the same board, with the kind of every arrow', async ({ pg, page }) => {
-    await pg.open();
-    await pg.loadUseCase('shortener');
-    const nodes = await pg.nodes.count();
-    const edges = await pg.edges.count();
-
-    const [download] = await Promise.all([page.waitForEvent('download'), pg.exportJson.click()]);
-    expect(download.suggestedFilename()).toMatch(/^system-design-\d{4}-\d{2}-\d{2}\.json$/);
-    const text = await readFile(await download.path(), 'utf8');
-    const file = JSON.parse(text);
-    expect(file.schema).toBe('sd-design');
-    expect(file.nodes).toHaveLength(nodes);
-    expect(file.edges).toHaveLength(edges);
-    expect(file.edges.every((e: { kind: string; protocol: string }) => e.kind && e.protocol)).toBe(true);
-
-    await pg.clear.click();
-    await expect(pg.nodes).toHaveCount(1);
-    await pg.importFile.setInputFiles({ name: 'design.json', mimeType: 'application/json', buffer: Buffer.from(text) });
-    await expect(pg.nodes).toHaveCount(nodes);
-    await expect(pg.edges).toHaveCount(edges);
-    await expect(pg.toasts.last()).toContainText('اتفتح الملف');
-  });
-
-  test('a broken file is refused with the reason, and the board stays', async ({ pg }) => {
-    await pg.open();
-    await pg.addComponent('app');
-    await pg.importFile.setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{nope') });
-    await expect(pg.toasts.last()).toContainText('الملف مش JSON سليم');
-    await expect(pg.nodes).toHaveCount(2);
-  });
-});
-
 test.describe('Real tool: frames', () => {
   test.skip(target.name !== 'react', 'the real-tool features are React only');
 
@@ -143,7 +108,7 @@ test.describe('Real tool: arrows (R2)', () => {
     await expect(insp).toHaveCount(0);
   });
 
-  test('service ↔ service is a decision: starts as HTTP API · sync, the choice survives a reload and goes in the export', async ({ pg, page }) => {
+  test('service ↔ service is a decision: starts as HTTP API · sync, the choice survives a reload and is saved', async ({ pg, page }) => {
     await pg.open();
     await pg.addComponent('app');
     await pg.addComponent('app');
@@ -157,9 +122,8 @@ test.describe('Real tool: arrows (R2)', () => {
 
     await page.reload();
     await expect(page.getByTestId('edge-label')).toHaveText('Event · async');
-    const [download] = await Promise.all([page.waitForEvent('download'), pg.exportJson.click()]);
-    const file = JSON.parse(await readFile(await download.path(), 'utf8'));
-    expect(file.edges).toContainEqual(expect.objectContaining({ kind: 'async', protocol: 'Event', auto: false }));
+    const saved = await pg.savedBoard();
+    expect(saved.edges).toContainEqual(expect.objectContaining({ protocol: 'Event' }));
   });
 
   test('connecting opens the picker first: only the types that fit the pair, Esc adds nothing', async ({ pg, page }) => {
@@ -310,9 +274,9 @@ test.describe('Real tool: arrows (R2)', () => {
 test.describe('Real tool: the Advanced block (R3)', () => {
   test.skip(target.name !== 'react', 'the real-tool features are React only');
 
-  /** A design file: the user → App → Database, the App waits for a 3rd party, and a Scheduler feeds a Queue → Worker. */
+  /** A design: the user → App → Database, the App waits for a 3rd party, and a Scheduler feeds a Queue → Worker. */
   const design = {
-    schema: 'sd-design', version: 1, frames: [], notes: [], custom: [],
+    frames: [], notes: [],
     nodes: [
       { id: 'c', type: 'client', x: 40, y: 200 }, { id: 'a', type: 'app', x: 260, y: 200 }, { id: 'd', type: 'db', x: 480, y: 200 },
       { id: 'x', type: 'thirdparty', x: 480, y: 340 }, { id: 'cr', type: 'cron', x: 40, y: 480 },
@@ -339,7 +303,7 @@ test.describe('Real tool: the Advanced block (R3)', () => {
 
   test('«شغّل الـ cron دلوقتي» floods what comes after it; a 3rd party gets traffic and has no take-down button', async ({ pg, page }) => {
     await pg.open();
-    await pg.importFile.setInputFiles({ name: 'adv.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(design)) });
+    await pg.loadDesign(design);
     await expect(pg.nodes).toHaveCount(7);
     const cron = page.getByTestId('pg-run-cron');
     await expect(cron).toBeDisabled(); // only while the traffic runs
@@ -376,7 +340,7 @@ test.describe('Real tool: «رسم بس» and frames that say who is inside (R4)
 
   /** The user → App → Database inside an "Order Service" frame, and a Queue on its own (it warns). */
   const design = {
-    schema: 'sd-design', version: 1, notes: [], custom: [],
+    notes: [],
     nodes: [
       { id: 'c', type: 'client', x: 40, y: 200 }, { id: 'a', type: 'app', x: 300, y: 200 },
       { id: 'd', type: 'db', x: 560, y: 200 }, { id: 'q', type: 'queue', x: 300, y: 420 },
@@ -389,7 +353,7 @@ test.describe('Real tool: «رسم بس» and frames that say who is inside (R4)
 
   test('a «رسم بس» component stays on the board but counts nowhere in the simulation', async ({ pg, page }) => {
     await pg.open();
-    await pg.importFile.setInputFiles({ name: 'r4.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(design)) });
+    await pg.loadDesign(design);
     await expect(pg.nodes).toHaveCount(4);
     await pg.openSim();
     await expect(pg.warnings).toContainText('Queue');
@@ -421,7 +385,7 @@ test.describe('Real tool: «رسم بس» and frames that say who is inside (R4)
   test('a card resizes from its side so a long name shows whole; double-click resets, Ctrl+Z undoes', async ({ pg, page }) => {
     await pg.open();
     const named = { ...design, nodes: design.nodes.map((n) => (n.id === 'd' ? { ...n, label: 'Cloud SQL Postgres (+ outbox)' } : n)) };
-    await pg.importFile.setInputFiles({ name: 'r4.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(named)) });
+    await pg.loadDesign(named);
     const db = pg.node('db');
     const nl = db.locator('.nl');
     const cut = () => nl.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
@@ -450,7 +414,7 @@ test.describe('Real tool: «رسم بس» and frames that say who is inside (R4)
 
   test('a frame says which components are inside it', async ({ pg }) => {
     await pg.open();
-    await pg.importFile.setInputFiles({ name: 'r4.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(design)) });
+    await pg.loadDesign(design);
     const owns = pg.board.locator('.srect').getByTestId('frame-owns');
     await expect(owns).toContainText('owns');
     await expect(owns).toContainText('App Server');

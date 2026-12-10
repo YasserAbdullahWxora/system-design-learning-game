@@ -75,18 +75,16 @@
 
 /* ---------- arrow labels (R2): faded when the system picked it, solid when it is a decision or a choice ---------- */
 /* the arrow's word sits above the line (beside it when the line is vertical), so the line stays clear */
-/* the connection's word: a rounded pill with a dot for its kind (sync ink, async green, replication violet), so it
-   never reads like a frame's square title. Drawn above the cards (z-index over .node) so a busy board can't hide it. */
-.board .elab { position: absolute; z-index: 4; transform: translate(-50%, calc(-100% - 4px)); display: inline-flex; align-items: center; gap: .3rem; padding: .08rem .5rem .08rem .4rem; border: 1px solid hsl(var(--foreground) / .22); border-radius: 999px; background: hsl(var(--card)); color: hsl(var(--foreground)); box-shadow: 0 1px 3px hsl(var(--foreground) / .14); font-family: var(--font-mono); font-size: .64rem; font-weight: 700; line-height: 1.35; letter-spacing: .01em; white-space: nowrap; direction: ltr; cursor: pointer; pointer-events: auto; transition: opacity .12s, box-shadow .12s; }
-.board .elab::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--k, hsl(var(--foreground))); }
-.board .elab.k-sync { --k: hsl(var(--foreground)); }
-.board .elab.k-async { --k: #4d9a1f; }
-.board .elab.k-replication { --k: #7a5cf0; }
+/* the connection's word: the protocol only («Checkout API»), small, no box; a paper halo keeps it readable over
+   lines. The kind is the line itself: sync solid, async dashed, replication dotted. Drawn above the cards
+   (z-index over .node) so a busy board can't hide it. */
+.board .elab { position: absolute; z-index: 4; transform: translate(-50%, calc(-100% - 3px)); display: inline-flex; align-items: center; padding: 0 .3rem; border: 0; border-radius: 4px; background: hsl(var(--background) / .92); color: hsl(var(--muted-foreground)); font-family: var(--font-mono); font-size: .6rem; font-weight: 700; line-height: 1.4; letter-spacing: .01em; white-space: nowrap; direction: ltr; cursor: pointer; pointer-events: auto; transition: opacity .12s, color .12s; }
+.board .elab .ek { display: none; }
+.board.cards .edge.k-async .edge-line { stroke-dasharray: 7 5; }
+.board.cards .edge.k-replication .edge-line { stroke-dasharray: .5 5; stroke-linecap: round; }
 .board .elab.v { transform: translate(6px, -50%); }
-.board .elab.auto { color: hsl(var(--foreground) / .72); }
-.board .elab.auto:hover { color: hsl(var(--foreground)); }
-.board .elab.chosen { border: 1.5px solid var(--k, hsl(var(--foreground))); font-weight: 800; }
-.board .elab:hover { box-shadow: 0 2px 6px hsl(var(--foreground) / .22); z-index: 6; }
+.board .elab.chosen, .board .elab.decision { color: hsl(var(--foreground)); font-weight: 800; }
+.board .elab:hover, .board .elab.hl { color: hsl(var(--foreground)); z-index: 6; }
 .board .elab.sel { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; z-index: 6; }
 .board.running .elab { pointer-events: none; }
 /* a hovered component or arrow: the other words step back with the other arrows */
@@ -381,4 +379,3 @@
 .nbar .nb-del:hover { background: hsl(var(--destructive) / .1); }
 .nbar .nb-info { padding: .15rem .3rem; }
 .nbar .nb-info.on { background: hsl(var(--primary) / .12); color: hsl(var(--primary)); }
-

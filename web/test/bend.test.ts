@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import { CARD, bendAt, cardRoutes, edgePaths } from '@/features/board/geometry';
 import { edgeToSave } from '@/core/edges.ts';
-import { fromBoard, fromJSON, toBoard, toJSON } from '@/core/schema.ts';
 
 // a → b side by side (left/right arrow with a vertical middle piece), c under a (up/down arrow, horizontal piece)
 const a = { id: 'a', type: 'app', x: 0, y: 0 };
@@ -69,24 +68,6 @@ describe('a bend is saved', () => {
       .toEqual({ from: 'a', to: 'b', kind: 'async', protocol: 'Event', auto: false, bend: -20 });
   });
 
-  it('goes into the design file and back onto the board', () => {
-    const d = fromBoard({ nodes: [a, b], edges: [{ from: 'a', to: 'b', bend: 30 }] });
-    expect(d.edges[0].bend).toBe(30);
-    const back = fromJSON(toJSON(d));
-    expect(back.ok).toBe(true);
-    if (back.ok) expect(toBoard(back.design).edges[0].bend).toBe(30);
-    // an unbent arrow saves exactly as before
-    expect(fromBoard({ nodes: [a, b], edges: [{ from: 'a', to: 'b' }] }).edges[0]).not.toHaveProperty('bend');
-  });
-
-  it('a file with a bend that is not a number is refused', () => {
-    const d = fromBoard({ nodes: [a, b], edges: [{ from: 'a', to: 'b' }] });
-    const bad = JSON.parse(toJSON(d));
-    bad.edges[0].bend = 'far';
-    const out = fromJSON(JSON.stringify(bad));
-    expect(out.ok).toBe(false);
-    if (!out.ok) expect(out.errors.join(' ')).toContain('bend');
-  });
 });
 
 describe('every arrow can be curved', () => {

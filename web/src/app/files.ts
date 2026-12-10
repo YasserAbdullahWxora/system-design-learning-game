@@ -1,7 +1,7 @@
-/* Browser file adapters: save a text file, read a picked one. The only place that touches Blob / FileReader. */
+/* Browser file adapters: save a file (the board's SVG, PNG, PDF). The only place that touches Blob. */
 
 /** Download `text` as a file named `name`. */
-export function downloadText(name: string, text: string, type = 'application/json') {
+export function downloadText(name: string, text: string, type: string) {
   downloadBlob(name, new Blob([text], { type }))
 }
 
@@ -16,10 +16,3 @@ export function downloadBlob(name: string, blob: Blob) {
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 0)
 }
-
-/** The text of a file the user picked in an <input type="file">. */
-export const readText = (file: File): Promise<string> => file.text()
-
-/** `system-design-2026-12-09.json` */
-export const datedName = (base: string, ext: string, d = new Date()) =>
-  `${base}-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.${ext}`
