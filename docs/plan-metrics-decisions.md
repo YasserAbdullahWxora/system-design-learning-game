@@ -34,6 +34,13 @@ Ordered by value for the effort.
   - Ties into the price (step 7): more instances = more cost, so max is a real trade-off.
   - Not every component scales out: the single primary Database needs replicas or sharding instead.
 
+## Board
+
+- [x] **Wires you can shape.** Drag the middle handle to curve a wire (a straight one pulls up or down into free space); click a wire to select it and drag either end anywhere along any side of its card. Not committed yet.
+- [x] **Clearer wire labels.** A rounded pill with a coloured dot for sync / async / replication, drawn above the cards. Not committed yet.
+- [x] **Focus on a wire.** Hovering a wire lights only its two ends; a selected wire keeps the focus until you click away or press Esc. The toolbox Delete removes it. Not committed yet.
+- [ ] **Fix «رتّب البورد» (Shift+L).** The tidy layout needs reworking. Owner: Yasser.
+
 ## Also from the AWS / GCP / Azure research
 
 - [ ] Show cache and CDN hit rates (engine already computes `hits.cdn`, `hits.cache`).

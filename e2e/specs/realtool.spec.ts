@@ -221,7 +221,40 @@ test.describe('Real tool: arrows (R2)', () => {
     await expect(page.getByTestId('edge-inspector')).toHaveCount(0);
   });
 
-  test('an arrow end dragged to another side of its card moves there; double-click puts it back; Ctrl+Z undoes', async ({ pg, page }) => {
+  test('a selected card shows a quiet bar: «i» opens what it does, the trash removes it', async ({ pg, page }) => {
+    await pg.open();
+    await pg.addComponent('app');
+    await pg.node('app').click({ force: true });
+    await expect(page.getByTestId('node-bar')).toBeVisible();
+    // no delete badge on the card itself
+    await expect(pg.node('app').locator('.del')).toBeHidden();
+    await page.getByTestId('node-info').click();
+    await expect(page.getByTestId('component-tip')).toContainText('App Server');
+    await page.getByTestId('node-info').click();
+    await expect(page.getByTestId('component-tip')).toHaveCount(0);
+    await page.getByTestId('node-delete').click();
+    await expect(pg.node('app')).toHaveCount(0);
+  });
+
+  test('a selected arrow keeps the focus, and the toolbox delete removes it', async ({ pg, page }) => {
+    await pg.open();
+    await pg.loadUseCase('blog');
+    const del = pg.board.locator('.tbox [data-act="del"]');
+    await expect(del).toBeDisabled();
+    const line = pg.board.locator('.edge[data-to="d1"] .edge-hit');
+    const box = (await line.boundingBox())!;
+    await page.mouse.click(box.x + box.width * 0.25, box.y + box.height / 2);
+    // the pointer moves off the arrow and over a card: the arrow and its two ends stay in focus
+    await pg.node('client').hover({ force: true });
+    await expect(pg.board.locator('.board')).toHaveClass(/\bfocus\b/);
+    await expect(pg.node('client')).not.toHaveClass(/\bnear\b/);
+    await expect(pg.node('db')).toHaveClass(/\bnear\b/);
+    await expect(del).toBeEnabled();
+    await del.click();
+    await expect(pg.edges).toHaveCount(1);
+  });
+
+  test('an arrow end dragged anywhere on another side of its card stays there; double-click puts it back; Ctrl+Z undoes', async ({ pg, page }) => {
     await pg.open();
     await pg.loadUseCase('blog');
     const edge = pg.board.locator('.edge[data-to="d1"]');
@@ -231,17 +264,18 @@ test.describe('Real tool: arrows (R2)', () => {
     await page.mouse.click(hit.x + hit.width * 0.25, hit.y + hit.height / 2);
     const end = page.getByTestId('edge-end-to');
     await expect(end).toBeVisible();
-    // drag the arrow's tip to just under the Database card: it now arrives at its bottom
+    // drag the arrow's tip to just under the Database card, a quarter of the way along: it arrives right there
     const db = (await pg.node('db').boundingBox())!;
     const e0 = (await end.boundingBox())!;
     await page.mouse.move(e0.x + e0.width / 2, e0.y + e0.height / 2);
     await page.mouse.down();
-    await page.mouse.move(db.x + db.width / 2, db.y + db.height + 6, { steps: 6 });
+    await page.mouse.move(db.x + db.width * 0.25, db.y + db.height + 6, { steps: 6 });
     await expect(pg.board.locator('.eside.on')).toHaveCount(1);
     await page.mouse.up();
     await expect(end).toHaveClass(/pinned/);
     const bottom = (await end.boundingBox())!;
     expect(Math.abs(bottom.y + bottom.height / 2 - (db.y + db.height))).toBeLessThan(10);
+    expect(Math.abs(bottom.x + bottom.width / 2 - (db.x + db.width * 0.25))).toBeLessThan(6);
     expect(await edge.locator('.edge-line').getAttribute('d')).not.toBe(before);
     await end.dblclick();
     await expect(end).not.toHaveClass(/pinned/);

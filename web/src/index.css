@@ -32,9 +32,7 @@
 .board.cards .node .nrz.se { bottom: -8px; right: -8px; cursor: nwse-resize; }
 .board.cards .node .nrz.ne { top: -8px; right: -8px; cursor: nesw-resize; }
 .board.cards .node .nrz.sw { bottom: -8px; left: -8px; cursor: nesw-resize; }
-.board.cards .node .nrz:is(.nw, .ne, .sw, .se)::after { content: ''; position: absolute; inset: 2px; background: hsl(var(--card)); border: 2px solid #000; border-radius: 2px; opacity: 0; transition: opacity .12s; }
-.board.cards .node.sel .nrz::after { opacity: 1; }
-.board.cards .node.sel .nrz.se { display: none; } /* the delete button sits on that corner when selected */
+/* no drawn handles: the cursor changing at a side or corner says it can be resized */
 .board.running .node .nrz, .board.multi .node .nrz, .board.t-eraser .node .nrz, .board.linking .node .nrz { display: none; }
 /* a resized card shows the whole name: it wraps onto more lines instead of being cut with … */
 .board.cards .node.sized .nl { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
@@ -98,46 +96,59 @@
 .board.cards.inspect .edge-hit:hover ~ .edge-head { fill: hsl(var(--primary)); }
 .board.cards.inspect.t-eraser .edge-hit:hover + .edge-line { stroke: hsl(var(--destructive)); }
 .board.cards.inspect.t-eraser .edge-hit:hover ~ .edge-head { fill: hsl(var(--destructive)); }
+/* while an arrow is selected it keeps the focus: its middle handle stays shown, and the other arrows' handles are
+   hidden so a drag near them can't grab the wrong arrow */
+.board.cards.edge-sel .edge.sel .edge-bend { opacity: 1; }
+.board.cards.edge-sel .edge:not(.sel) .edge-bend { display: none; }
 /* the selected arrow (Playground: a click on the line selects it) */
-.board.cards .edge.sel .edge-line { stroke: hsl(var(--primary)); stroke-width: 3; }
-.board.cards .edge.sel .edge-head { fill: hsl(var(--primary)); }
+/* (.sel twice: wins over the focus colour .edge.hl from the legacy sheet, whichever loads last) */
+.board.cards .edge.sel.sel .edge-line { stroke: hsl(var(--primary)); stroke-width: 3; }
+.board.cards .edge.sel.sel .edge-head { fill: hsl(var(--primary)); }
 /* its two ends: drag one around the card to move it to another side; a filled end is one the student pinned */
-.board .eend { position: absolute; z-index: 7; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid hsl(var(--primary)); border-radius: 50%; background: hsl(var(--card)); box-shadow: 0 0 0 2px hsl(var(--card)); cursor: grab; pointer-events: auto; }
+/* sized by --k (1 at 100% zoom, up to 3 zoomed out) so it stays ~14px on screen; ::before widens the grab area */
+.board .eend { --k: 1; position: absolute; z-index: 7; width: calc(14px * var(--k)); height: calc(14px * var(--k)); margin: calc(-7px * var(--k)) 0 0 calc(-7px * var(--k)); border: calc(2px * var(--k)) solid hsl(var(--primary)); border-radius: 50%; background: hsl(var(--card)); box-shadow: 0 0 0 calc(2px * var(--k)) hsl(var(--card)); cursor: grab; pointer-events: auto; }
+.board .eend::before { content: ''; position: absolute; inset: calc(-8px * var(--k)); border-radius: 50%; }
 .board .eend:hover { transform: scale(1.2); }
 .board .eend.pinned { background: hsl(var(--primary)); }
 .board .eend.dragging { cursor: grabbing; }
-.board .eside { position: absolute; z-index: 6; border-radius: 3px; background: hsl(var(--primary) / .25); pointer-events: none; transition: background .1s; }
-.board .eside.v { margin-left: -2px; border-left: 4px solid transparent; }
-.board .eside.h { margin-top: -2px; border-top: 4px solid transparent; }
-.board .eside.on.v { border-left-color: hsl(var(--primary)); }
-.board .eside.on.h { border-top-color: hsl(var(--primary)); }
-.board .eside:not(.on) { background: none; }
-.board .eside.v:not(.on) { border-left: 2px dashed hsl(var(--primary) / .45); margin-left: -1px; }
-.board .eside.h:not(.on) { border-top: 2px dashed hsl(var(--primary) / .45); margin-top: -1px; }
+.board .eside { --k: 1; position: absolute; z-index: 6; pointer-events: none; }
+.board .eside.v { margin-left: calc(-2px * var(--k)); border-left: calc(4px * var(--k)) solid hsl(var(--primary)); }
+.board .eside.h { margin-top: calc(-2px * var(--k)); border-top: calc(4px * var(--k)) solid hsl(var(--primary)); }
+.board .eside.v:not(.on) { margin-left: calc(-1px * var(--k)); border-left: calc(2px * var(--k)) dashed hsl(var(--primary) / .45); }
+.board .eside.h:not(.on) { margin-top: calc(-1px * var(--k)); border-top: calc(2px * var(--k)) dashed hsl(var(--primary) / .45); }
 .board.tidying .elab { opacity: 0; }
 
 /* ---------- arrow inspector ---------- */
-.einsp { position: absolute; z-index: 60; transform: translate(-50%, 16px); width: 280px; display: grid; gap: .5rem; padding: .65rem .75rem; background: hsl(var(--card)); color: hsl(var(--card-foreground)); border: 2px solid #000; border-radius: 10px; box-shadow: 0 4px 0 #000; font-size: .82rem; line-height: 1.55; direction: rtl; cursor: default; }
-.einsp .ei-head { display: flex; align-items: center; gap: .35rem; padding-inline-end: 1.5rem; font-size: .84rem; }
-.einsp .ei-head b { font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.einsp .ei-arrow { color: hsl(var(--muted-foreground)); }
-.einsp .ei-x { position: absolute; top: .45rem; left: .45rem; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
-.einsp .ei-x:hover { background: hsl(var(--muted)); }
-.einsp .ei-auto { display: grid; gap: .3rem; justify-items: start; }
-.einsp .ei-now { font-family: var(--font-mono); font-size: .78rem; font-weight: 800; border: 1.5px solid #000; border-radius: 6px; padding: 0 .4rem; direction: ltr; }
-.einsp .ei-why, .einsp .ei-hint, .einsp .ei-q { margin: 0; color: hsl(var(--muted-foreground)); font-size: .78rem; }
-.einsp .ei-q { color: hsl(var(--foreground)); font-weight: 800; }
-.einsp .ei-opts { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
-.einsp .ei-opt { display: flex; align-items: center; justify-content: space-between; gap: .3rem; padding: .3rem .45rem; border: 2px solid #000; border-radius: 8px; background: hsl(var(--card)); color: inherit; cursor: pointer; direction: ltr; }
-.einsp .ei-opt b { font-size: .74rem; font-weight: 900; }
-.einsp .ei-opt:hover { background: hsl(var(--muted)); }
-.einsp .ei-opt.on { background: hsl(var(--accent)); box-shadow: 0 2px 0 #000; }
-.einsp .ei-kind { font-family: var(--font-mono); font-size: .6rem; font-weight: 800; padding: 0 .3rem; border-radius: 4px; background: hsl(var(--foreground) / .08); }
+.einsp { position: absolute; z-index: 60; transform: translate(-50%, 16px); width: 272px; display: grid; gap: .55rem; padding: .7rem .75rem .6rem; background: hsl(var(--card)); color: hsl(var(--card-foreground)); border: 2px solid #000; border-radius: 12px; box-shadow: 0 4px 0 #000; font-size: .8rem; line-height: 1.5; direction: rtl; cursor: default; }
+/* the two names: small, a long one wraps inside the box */
+.einsp .ei-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .35rem; padding-inline-end: 1.6rem; font-size: .78rem; line-height: 1.35; }
+.einsp .ei-head b { min-width: 0; font-weight: 900; overflow-wrap: anywhere; }
+.einsp .ei-arrow { color: hsl(var(--muted-foreground)); font-weight: 700; }
+.einsp .ei-x { position: absolute; top: .45rem; left: .45rem; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: hsl(var(--muted-foreground)); cursor: pointer; }
+.einsp .ei-x:hover { background: hsl(var(--muted)); color: inherit; }
+.einsp .ei-auto { display: grid; gap: .35rem; justify-items: start; }
+.einsp .ei-now { font-family: var(--font-mono); font-size: .74rem; font-weight: 800; border: 1.5px solid #000; border-radius: 999px; padding: .05rem .55rem; direction: ltr; }
+.einsp .ei-why, .einsp .ei-hint, .einsp .ei-q { margin: 0; color: hsl(var(--muted-foreground)); font-size: .74rem; }
+.einsp .ei-q { color: hsl(var(--foreground)); font-size: .78rem; font-weight: 800; }
+/* the choices: one per row, the protocol on the left, its kind as a chip on the right */
+.einsp .ei-opts { display: grid; gap: .3rem; }
+.einsp .ei-opt { display: flex; align-items: center; gap: .45rem; width: 100%; padding: .3rem .5rem; border: 1.5px solid hsl(var(--foreground) / .25); border-radius: 8px; background: hsl(var(--card)); color: inherit; font: inherit; text-align: start; cursor: pointer; direction: ltr; transition: border-color .1s, background .1s; }
+.einsp .ei-opt b { flex: 1; min-width: 0; font-size: .76rem; font-weight: 800; overflow-wrap: anywhere; }
+.einsp .ei-opt:hover { border-color: hsl(var(--foreground)); }
+.einsp .ei-opt.on { border: 2px solid #000; background: hsl(var(--accent)); box-shadow: 0 2px 0 #000; }
+.einsp .ei-dot { flex: none; width: 12px; height: 12px; border: 1.5px solid hsl(var(--foreground) / .5); border-radius: 50%; background: hsl(var(--card)); }
+.einsp .ei-opt.on .ei-dot { border: 3.5px solid #000; }
+.einsp .ei-kind { flex: none; white-space: nowrap; font-family: var(--font-mono); font-size: .62rem; font-weight: 800; padding: .05rem .4rem; border-radius: 999px; background: hsl(var(--foreground) / .08); }
 .einsp .ei-kind.k-async { background: hsl(78 78% 66% / .7); }
-.einsp .ei-link { justify-self: start; padding: 0; border: 0; background: none; color: hsl(var(--primary)); font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }
-.einsp .ei-del { justify-self: start; display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .5rem; border: 1.5px solid hsl(var(--destructive)); border-radius: 6px; background: none; color: hsl(var(--destructive)); font: inherit; font-size: .76rem; font-weight: 800; cursor: pointer; }
+.einsp .ei-kind.k-replication { background: hsl(252 85% 80% / .6); }
+.einsp .ei-opt.on .ei-kind { background: hsl(var(--card) / .7); }
+/* the bottom row: «back to…» on one side, a small delete on the other */
+.einsp .ei-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding-top: .45rem; border-top: 1px solid hsl(var(--foreground) / .12); }
+.einsp .ei-link { padding: 0; border: 0; background: none; color: hsl(var(--primary)); font: inherit; font-size: .74rem; font-weight: 800; text-align: start; cursor: pointer; }
+.einsp .ei-link:hover { text-decoration: underline; }
+.einsp .ei-del { margin-inline-start: auto; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; color: hsl(var(--destructive)); cursor: pointer; }
 .einsp .ei-del:hover { background: hsl(var(--destructive) / .1); }
-.einsp .ei-note { padding: .35rem .5rem; border: 1.5px solid #000; border-radius: 7px; background: hsl(var(--accent) / .35); font-size: .76rem; font-weight: 700; }
+.einsp .ei-note { padding: .35rem .5rem; border: 1.5px solid #000; border-radius: 7px; background: hsl(var(--accent) / .35); font-size: .74rem; font-weight: 700; }
 
 /* ---------- «رسم بس» (R4): a component that is only drawn looks faded and dashed; the bar over the selected one toggles it ---------- */
 .board .node.visual { opacity: .55; border-style: dashed; box-shadow: none; filter: grayscale(.6); }
@@ -336,3 +347,23 @@
 
 /* the empty Playground board: one small faded mark instead of a sentence */
 .board .pg-empty-icon { display: grid; place-items: center; width: 64px; height: 64px; border: 2px dashed hsl(var(--foreground) / .25); border-radius: 16px; color: hsl(var(--foreground) / .3); }
+
+/* ---------- a selected card (Playground): calm, one outline, the actions in the bar above ----------
+   No delete badge on the card (the bar's trash, the toolbox or the Delete key remove it), a thin outline that follows
+   the card's rounded corners, and a small connect dot. */
+.board.cards .node.sel { outline: 2px solid hsl(var(--primary)); outline-offset: 3px; }
+.board.multi.cards .node.sel { outline-style: dashed; }
+.board.cards .node .del, .board.cards .node.sel:not(.fixed) .del { display: none; }
+.board.cards .node .port { width: 12px; height: 12px; margin-top: -6px; right: -7px; border: 2px solid hsl(var(--card)); background: hsl(var(--primary)); box-shadow: 0 0 0 1.5px hsl(var(--primary)); }
+.board.cards .node .port:hover { transform: scale(1.3); background: hsl(var(--primary)); }
+.board:not(.mini) .node.sel .port { opacity: 0; }
+.board:not(.mini):not(.running) .node:hover .port, .board.linking .node .port { opacity: 1; }
+/* the bar above a selected card: small and quiet */
+.nbar { gap: .15rem; padding: .15rem; border: 1.5px solid hsl(var(--foreground) / .85); border-radius: 8px; box-shadow: 0 2px 6px hsl(var(--foreground) / .15); transform: translate(-50%, calc(-100% - 10px)); }
+.nbar button { padding: .15rem .4rem; font-size: .72rem; }
+.nbar .nb-sep { width: 1px; align-self: stretch; margin: .15rem .1rem; background: hsl(var(--foreground) / .15); }
+.nbar .nb-del { color: hsl(var(--destructive)); padding: .15rem .3rem; }
+.nbar .nb-del:hover { background: hsl(var(--destructive) / .1); }
+.nbar .nb-info { padding: .15rem .3rem; }
+.nbar .nb-info.on { background: hsl(var(--primary) / .12); color: hsl(var(--primary)); }
+

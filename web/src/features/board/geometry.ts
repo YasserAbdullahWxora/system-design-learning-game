@@ -170,14 +170,9 @@ export function cardRoutes(nodes: BoardNode[], edges: BoardEdge[], s: Size): Rou
       const dir = Math.sign(x2 - x1) || 1, ind = inDeg[r.e.to], outd = outDeg[r.e.from]
       const room = Math.abs(x2 - x1), near = Math.min(34, room / 2)
       const auto = ind > 1 && ind >= outd ? x2 - dir * near : outd > 1 ? x1 + dir * near : (x1 + x2) / 2
-      const { at: mx, min, max } = bendAt(auto, x1, x2, r.e.bend)
-      pts = [[x1, y1], [mx, y1], [mx, y2], [x2, y2]]
-      mid = { x: mx, y: (y1 + y2) / 2, axis: 'x', auto, min, max, len: Math.abs(y2 - y1) }
+      ;({ pts, mid } = zRoute([x1, y1], [x2, y2], auto, r.e.bend))
     } else {
-      const auto = (y1 + y2) / 2
-      const { at: my, min, max } = bendAt(auto, y1, y2, r.e.bend)
-      pts = [[x1, y1], [x1, my], [x2, my], [x2, y2]]
-      mid = { x: (x1 + x2) / 2, y: my, axis: 'y', auto, min, max, len: Math.abs(x2 - x1) }
+      ;({ pts, mid } = flipRoute(zRoute([y1, x1], [y2, x2], (y1 + y2) / 2, r.e.bend)))
     }
     return { e: r.e, i: r.i, pts, dir: din, mid }
   })
@@ -188,7 +183,35 @@ const STUB = 24
 /** How far a U-turn or a detour can be dragged out. */
 const REACH = 400
 const flip = (p: Pt): Pt => [p[1], p[0]]
+/** A route solved with x and y swapped, swapped back. */
+const flipRoute = (r: { pts: Pt[]; mid: BendHandle }) =>
+  ({ pts: r.pts.map(flip), mid: { ...r.mid, x: r.mid.y, y: r.mid.x, axis: r.mid.axis === 'x' ? 'y' as const : 'x' as const } })
+/** A middle piece shorter than this is too small to grab: the arrow counts as straight. */
+export const STRAIGHT = 16
+const fin = (v: number | undefined) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 
+/**
+ * Two ends facing each other left/right: the usual Z, its middle (vertical) piece at `auto`, slid left/right by
+ * the bend. An arrow that is (almost) straight has no middle piece to slide, so its bend pulls the line up or down
+ * instead, a detour into the free space above or below; with no bend it stays the straight line it always was.
+ */
+function zRoute(p1: Pt, tip: Pt, auto: number, bend = 0): { pts: Pt[]; mid: BendHandle } {
+  const [x1, y1] = p1, [x2, y2] = tip
+  if (Math.abs(y2 - y1) >= STRAIGHT) {
+    const { at, min, max } = bendAt(auto, x1, x2, bend)
+    return { pts: [p1, [at, y1], [at, y2], tip], mid: { x: at, y: (y1 + y2) / 2, axis: 'x', auto, min, max, len: Math.abs(y2 - y1) } }
+  }
+  const dir = Math.sign(x2 - x1) || 1, s = Math.min(STUB, Math.abs(x2 - x1) / 3)
+  const xa = x1 + dir * s, xb = x2 - dir * s, base = (y1 + y2) / 2
+  const at = clamp(base + fin(bend), base - REACH, base + REACH)
+  const mid: BendHandle = { x: (xa + xb) / 2, y: at, axis: 'y', auto: base, min: base - REACH, max: base + REACH, len: Math.abs(xb - xa) }
+  if (at === base) {
+    // no bend: the board's own route, unchanged
+    const { at: mx } = bendAt(auto, x1, x2, 0)
+    return { pts: [p1, [mx, y1], [mx, y2], tip], mid }
+  }
+  return { pts: [p1, [xa, y1], [xa, at], [xb, at], [xb, y2], tip], mid }
+}
 /**
  * A right-angle route between any two sides (the student picked at least one). `p1` = the port, `nA` = the way out
  * of the source side; `tip` = the arrow tip, `nB` = the way out of the target side (the arrow enters against it).
@@ -196,31 +219,42 @@ const flip = (p: Pt): Pt => [p[1], p[0]]
 export function freeRoute(p1: Pt, nA: Pt, tip: Pt, nB: Pt, bend = 0): { pts: Pt[]; mid: BendHandle } {
   const hA = nA[0] !== 0, hB = nB[0] !== 0
   if (hA && hB) return sameAxis(p1, nA, tip, nB, bend)
-  if (!hA && !hB) {
-    // the same thing turned on its side: solve it as left/right, then swap x and y back
-    const r = sameAxis(flip(p1), flip(nA), flip(tip), flip(nB), bend)
-    return { pts: r.pts.map(flip), mid: { ...r.mid, x: r.mid.y, y: r.mid.x, axis: r.mid.axis === 'x' ? 'y' : 'x' } }
-  }
+  // the same thing turned on its side: solve it as left/right, then swap x and y back
+  if (!hA && !hB) return flipRoute(sameAxis(flip(p1), flip(nA), flip(tip), flip(nB), bend))
   // one side faces left/right, the other up/down
-  const [x1, y1] = p1, [x2, y2] = tip
-  const corner: Pt = hA ? [x2, y1] : [x1, y2]
-  const ok = hA ? (x2 - x1) * nA[0] > 0 && (y1 - y2) * nB[1] > 0 : (y2 - y1) * nA[1] > 0 && (x1 - x2) * nB[0] > 0
-  const flat = { x: corner[0], y: corner[1], axis: 'x' as const, auto: 0, min: 0, max: 0, len: 0 }
-  // an L when the corner lies outside both cards; else out, across, and in through a stub
-  if (ok) return { pts: [p1, corner, tip], mid: flat }
-  const a1: Pt = [x1 + nA[0] * STUB, y1 + nA[1] * STUB], b1: Pt = [x2 + nB[0] * STUB, y2 + nB[1] * STUB]
-  const turn: Pt = hA ? [a1[0], b1[1]] : [b1[0], a1[1]]
-  return { pts: [p1, a1, turn, b1, tip], mid: flat }
+  return hA ? mixedRoute(p1, nA, tip, nB, bend) : flipRoute(mixedRoute(flip(p1), flip(nA), flip(tip), flip(nB), bend))
+}
+
+/**
+ * Leaves left/right, arrives up/down. With no bend: an L when its corner is clear of both cards, else out of the
+ * source, across, and down into the target through a short stub. The handle sits on the piece that runs across
+ * (left/right) and slides it up or down; it stays on the target's outer side so the arrow never cuts through it.
+ */
+function mixedRoute(p1: Pt, nA: Pt, tip: Pt, nB: Pt, bend = 0): { pts: Pt[]; mid: BendHandle } {
+  const [x1, y1] = p1, [x2, y2] = tip, out = nB[1]
+  const ok = (x2 - x1) * nA[0] > 0 && (y1 - y2) * out > 0
+  const a1: Pt = [x1 + nA[0] * STUB, y1]
+  // the across piece: at the source's height for an L, else a stub out of the target
+  const base = ok ? y1 : y2 + out * STUB
+  // it can go further out, but no closer to the target than a stub (the arrow comes straight into the side)
+  const lim = y2 + out * Math.min(STUB, Math.abs(base - y2))
+  const min = out < 0 ? base - REACH : lim, max = out < 0 ? lim : base + REACH
+  const at = clamp(base + fin(bend), Math.min(min, base), Math.max(max, base))
+  if (ok && at === y1) {
+    const mid: BendHandle = { x: (x1 + x2) / 2, y: y1, axis: 'y', auto: base, min, max, len: Math.abs(x2 - x1) }
+    return { pts: [p1, [x2, y1], tip], mid }
+  }
+  // out of the source (the bend point halfway when there is room, else a stub), up/down to the across piece, in
+  const xa = ok ? (x1 + x2) / 2 : a1[0]
+  const mid: BendHandle = { x: (xa + x2) / 2, y: at, axis: 'y', auto: base, min, max, len: Math.abs(x2 - xa) }
+  return { pts: [p1, [xa, y1], [xa, at], [x2, at], tip], mid }
 }
 
 /** Both sides face left/right: facing each other (Z), the same way (U), or away from each other (S). */
 function sameAxis(p1: Pt, nA: Pt, tip: Pt, nB: Pt, bend: number): { pts: Pt[]; mid: BendHandle } {
   const [x1, y1] = p1, [x2, y2] = tip, da = nA[0]
-  if (da === -nB[0] && (x2 - x1) * da > 0) {
-    // facing each other with room between: the board's usual Z, its middle piece slides left/right
-    const auto = (x1 + x2) / 2, { at, min, max } = bendAt(auto, x1, x2, bend)
-    return { pts: [p1, [at, y1], [at, y2], tip], mid: { x: at, y: (y1 + y2) / 2, axis: 'x', auto, min, max, len: Math.abs(y2 - y1) } }
-  }
+  // facing each other with room between: the board's usual Z (a straight one can be pulled up/down)
+  if (da === -nB[0] && (x2 - x1) * da > 0) return zRoute(p1, tip, (x1 + x2) / 2, bend)
   if (da === nB[0]) {
     // both the same way: a U that goes out past the further card; it can be dragged further out, not in
     const auto = da > 0 ? Math.max(x1, x2) + STUB : Math.min(x1, x2) - STUB

@@ -7,7 +7,7 @@ import { tidyLayout } from '@/core/layout.ts';
 import { toSVG } from '@/core/exportSvg.ts';
 
 const wide = { id: 'a', type: 'app', x: 0, y: 0, w: 300, h: 100 };
-const plain = { id: 'b', type: 'db', x: 500, y: 0 };
+const plain: { id: string; type: string; x: number; y: number; w?: number; h?: number } = { id: 'b', type: 'db', x: 500, y: 0 };
 
 describe('a resized card', () => {
   it('has its own size and center; an unsized card keeps the default', () => {

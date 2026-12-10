@@ -37,7 +37,7 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
     latest.current = { onReady }
     ctrl.setHandlers({ onChange, onSelect, onToast })
   })
-  useSyncExternalStore(ctrl.subscribe, ctrl.getVersion)
+  const version = useSyncExternalStore(ctrl.subscribe, ctrl.getVersion)
 
   const boardEl = useRef<HTMLDivElement>(null)
   const worldEl = useRef<HTMLDivElement>(null)
@@ -54,6 +54,9 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
 
   // hovering a card shows what the component is (cards boards only); any press hides it
   const [tip, setTip] = useState<TipAt | null>(null)
+  /** the selected card whose info card is open (the bar's «i» button); closes when another card is selected */
+  const [info, setInfo] = useState<string | null>(null)
+  const [infoTip, setInfoTip] = useState<TipAt | null>(null)
   const hoverTip = (e: React.PointerEvent) => {
     if (!ctrl.cards || !ctrl.tips || e.buttons || ctrl.panning) return
     const el = (e.target as HTMLElement).closest<HTMLElement>('.node')
@@ -72,20 +75,29 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
   // frames say what is inside them (R4, Playground only; core/frames.ts decides who is inside)
   const owns = ctrl.inspectsEdges ? frameOwns(ctrl) : {}
   const sel = ctrl.inspectsEdges && !ctrl.running && ctrl.selected ? ctrl.nodeById(ctrl.selected) : undefined
+  // the info card sits under the selected card on screen: measured after each render, so it follows a moved card
+  const infoId = sel && info === sel.id ? sel.id : null
+  useLayoutEffect(() => {
+    const n = infoId ? ctrl.nodeById(infoId) : undefined
+    setInfoTip(n ? infoAt(boardEl.current, n) : null)
+  }, [ctrl, infoId, version])
   // the arrows' middle handles: only while editing the Playground board, not while traffic runs
   const bendable = ctrl.inspectsEdges && !ctrl.running && t !== 'eraser'
-  // in focus: a hovered component and its connections, or a hovered arrow and its two ends
-  const fe = ctrl.focusEdge && !ctrl.running ? ctrl.edgeByKey(ctrl.focusEdge) : undefined
+  // in focus: the selected arrow and its two ends (it holds the focus, whatever the pointer passes over, until it is
+  // deselected); else a hovered component and its connections, or a hovered arrow and its two ends
+  const selE = ctrl.inspectsEdges && !ctrl.running && ctrl.selEdge ? ctrl.edgeByKey(ctrl.selEdge) : undefined
+  const fe = selE || (ctrl.focusEdge && !ctrl.running ? ctrl.edgeByKey(ctrl.focusEdge) : undefined)
+  const hoverNode = selE ? null : ctrl.focus
   const near = new Set<string>()
-  if (ctrl.focus) {
-    near.add(ctrl.focus)
+  if (hoverNode) {
+    near.add(hoverNode)
     ctrl.edges.forEach((e) => {
-      if (e.from === ctrl.focus || e.to === ctrl.focus) near.add(e.from).add(e.to)
+      if (e.from === hoverNode || e.to === hoverNode) near.add(e.from).add(e.to)
     })
   }
   if (fe) near.add(fe.from).add(fe.to)
   const lit = (from: string, to: string) =>
-    (!!ctrl.focus && (from === ctrl.focus || to === ctrl.focus)) || (!!fe && fe.from === from && fe.to === to)
+    (!!hoverNode && (from === hoverNode || to === hoverNode)) || (!!fe && fe.from === from && fe.to === to)
 
   return (
     <div className={cx(className, ctrl.running && 'is-running')} data-testid={testId}>
@@ -103,7 +115,8 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
           t === 'eraser' && 't-eraser',
           t === 'rect' && 't-rect',
           ctrl.selCount() > 1 && 'multi',
-          (!!ctrl.focus || !!fe) && 'focus',
+          (!!hoverNode || !!fe) && 'focus',
+          !!selE && 'edge-sel',
           !!ctrl.linkFrom && 'linking',
           ctrl.showUtil && 'show-util',
           ctrl.running && 'running',
@@ -136,7 +149,7 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
                     </path>
                     <path className="edge-line" data-testid="board-edge" d={p.line} />
                     <path className="edge-head" d={p.head} />
-                    {bendable && p.mid && p.mid.len >= BEND_MIN_LEN && <BendGrip i={p.i} mid={p.mid} on={ctrl.bending === p.key} z={ctrl.z} />}
+                    {bendable && p.mid && p.mid.len >= (ctrl.selEdge === p.from + '>' + p.to ? 4 : BEND_MIN_LEN) && <BendGrip i={p.i} mid={p.mid} on={ctrl.bending === p.key} z={ctrl.z} />}
                   </g>
                 ) : (
                   <Fragment key={p.key}>
@@ -202,7 +215,10 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
           live={tip?.id && ctrl.cards && ctrl.showUtil ? nodeLive(ctrl.liveAn, tip.id, sends(tip.type)) : null}
         />
         {ctrl.inspectsEdges && ctrl.selEdge && ctrl.edgeInspector && !ctrl.running && <EdgeInspector ctrl={ctrl} edgeKey={ctrl.selEdge} />}
-        {sel && sel.type !== 'client' && !ctrl.pendingLink && <NodeBar ctrl={ctrl} n={sel} />}
+        {sel && sel.type !== 'client' && !ctrl.pendingLink && (
+          <NodeBar ctrl={ctrl} n={sel} info={info === sel.id} onInfo={() => setInfo(info === sel.id ? null : sel.id)} />
+        )}
+        {sel && info === sel.id && <ComponentTip at={infoTip} />}
         {ctrl.inspectsEdges && ctrl.pendingLink && !ctrl.running && <ConnectPicker ctrl={ctrl} />}
         {ctrl.marquee && (
           <div className="marquee" style={{ left: ctrl.marquee.x, top: ctrl.marquee.y, width: ctrl.marquee.w, height: ctrl.marquee.h }} />
@@ -233,9 +249,8 @@ function BendGrip({ i, mid, on, z }: { i: number; mid: BendHandle; on: boolean; 
       height={h}
       rx={4 * k}
       style={{ strokeWidth: 1.5 * k }}
-    >
-      <title>اسحب تحرّك الخط، ودبل كليك يرجّعه مكانه</title>
-    </rect>
+      aria-label="اسحب تحرّك الخط، ودبل كليك يرجّعه مكانه"
+    />
   )
 }
 
@@ -249,6 +264,8 @@ function EdgeEnds({ ctrl, edgeKey }: { ctrl: BoardController; edgeKey: string })
   const e = ctrl.edgeByKey(edgeKey), pts = ctrl.routes[edgeKey]
   if (!e || !pts || pts.length < 2) return null
   const drag = ctrl.endDrag, dn = drag && ctrl.nodeById(drag.node)
+  // the ends keep about the same size on screen when the board is zoomed out (up to 3×), so they can still be grabbed
+  const k = 1 / clamp(ctrl.z, 1 / 3, 1)
   const ends: ['from' | 'to', [number, number], boolean][] = [
     ['from', pts[0], !!e.fromSide],
     ['to', pts[pts.length - 1], !!e.toSide],
@@ -259,7 +276,7 @@ function EdgeEnds({ ctrl, edgeKey }: { ctrl: BoardController; edgeKey: string })
         // each side of the card as a thin bar; the one the end is on now is lit
         const z = sizeOf(dn, ctrl.size), m = sideMid(dn, sd, ctrl.size), v = sd === 'l' || sd === 'r'
         const w = v ? 0 : z.w, h = v ? z.h : 0
-        return <span key={sd} className={cx('eside', v ? 'v' : 'h', drag!.side === sd && 'on')} style={{ left: m.x - w / 2, top: m.y - h / 2, width: w, height: h }} />
+        return <span key={sd} className={cx('eside', v ? 'v' : 'h', drag!.side === sd && 'on')} style={{ left: m.x - w / 2, top: m.y - h / 2, width: w, height: h, ['--k' as string]: k }} />
       })}
       {ends.map(([end, [x, y], pinned]) => (
         <span
@@ -267,8 +284,8 @@ function EdgeEnds({ ctrl, edgeKey }: { ctrl: BoardController; edgeKey: string })
           className={cx('eend', pinned && 'pinned', !!drag && 'dragging')}
           data-end={end}
           data-testid={'edge-end-' + end}
-          style={{ left: x, top: y }}
-          title="اسحب لأي جنب في الكارت (دبل كليك يرجّعه)"
+          style={{ left: x, top: y, ['--k' as string]: k }}
+          aria-label="اسحب لأي حتة على أي جنب في الكارت (دبل كليك يرجّعه)"
         />
       ))}
     </>
@@ -334,7 +351,7 @@ function NodeCard({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; near
         near && 'near',
         ctrl.linkFrom === n.id && 'src',
         n.visualOnly && 'visual',
-        (n.w || n.h) && 'sized',
+        !!(n.w || n.h) && 'sized',
       )}
       data-id={n.id}
       data-visual={n.visualOnly ? '1' : undefined}
@@ -444,7 +461,13 @@ function frameOwns(ctrl: BoardController): Record<string, string> {
 }
 
 /** The bar over the selected component (Playground): «رسم بس» = drawn on the board, left out of the simulation. */
-function NodeBar({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
+/** Where the info card opens: under the card on screen (read from the DOM each render, so it follows a moved card). */
+function infoAt(board: HTMLElement | null, n: BoardNode): TipAt | null {
+  const el = board?.querySelector<HTMLElement>(`.node[data-id="${CSS.escape(n.id)}"]`)
+  return el ? { type: n.type, label: n.label, rect: el.getBoundingClientRect(), side: 'below', id: n.id } : null
+}
+
+function NodeBar({ ctrl, n, info, onInfo }: { ctrl: BoardController; n: BoardNode; info: boolean; onInfo: () => void }) {
   const on = !!n.visualOnly
   const left = (n.x + ctrl.sizeOf(n).w / 2) * ctrl.z + ctrl.pan.x
   const top = n.y * ctrl.z + ctrl.pan.y
@@ -464,6 +487,23 @@ function NodeBar({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
           <rect x="3" y="5" width="18" height="14" rx="2" strokeDasharray="4 3" />
         </svg>
         رسم بس
+      </button>
+      <span className="nb-sep" aria-hidden="true" />
+      <button
+        className={cx('nb-info', info && 'on')}
+        data-testid="node-info"
+        aria-pressed={info}
+        aria-label="معلومات عن الـ component"
+        title="الـ component ده بيعمل إيه"
+        onClick={onInfo}
+      >
+        <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9.5" />
+          <path d="M12 11v6M12 7.5v.01" />
+        </svg>
+      </button>
+      <button className="nb-del" data-testid="node-delete" aria-label="احذف" title="احذف (Del)" onClick={() => ctrl.deleteSelected()}>
+        <Icon name="trash" size={14} />
       </button>
     </div>
   )
@@ -548,7 +588,8 @@ function Toolbox({ ctrl }: { ctrl: BoardController }) {
     undo: !ctrl.canUndo,
     redo: !ctrl.canRedo,
     dup: !ctrl.hasSelection,
-    del: !ctrl.hasSelection,
+    // a selected arrow can be deleted from here too
+    del: !ctrl.hasSelection && !(ctrl.inspectsEdges && ctrl.selEdge),
   }
   const pickTool = (tool: Tool) => {
     sfx('click')

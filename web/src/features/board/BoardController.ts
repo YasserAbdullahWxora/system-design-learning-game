@@ -617,6 +617,8 @@ export class BoardController implements BoardApi {
     this.changed()
   }
   deleteSelected() {
+    // nothing else selected but an arrow (the toolbox's delete, Delete key): the arrow goes
+    if (!this.running && !this.selCount() && this.selEdge) return this.deleteEdge(this.selEdge)
     if (this.running || !this.selCount()) return
     const nids = [...this.selN].filter((id) => id !== 'client'), sids = [...this.selS]
     if (!nids.length && !sids.length) return

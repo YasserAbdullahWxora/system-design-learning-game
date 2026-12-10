@@ -88,3 +88,43 @@ describe('a bend is saved', () => {
     if (!out.ok) expect(out.errors.join(' ')).toContain('bend');
   });
 });
+
+describe('every arrow can be curved', () => {
+  const rightAngles = (pts: [number, number][]) => pts.every((p, k) => k === 0 || p[0] === pts[k - 1][0] || p[1] === pts[k - 1][1]);
+  // side by side at the same height: a straight arrow
+  const s1 = { id: 's1', type: 'app', x: 0, y: 0 };
+  const s2 = { id: 's2', type: 'db', x: 400, y: 0 };
+
+  it('a straight arrow stays straight with no bend, and its handle pulls up/down', () => {
+    const [r] = cardRoutes([s1, s2], [{ from: 's1', to: 's2' }], CARD);
+    expect(new Set(r.pts.map((p) => p[1])).size).toBe(1);
+    expect(r.mid.axis).toBe('y');
+    expect(r.mid.len).toBeGreaterThan(100);
+  });
+
+  it('a bend pulls a straight arrow into a detour above or below, right angles only', () => {
+    const [up] = cardRoutes([s1, s2], [{ from: 's1', to: 's2', bend: -80 }], CARD);
+    const y0 = CARD.h / 2;
+    expect(Math.min(...up.pts.map((p) => p[1]))).toBe(y0 - 80);
+    expect(up.pts[0]).toEqual([CARD.w, y0]);
+    expect(rightAngles(up.pts)).toBe(true);
+    expect(up.mid.y).toBe(y0 - 80);
+    const [down] = cardRoutes([s1, s2], [{ from: 's1', to: 's2', bend: 60 }], CARD);
+    expect(Math.max(...down.pts.map((p) => p[1]))).toBe(y0 + 60);
+  });
+
+  it('an L (an end moved to a top side) has a handle too: it lifts the piece that runs across', () => {
+    const t = { id: 't', type: 'db', x: 400, y: 300 };
+    const flat = cardRoutes([s1, t], [{ from: 's1', to: 't', toSide: 't' }], CARD)[0];
+    expect(flat.pts).toHaveLength(3);
+    expect(flat.mid).toMatchObject({ axis: 'y', y: CARD.h / 2 });
+    const lifted = cardRoutes([s1, t], [{ from: 's1', to: 't', toSide: 't', bend: -40 }], CARD)[0];
+    expect(lifted.pts).toHaveLength(5);
+    expect(rightAngles(lifted.pts)).toBe(true);
+    expect(lifted.mid.y).toBe(CARD.h / 2 - 40);
+    // it can't drop into the target: it stops a stub above its top
+    const low = cardRoutes([s1, t], [{ from: 's1', to: 't', toSide: 't', bend: 999 }], CARD)[0];
+    expect(low.mid.y).toBe(t.y - 3 - 24);
+  });
+});
+

@@ -35,7 +35,7 @@ export function EdgeInspector({ ctrl, edgeKey }: { ctrl: BoardController; edgeKe
     <div className="einsp" role="dialog" aria-label="نوع الوصلة" data-testid="edge-inspector" style={{ left, top }}>
       <div className="ei-head">
         <b>{name(e.from)}</b>
-        <span className="ei-arrow">←</span>
+        <span className="ei-arrow" aria-label="لـ">←</span>
         <b>{name(e.to)}</b>
         <button className="ei-x" aria-label="اقفل" onClick={() => ctrl.selectEdge(null)}>
           <Icon name="x" size={14} />
@@ -70,6 +70,7 @@ export function EdgeInspector({ ctrl, edgeKey }: { ctrl: BoardController; edgeKe
                   title={c.hint || undefined}
                   onClick={() => ctrl.setEdgeChoice(edgeKey, c)}
                 >
+                  <span className="ei-dot" aria-hidden="true" />
                   <b className="latin">{c.protocol}</b>
                   <span className={'ei-kind k-' + c.kind}>{c.kind}</span>
                 </button>
@@ -77,17 +78,19 @@ export function EdgeInspector({ ctrl, edgeKey }: { ctrl: BoardController; edgeKe
             })}
           </div>
           <p className="ei-hint">{KIND_HINT[info.kind]}</p>
-          {canReset && (
-            <button className="ei-link" data-testid="edge-reset" onClick={() => { setOpen(null); ctrl.setEdgeChoice(edgeKey, null) }}>
-              {info.decision ? 'رجّعها HTTP API · sync' : 'رجّعها زي ما السيستم اختار (' + info.rule.protocol + ')'}
-            </button>
-          )}
         </>
       )}
 
-      <button className="ei-del" data-testid="edge-delete" onClick={() => ctrl.deleteEdge(edgeKey)}>
-        <Icon name="trash" size={13} /> احذف الوصلة
-      </button>
+      <div className="ei-foot">
+        {showChoices && canReset && (
+          <button className="ei-link" data-testid="edge-reset" onClick={() => { setOpen(null); ctrl.setEdgeChoice(edgeKey, null) }}>
+            {info.decision ? 'رجّعها HTTP API · sync' : 'رجّعها زي ما السيستم اختار (' + info.rule.protocol + ')'}
+          </button>
+        )}
+        <button className="ei-del" data-testid="edge-delete" aria-label="احذف الوصلة" title="احذف الوصلة (Del)" onClick={() => ctrl.deleteEdge(edgeKey)}>
+          <Icon name="trash" size={14} />
+        </button>
+      </div>
     </div>
   )
 }

@@ -75,7 +75,7 @@ describe('the engine skips «رسم بس» nodes', () => {
     expect(chaosVictim(G, analyze(G))).not.toBe('big');
   });
   it('fullRun and the practice checks ignore them too', () => {
-    const lvl = { goals: [], stars: [{ test: () => true }, { test: () => true }, { test: () => true }], spike: 1.5, chaos: true };
+    const lvl = { goals: [], stars: [{ label: '', test: () => true }, { label: '', test: () => true }, { label: '', test: () => true }], spike: 1.5, chaos: true };
     const a = fullRun(drawn, lvl);
     const b = fullRun(plain, lvl);
     expect(a.victim).toBe(b.victim);
