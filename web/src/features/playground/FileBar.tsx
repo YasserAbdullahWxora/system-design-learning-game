@@ -1,6 +1,6 @@
 /*
  * The file bar (R5), top center of the Playground: which board is open (its menu: every board, its versions, new,
- * copy, Import JSON), the «اتحفظ» word, and Export SVG. core/boards.ts decides everything; this only shows it and
+ * copy, Import JSON), the «اتحفظ» word, and Export (SVG, PNG, PDF). core/boards.ts decides everything; this only shows it and
  * reports clicks. Design: legacy/design-poc/real-tool/ (?s=boards).
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
@@ -21,8 +21,15 @@ type Props = {
   onRestore: (versionId: string) => void
   onNameVersion: (name: string) => void
   onImport: () => void
-  onExportSvg: () => void
+  onExport: (format: ExportFormat) => void
 }
+
+export type ExportFormat = 'svg' | 'png' | 'pdf'
+const FORMATS: [ExportFormat, string, string][] = [
+  ['png', 'PNG', 'صورة عادية، تتبعت في أي حتة'],
+  ['svg', 'SVG', 'بتكبر من غير ما تبوظ، وتتفتح في Figma'],
+  ['pdf', 'PDF', 'صفحة واحدة على مقاس التصميم'],
+]
 
 /** An inline name field: Enter saves, Escape or leaving it cancels. */
 function NameInput({ initial, placeholder, testId, onDone }: { initial: string; placeholder?: string; testId: string; onDone: (name: string | null) => void }) {
@@ -47,8 +54,9 @@ function NameInput({ initial, placeholder, testId, onDone }: { initial: string; 
   )
 }
 
-export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename, onDelete, onRestore, onNameVersion, onImport, onExportSvg }: Props) {
+export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename, onDelete, onRestore, onNameVersion, onImport, onExport }: Props) {
   const [open, setOpen] = useState(false)
+  const [exp, setExp] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [naming, setNaming] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -61,18 +69,20 @@ export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename,
 
   // a click outside or Escape closes the menu
   useEffect(() => {
-    if (!open) return
-    const down = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false)
-    const key = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    if (!open && !exp) return
+    const close = () => { setOpen(false); setExp(false) }
+    const down = (e: PointerEvent) => !root.current?.contains(e.target as Node) && close()
+    const key = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && close()
     window.addEventListener('pointerdown', down, true)
     window.addEventListener('keydown', key)
     return () => {
       window.removeEventListener('pointerdown', down, true)
       window.removeEventListener('keydown', key)
     }
-  }, [open])
+  }, [open, exp])
   const act = (f: () => void) => () => {
     setOpen(false)
+    setExp(false)
     f()
   }
 
@@ -87,6 +97,7 @@ export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename,
         onClick={() => {
           setNow(Date.now())
           setOpen((o) => !o)
+          setExp(false)
           setRenaming(null)
           setNaming(false)
         }}
@@ -100,13 +111,36 @@ export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename,
         اتحفظ
       </span>
       <span className="fb-sep" />
-      <button className="fb-btn" data-testid="pg-export-svg" title="نزّل البورد كصورة SVG (بتكبر من غير ما تبوظ)" onClick={onExportSvg}>
+      <button
+        className={'fb-btn' + (exp ? ' on' : '')}
+        data-testid="pg-export-image"
+        aria-expanded={exp}
+        aria-haspopup="menu"
+        title="نزّل البورد كصورة: PNG أو SVG أو PDF"
+        onClick={() => {
+          setExp((o) => !o)
+          setOpen(false)
+        }}
+      >
         <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
           <path d="M12 4v11m-4-4 4 4 4-4" />
         </svg>
-        <span className="latin">SVG</span>
+        <span className="latin">Export</span>
+        <Icon name="chev" size={12} className="fb-chev" />
       </button>
+
+      {exp && (
+        <div className="fb-menu fb-export" role="menu" data-testid="pg-export-menu">
+          <h6>نزّل {cur.name} كـ</h6>
+          {FORMATS.map(([f, label, hint]) => (
+            <button key={f} className="fb-act" role="menuitem" data-testid={'pg-export-' + f} onClick={act(() => onExport(f))}>
+              <span className="fb-fmt latin">{label}</span>
+              <small>{hint}</small>
+            </button>
+          ))}
+        </div>
+      )}
 
       {open && (
         <div className="fb-menu" role="menu" data-testid="pg-boards-menu">

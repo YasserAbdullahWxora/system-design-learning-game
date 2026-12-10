@@ -94,6 +94,8 @@ export interface BoardApi {
   changed(): void
   clear(): void
   setSelection(nodeIds: string[], stickyIds: string[]): void
+  /** select an arrow by its "from>to" key (null = none) */
+  selectEdge(key: string | null): void
   deleteSelected(): void
   fit(): void
   sizeCanvas(): void

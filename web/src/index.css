@@ -206,6 +206,10 @@
 .fb-ver.add { border-style: dashed; color: hsl(var(--primary)); }
 .fb-act { display: flex; align-items: center; gap: .5rem; padding: .4rem .5rem; border: 0; border-radius: 8px; background: none; font-size: .86rem; text-align: start; }
 .fb-act:hover { background: hsl(var(--muted)); }
+.fb-menu.fb-export { width: 270px; }
+.fb-export .fb-act small { font-size: .74rem; font-weight: 700; color: hsl(var(--muted-foreground)); }
+.fb-export .fb-fmt { flex: none; width: 3rem; padding: .1rem 0; border: 2px solid #000; border-radius: 6px; background: hsl(var(--accent)); font-size: .74rem; font-weight: 900; text-align: center; }
+.pg-filebar .fb-btn.on { transform: translateY(2px); box-shadow: none; }
 @media (max-width: 900px) { .pg-filebar .fb-pick { max-width: 140px; } .pg-filebar .fb-saved { display: none; } }
 .pg-filebar .fb-chev { transform: rotate(-90deg); transition: transform .15s; } .pg-filebar .fb-pick.on .fb-chev { transform: rotate(90deg); }
 

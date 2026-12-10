@@ -6,7 +6,7 @@
  *   step 5: saving and restoring (sd2:playground, sd2:playground:ui), custom components (create, edit, delete).
  *   step 6: the board itself is React (features/board), no legacy adapter any more.
  *   R1 (real tool): Export / Import the design as a JSON file (core/schema.ts decides, app/files.ts touches the browser).
- *   R5: many boards and their versions (core/boards.ts) in the file bar, and Export SVG (core/exportSvg.ts).
+ *   R5: many boards and their versions (core/boards.ts) in the file bar, and Export as SVG / PNG / PDF, drawn from the board itself (features/board/exportImage.ts).
  *   «تقدير»: a back-of-the-envelope calculator in the drawer (core/estimate.ts); it can set the board's load.
  * Contract: render the same data-testids as legacy/js/playground.js (see e2e/pages/playground.ts)
  * and read/write the same localStorage keys (see e2e/support/fixtures.ts → STORAGE).
@@ -21,14 +21,15 @@ import type { CustomComponent, UseCase } from '@/core'
 import { registry } from '@/features/board/registry'
 import { CustomComponentModal } from './CustomComponentModal'
 import { blankBoard, fromSaved, usePlaygroundStore, type BoardDesign, type Opened } from './usePlaygroundStore'
-import { FileBar } from './FileBar'
+import { FileBar, type ExportFormat } from './FileBar'
 import { Estimator } from './Estimator'
 import { Help } from './Help'
 import { Library } from './Library'
 import { SimPanel } from './SimPanel'
 import { type SimSettings } from './traffic'
-import { CATS, fileSlug, type Traffic, fromBoard, fromJSON, missingCustom, toBoard, toJSON, toSVG, type BoardData, type BoardLike, type Graph } from '@/core'
-import { datedName, downloadText, readText } from '@/app/files'
+import { CATS, fileSlug, type Traffic, fromBoard, fromJSON, missingCustom, toBoard, toJSON, type BoardData, type BoardLike, type Graph } from '@/core'
+import { datedName, downloadBlob, downloadText, readText } from '@/app/files'
+import { boardToSVG, svgToPDF, svgToPNG } from '@/features/board/exportImage'
 import { UseCases } from './UseCases'
 import { spread } from './cards'
 import { toast } from './toast'
@@ -350,13 +351,26 @@ export function Playground() {
     setBoardsRev((n) => n + 1)
     toast('اتحفظت النسخة: ' + v.name, 'good')
   }
-  const exportSvg = () => {
+  const exporting = useRef(false)
+  const exportAs = async (format: ExportFormat) => {
     const b = board.current
-    if (!b) return
+    if (!b || exporting.current) return
+    exporting.current = true
     const name = boards.current.name
-    const d = fromBoard(b.getGraph() as unknown as BoardLike, registry.comp, registry.custom, name)
-    downloadText(fileSlug(name) + '.svg', toSVG(d, registry.comp), 'image/svg+xml')
-    toast('اتحفظت الصورة (SVG).', 'good')
+    const file = fileSlug(name) + '.' + format
+    if (format === 'pdf') toast('بنجهّز الـ PDF…')
+    try {
+      // one SVG drawn from the board as it looks; PNG and PDF are made from it (features/board/exportImage.ts)
+      const svg = await boardToSVG(b, name)
+      if (format === 'svg') downloadText(file, svg, 'image/svg+xml')
+      else downloadBlob(file, format === 'png' ? await svgToPNG(svg) : await svgToPDF(svg, name))
+      toast('اتحفظت الصورة (' + format.toUpperCase() + ').', 'good')
+    } catch (err) {
+      console.error(err)
+      toast('معرفناش نطلّع الصورة. جرّب تاني.', 'bad')
+    } finally {
+      exporting.current = false
+    }
   }
   const head = TABS[tab]
 
@@ -389,7 +403,7 @@ export function Playground() {
         onRestore={restoreVersion}
         onNameVersion={nameVersion}
         onImport={() => fileInput.current?.click()}
-        onExportSvg={exportSvg}
+        onExport={exportAs}
       />
 
       <SimPanel
