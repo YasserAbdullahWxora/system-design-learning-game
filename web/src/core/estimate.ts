@@ -51,6 +51,20 @@ export const DEFAULT_ESTIMATE: EstimateInput = {
   staticPerRead: 2, writeKB: 1, readKB: 10, staticKB: 200, uploadMB: 5, years: 1, replication: 3, target: 0.7,
 };
 
+/**
+ * A saved estimate (A2: each board keeps its own) → a full input. Unknown fields are dropped and a field that is not
+ * a finite number falls back to the default, so an old or hand-edited save always opens.
+ */
+export function readEstimate(saved: unknown): EstimateInput {
+  const out: EstimateInput = { ...DEFAULT_ESTIMATE };
+  if (!saved || typeof saved !== 'object') return out;
+  for (const k of Object.keys(DEFAULT_ESTIMATE) as (keyof EstimateInput)[]) {
+    const v = (saved as Record<string, unknown>)[k];
+    if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+  }
+  return out;
+}
+
 /** Ready-made starting points (the student changes the numbers from there). */
 export const ESTIMATE_PRESETS: { id: string; label: string; input: Partial<EstimateInput> }[] = [
   { id: 'blog', label: 'مدونة صغيرة', input: { dau: 5_000, readsPerUser: 5, writesPerUser: 0.05, uploadsPerUser: 0, peak: 2, staticPerRead: 3 } },
