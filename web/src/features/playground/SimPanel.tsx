@@ -1,6 +1,7 @@
 /*
  * The Playground simulation (docs/plan-react-migration.md, step 4), ported from legacy/js/playground.js:
- *   side panel (top-left, only while live traffic runs): the verdict, the key numbers, and the notes.
+ *   side panel (top-left, only while live traffic runs): the verdict, what the design has to meet (the use case's
+ *   requirements, core/requirements.ts) with pass / fail and how to fix a miss, the key numbers, and the notes.
  *   dock (bottom): run live traffic, Chaos, and
  *   for the Advanced block (R3): «شغّل الـ cron دلوقتي» and «وقّع الـ 3rd party», shown when the board has one.
  * The analysis is recomputed whenever the board changes or the load changes (a use case or a saved board brings its
@@ -8,7 +9,7 @@
  * numbered pins on problem components) and feeds the live simulation.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
-import { CRON_BURST, analyze, chaosVictim, evaluate, simGraph, type Evaluation, type Graph, type TrafficType } from '@/core'
+import { CRON_BURST, USECASES, analyze, chaosVictim, checkRequirements, evaluate, requirementsFor, simGraph, type Evaluation, type Graph, type TrafficType } from '@/core'
 import { Icon } from '@/features/board/Icon'
 import { RING_COLOR_VAR, TRAFFIC_COLOR_VAR } from '@/features/board/liveTraffic'
 import { registry } from '@/features/board/registry'
@@ -33,6 +34,8 @@ type Props = {
   /** the board's design, a fresh object on every board change */
   design: Graph | null
   sim: SimSettings
+  /** the use case on the board (null = the student's own design): picks the requirements */
+  useCase: string | null
   /** the notes in the side panel are open; the shell carries `sim-open` */
   open: boolean
   setOpen: (open: boolean) => void
@@ -41,7 +44,7 @@ type Props = {
   dockRef?: Ref<HTMLDivElement>
 }
 
-export function SimPanel({ board, design, sim, open, setOpen, scoreRef, dockRef }: Props) {
+export function SimPanel({ board, design, sim, useCase, open, setOpen, scoreRef, dockRef }: Props) {
   // live traffic runs; the side panel only shows then
   const [live, setLive] = useState(false)
   const scn = useRef<Scenario>(CALM)
@@ -62,6 +65,8 @@ export function SimPanel({ board, design, sim, open, setOpen, scoreRef, dockRef 
   const m = useMemo<Evaluation | null>(() => (G ? evaluate(G, { goals: [], stars: [], spike: sim.spike }, registry.comp) : null), [G, sim.spike])
   const real = !!G && !!m && G.nodes.length > 1 && m.base.success > 0.01
   const warns = useMemo(() => (m ? m.warnings.map((x, i) => ({ ...x, n: i + 1 })) : []), [m])
+  const reqs = useMemo(() => (G && m ? checkRequirements(m, G, requirementsFor(useCase), registry.comp) : []), [G, m, useCase])
+  const ucTitle = USECASES.find((u) => u.id === useCase)?.title
 
   const crons = useMemo(() => idsLike(G, 'cron'), [G])
   const externals = useMemo(() => idsLike(G, 'thirdparty'), [G])
@@ -215,9 +220,11 @@ export function SimPanel({ board, design, sim, open, setOpen, scoreRef, dockRef 
   const bn = p && p.bottleneck && p.util[p.bottleneck] > 1.02 ? board?.nodeById(p.bottleneck) : undefined
   const bnLabel = bn ? comp[bn.type].label : ''
   const probs = warns.filter((x) => x.sev !== 'info').length
-  const okP = !!p && p.success >= 0.97 && p.maxUtil <= 1.02
-  const mid = !!p && p.success >= 0.8
-  const verdictTone: Tone | 'none' = !real ? 'none' : okP ? 'good' : mid ? 'warn' : 'bad'
+  // the verdict is about the requirements: all met, something missed, or requests failing
+  const met = reqs.filter((r) => r.ok).length
+  const allMet = met === reqs.length
+  const failing = !!p && (p.success < 0.8 || reqs.some((r) => r.id === 'success' && !r.ok))
+  const verdictTone: Tone | 'none' = !real ? 'none' : allMet ? 'good' : failing ? 'bad' : 'warn'
 
   return (
     <>
@@ -238,14 +245,45 @@ export function SimPanel({ board, design, sim, open, setOpen, scoreRef, dockRef 
             <span>
               {!real
                 ? 'وصّل المستخدم بـ Database علشان يبان التحليل.'
-                : okP
-                  ? 'تصميمك مستحمل حتى الذروة.'
-                  : mid
-                    ? <>بيتعب وقت الذروة{bn ? <>: <bdi>{bnLabel}</bdi> هو الاختناق.</> : '.'}</>
-                    : <>هيقع تحت الحمل ده.{bn ? <> الاختناق: <bdi>{bnLabel}</bdi>.</> : ''}</>}
+                : allMet
+                  ? 'تصميمك حقق كل المطلوب.'
+                  : 'لسه ناقص ' + (reqs.length - met) + ' من المطلوب' + (failing ? '، وفي طلبات بتقع.' : '.')}
             </span>
           </div>
         </div>
+
+        {real && reqs.length > 0 && (
+          <section className="run-reqs" data-testid="pg-requirements">
+            <h5>
+              <span>المطلوب{ucTitle ? <> · <bdi>{ucTitle}</bdi></> : ' (أهداف عامة)'}</span>
+              <b className={'latin ' + (allMet ? 'good' : 'bad')}>
+                {met}/{reqs.length}
+              </b>
+            </h5>
+            {reqs.map((r) => (
+              <button
+                key={r.id}
+                className={'req ' + (r.ok ? 'ok' : 'miss')}
+                data-testid="pg-requirement"
+                data-id={r.id}
+                data-ok={r.ok ? '1' : '0'}
+                disabled={!r.ids.length}
+                onMouseEnter={() => board?.highlight(r.ids)}
+                onMouseLeave={() => board?.highlight([])}
+                onClick={() => jumpTo(r.ids)}
+              >
+                <span className="req-ic">
+                  <Icon name={r.ok ? 'check' : 'x'} size={13} />
+                </span>
+                <span className="req-txt">
+                  <span className="req-l">{r.label}</span>
+                  {r.fix && <span className="req-fix">{r.fix}</span>}
+                </span>
+                <b className="req-v latin">{r.value}</b>
+              </button>
+            ))}
+          </section>
+        )}
 
         <div className="run-stats" data-testid="pg-sim-stats">
           <div className="run-mets" data-testid="pg-metrics">

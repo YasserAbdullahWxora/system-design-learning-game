@@ -102,6 +102,27 @@ test.describe('Playground: simulation', () => {
     await expect(pg.sim).toBeHidden();
   });
 
+  test('React: each use case says what it has to meet, and the panel checks it with a fix for each miss', async ({ pg, page }) => {
+    test.skip(target.name !== 'react', 'requirements are React only');
+    await pg.loadUseCase('shortener');
+    // the card lists the requirements before anything runs
+    await expect(page.getByTestId('pg-usecase-requirements')).toContainText('مفيش SPOF');
+    await pg.openSim();
+    const reqs = page.getByTestId('pg-requirements');
+    await expect(reqs).toContainText('2/3');
+    await expect(reqs.locator('[data-testid="pg-requirement"][data-ok="1"]')).toHaveCount(2);
+    const spof = reqs.locator('[data-testid="pg-requirement"][data-id="spof"]');
+    await expect(spof).toHaveAttribute('data-ok', '0');
+    await expect(spof).toContainText('Load Balancer');
+    await expect(pg.verdict.locator('.pg-verdict')).toHaveClass(/warn/);
+    await pg.stopSim();
+    // the blog MVP meets all of its own
+    await pg.loadUseCase('blog');
+    await pg.openSim();
+    await expect(reqs).toContainText('3/3');
+    await expect(pg.verdict.locator('.pg-verdict')).toHaveClass(/good/);
+  });
+
   test('more traffic makes a single server choke', async ({ pg }) => {
     test.skip(target.name === 'react', 'React has no load controls in the Playground any more');
     await pg.loadUseCase('blog');

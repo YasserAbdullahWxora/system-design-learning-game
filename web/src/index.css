@@ -201,3 +201,25 @@
 .pbtn.accent:hover:not(:disabled) { background: hsl(var(--accent) / .85); }
 /* while traffic runs the side panel owns the left column; the drawing tools step aside (the board is locked anyway) */
 .pg-shell:has(.pg-run:not([hidden])) .tbox { display: none; }
+
+/* requirements: what the design has to meet, pass / fail, and how to fix a miss (core/requirements.ts) */
+.pg-run .run-reqs { padding: .5rem .85rem .3rem; }
+.pg-run .run-reqs h5 { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 0 .25rem; font-size: .84rem; font-weight: 800; color: hsl(var(--muted-foreground)); }
+.pg-run .run-reqs h5 b { font-family: var(--font-en); font-size: .9rem; color: hsl(var(--foreground)); }
+.pg-run .run-reqs h5 b.good { color: hsl(142 70% 28%); }
+.pg-run .run-reqs h5 b.bad { color: hsl(0 70% 42%); }
+.pg-run .req { display: flex; align-items: flex-start; gap: .55rem; width: 100%; text-align: start; border: 0; border-radius: 8px; background: none; padding: .45rem .3rem; font: inherit; color: inherit; cursor: pointer; }
+.pg-run .req:disabled { cursor: default; }
+.pg-run .req:not(:disabled):hover { background: hsl(var(--foreground) / .05); }
+.pg-run .req + .req { box-shadow: 0 -1px 0 hsl(var(--foreground) / .08); }
+.pg-run .req-ic { flex: none; width: 20px; height: 20px; margin-top: .1rem; display: grid; place-items: center; border-radius: 50%; }
+.pg-run .req.ok .req-ic { background: hsl(var(--success) / .18); color: hsl(142 70% 28%); }
+.pg-run .req.miss .req-ic { background: hsl(var(--destructive)); color: #fff; }
+.pg-run .req-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+.pg-run .req-l { font-size: .84rem; font-weight: 700; line-height: 1.5; }
+.pg-run .req.ok .req-l { color: hsl(var(--muted-foreground)); }
+.pg-run .req-fix { font-size: .78rem; font-weight: 600; line-height: 1.55; color: hsl(0 60% 36%); }
+.pg-run .req-v { flex: none; direction: ltr; font-family: var(--font-en); font-size: .86rem; font-weight: 700; margin-top: .1rem; }
+.pg-run .req.miss .req-v { color: hsl(0 70% 42%); }
+.uc-more .uc-req-h { display: block; margin-top: .5rem; font-size: .82rem; }
+.uc-more .uc-reqs li::marker { content: '◎ '; }

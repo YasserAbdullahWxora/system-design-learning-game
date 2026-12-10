@@ -383,6 +383,7 @@ export function Playground() {
         board={inst}
         design={design}
         sim={sim}
+        useCase={uc}
         open={simOpen}
         setOpen={setSimOpen}
         scoreRef={score}

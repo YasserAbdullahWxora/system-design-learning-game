@@ -5,6 +5,7 @@ export { CUSTOM_KEY, createCustomRegistry, customDef } from './custom.ts';
 export type { CustomRegistry, CustomRegistryOptions } from './custom.ts';
 export { LEVELS } from './levels.ts';
 export { USECASES } from './usecases.ts';
+export { DEFAULT_REQUIREMENTS, USECASE_REQUIREMENTS, checkRequirements, requirementLabel, requirementsFor, type Requirement, type RequirementResult } from './requirements.ts';
 export { CRON_BURST, CRON_RPS, EXT_LAT, SEARCH_SHARE, TYPES, analyze, chaosVictim, findSpofs, evaluate, fullRun, practiceCtx, simGraph } from './engine.ts';
 export { NODE_SIZE, ownership } from './frames.ts';
 export type { FrameBox, Ownership } from './frames.ts';
