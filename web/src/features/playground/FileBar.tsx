@@ -25,10 +25,11 @@ type Props = {
 }
 
 export type ExportFormat = 'svg' | 'png' | 'pdf'
-const FORMATS: [ExportFormat, string, string][] = [
-  ['png', 'PNG', 'صورة عادية، تتبعت في أي حتة'],
-  ['svg', 'SVG', 'بتكبر من غير ما تبوظ، وتتفتح في Figma'],
-  ['pdf', 'PDF', 'صفحة واحدة على مقاس التصميم'],
+/** [format, its name, a short word under it, the longer tooltip] */
+const FORMATS: [ExportFormat, string, string, string][] = [
+  ['png', 'PNG', 'صورة', 'صورة عادية، تتبعت في أي حتة'],
+  ['svg', 'SVG', 'بتكبر', 'بتكبر من غير ما تبوظ، وتتفتح في Figma'],
+  ['pdf', 'PDF', 'صفحة', 'صفحة واحدة على مقاس التصميم'],
 ]
 
 /** An inline name field: Enter saves, Escape or leaving it cancels. */
@@ -133,12 +134,21 @@ export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename,
       {exp && (
         <div className="fb-menu fb-export" role="menu" data-testid="pg-export-menu">
           <h6>نزّل {cur.name} كـ</h6>
-          {FORMATS.map(([f, label, hint]) => (
-            <button key={f} className="fb-act" role="menuitem" data-testid={'pg-export-' + f} onClick={act(() => onExport(f))}>
-              <span className="fb-fmt latin">{label}</span>
-              <small>{hint}</small>
-            </button>
-          ))}
+          <div className="fb-fmts">
+            {FORMATS.map(([f, label, word, hint]) => (
+              <button key={f} className="fb-fmt" role="menuitem" title={hint} data-testid={'pg-export-' + f} onClick={act(() => onExport(f))}>
+                <b className="latin">{label}</b>
+                <small>{word}</small>
+              </button>
+            ))}
+          </div>
+          <hr />
+          {/* placeholder: sharing a link comes when the Playground lives in the platform (accounts, saved boards) */}
+          <button className="fb-share" role="menuitem" disabled aria-disabled="true" data-testid="pg-share-link" title="قريب: لينك للبورد تبعته لأي حد">
+            <Icon name="link" size={16} />
+            <b className="latin">Share link</b>
+            <span className="fb-soon">قريب</span>
+          </button>
         </div>
       )}
 
