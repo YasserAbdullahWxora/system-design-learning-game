@@ -570,7 +570,7 @@ function NodeConfig({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
 }
 
 function CfgField({ label, title, testid, value, min, max, wide, onSave }: {
-  label: string; title: string; testid: string; value: number; min: number; max: number; wide?: boolean; onSave: (v: number | null) => void
+  label: string; title: string; testid: string; value: number; min: number; max: number; wide?: boolean; onSave: (v: number) => void
 }) {
   const [v, setV] = useState(String(value))
   const skip = useRef(false)
