@@ -10,7 +10,7 @@
  * Contract: render the same data-testids as legacy/js/playground.js (see e2e/pages/playground.ts)
  * and read/write the same localStorage keys (see e2e/support/fixtures.ts → STORAGE).
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Board } from '@/features/board/Board'
 import { Icon } from '@/features/board/Icon'
 import { paletteDrag } from '@/features/board/paletteDrag'
@@ -30,6 +30,9 @@ import { CATS, fileSlug, type Traffic, type BoardData, type Graph, type Estimate
 import { downloadBlob, downloadText } from '@/app/files'
 import { boardToSVG, svgToPDF, svgToPNG } from '@/features/board/exportImage'
 import { UseCases } from './UseCases'
+import { ViewControls } from './ViewControls'
+import { parseView, type ViewMode } from './viewMode'
+import type { LayerId } from '@/features/board/layers'
 import { spread } from './cards'
 import { toast } from './toast'
 
@@ -73,6 +76,9 @@ export function Playground() {
   const [est, setEst] = useState<EstimateInput>(initial.estimate)
   const [design, setDesign] = useState<Graph | null>(null)
   const simOpen = ui.sim
+  // D13 / D9: design or simulation mode, the hidden layers and the minimap (saved with the drawer state)
+  const view = useMemo(() => parseView(ui), [ui])
+  const setView = useCallback((v: Partial<ReturnType<typeof parseView>>) => setUi((u) => ({ ...u, ...v })), [setUi])
   const setSimOpen = useCallback((open: boolean) => setUi((u) => ({ ...u, sim: open })), [setUi])
   // the custom component form (null = closed); `libRev` redraws the drawer after a custom component changes
   const [cc, setCc] = useState<{ existing: CustomComponent | null; name?: string } | null>(null)
@@ -106,6 +112,14 @@ export function Playground() {
     setInst(b)
     setDesign(b ? b.getGraph() : null)
   }, [initial])
+
+  // the board draws the hidden layers and the minimap as the view settings say
+  useEffect(() => {
+    const b = board.current
+    if (!ready || !b) return
+    b.setLayers(view.hidden)
+    b.setMinimap(view.minimap)
+  }, [ready, view.hidden, view.minimap])
 
   // every board change, load change and use case switch is saved (same shape as the legacy game)
   useEffect(() => {
@@ -350,7 +364,7 @@ export function Playground() {
   const head = TABS[tab]
 
   return (
-    <div ref={shell} className={'pg-shell' + (libOpen ? '' : ' lib-closed') + (simOpen ? ' sim-open' : '') + (full ? ' is-full' : '')} style={{ top: 0 }} data-testid="pg-shell">
+    <div ref={shell} className={'pg-shell' + (libOpen ? '' : ' lib-closed') + (simOpen ? ' sim-open' : '') + (full ? ' is-full' : '') + (view.mode === 'design' ? ' mode-design' : '')} style={{ top: 0 }} data-testid="pg-shell">
       <Board
         className="pg-canvas"
         testId="pg-board"
@@ -389,6 +403,16 @@ export function Playground() {
         setOpen={setSimOpen}
         scoreRef={score}
         dockRef={dock}
+        off={view.mode === 'design'}
+      />
+
+      <ViewControls
+        mode={view.mode}
+        onMode={(m: ViewMode) => setView({ mode: m })}
+        hidden={view.hidden}
+        onHidden={(h: LayerId[]) => setView({ hidden: h })}
+        minimap={view.minimap}
+        onMinimap={(on) => setView({ minimap: on })}
       />
 
       <nav ref={rail} className="pg-rail fl" aria-label="Playground">

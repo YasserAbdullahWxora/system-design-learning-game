@@ -144,6 +144,9 @@ export class BoardController implements BoardApi {
   bending: string | null = null
   /** An end of the selected arrow being dragged to another side: the card it is on and the side it is over now */
   endDrag: { node: string; side: Side } | null = null
+  /** The hidden layers (D9; features/board/layers.ts) and whether the minimap shows (D13): view settings, not part of the design */
+  hidden: ReadonlySet<string> = new Set()
+  minimap = false
 
   /* ---------- DOM (set by <Board> on mount) ---------- */
   el!: HTMLElement
@@ -294,6 +297,16 @@ export class BoardController implements BoardApi {
       this.state = this.snapshot()
     }
     this.redraw()
+  }
+  /** Hide these layers (a hidden thing stays on the board and in the file, it is just not drawn or exported). */
+  setLayers(hidden: readonly string[]) {
+    this.hidden = new Set(hidden)
+    this.emit()
+  }
+  setMinimap(on: boolean) {
+    if (this.minimap === on) return
+    this.minimap = on
+    this.emit()
   }
   getGraph(): Graph {
     return {
@@ -871,7 +884,7 @@ export class BoardController implements BoardApi {
   }
   /** Ctrl/Cmd + wheel (and trackpad pinch) zooms around the cursor; plain wheel pans on full-screen canvases. */
   private onWheel(e: WheelEvent) {
-    if (closest(e.target, '.kbd-panel')) return
+    if (closest(e.target, '.kbd-panel, .minimap')) return
     const r = this.el.getBoundingClientRect()
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault()
@@ -896,14 +909,14 @@ export class BoardController implements BoardApi {
       return
     }
     // tldraw-like: double click on empty canvas drops a note
-    if (this.tools === 'full' && this.tool === 'select' && !closest(e.target, '.node, .tbox, .kbd-panel, .edge-hit, .edge-bend, .eend')) {
+    if (this.tools === 'full' && this.tool === 'select' && !closest(e.target, '.node, .tbox, .kbd-panel, .edge-hit, .edge-bend, .eend, .minimap')) {
       const p = this.local(e)
       this.addSticky(p.x, p.y)
     }
   }
   private onPointerDown(e: PointerEvent) {
     const t = e.target
-    if (closest(t, '.btools, .tbox, .zbox, .kbd-panel, .einsp, .nbar')) return
+    if (closest(t, '.btools, .tbox, .zbox, .kbd-panel, .einsp, .nbar, .minimap')) return
     // anything but an arrow (or its label) closes the arrow inspector
     const onEdge = closest(t, '.edge-hit, .edge-bend, .elab, .eend')
     if (!onEdge && this.selEdge) this.selectEdge(null)

@@ -13,6 +13,7 @@ import { CORNERS, HANDLES, clamp, sideMid, sizeOf, type BendHandle, type Side } 
 import { ComponentTip, type TipAt } from './ComponentTip'
 import { behaviorOf, liveLine, liveRole, nodeLive, ownership } from '@/core'
 import { ConnectPicker } from './ConnectPicker'
+import { miniMap, panForMapPoint } from './minimap'
 import { EdgeInspector } from './EdgeInspector'
 import { Icon } from './Icon'
 import { iconHtml, sfx } from './legacyHelpers'
@@ -192,6 +193,7 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
         </div>
         <canvas ref={canvasEl} className="dots" />
         {full && <Toolbox ctrl={ctrl} />}
+        {full && ctrl.minimap && ctrl.nodes.length > 0 && <Minimap ctrl={ctrl} />}
         {edit && !full && (
           <div className="btools">
             <button className={cx('bt', t === 'select' && 'on')} data-tool="select" title="تحديد (V)" onClick={() => ctrl.clickTool('select')}>
@@ -588,6 +590,38 @@ function NoteText({ ctrl, text, editing }: { ctrl: BoardController; text: string
   return (
     <div ref={el} className="st" dir="auto" contentEditable={editing} suppressContentEditableWarning>
       {text}
+    </div>
+  )
+}
+
+const MAP_W = 180, MAP_H = 120
+
+/** The whole board in a corner: click or drag on it to move the view there (D13). */
+function Minimap({ ctrl }: { ctrl: BoardController }) {
+  const view = { pan: ctrl.pan, z: ctrl.z, w: ctrl.el?.clientWidth || 800, h: ctrl.el?.clientHeight || 600 }
+  const rects = [
+    ...ctrl.nodes.map((n) => ({ x: n.x, y: n.y, ...ctrl.sizeOf(n) })),
+    ...ctrl.stickies.filter((s) => !ctrl.hidden.has(s.kind === 'rect' ? 'big' : 'notes')).map((s) => ({ x: s.x, y: s.y, w: s.w || 140, h: s.h || 40 })),
+  ]
+  const m = miniMap(rects, view, MAP_W, MAP_H)
+  const go = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const p = panForMapPoint(m, view, e.clientX - r.left, e.clientY - r.top)
+    ctrl.setView(p.x, p.y)
+  }
+  return (
+    <div
+      className="minimap"
+      data-testid="minimap"
+      aria-label="خريطة البورد"
+      style={{ width: MAP_W, height: MAP_H }}
+      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); go(e) }}
+      onPointerMove={(e) => e.buttons && go(e)}
+    >
+      {m.items.map((r, i) => (
+        <i key={i} className="mm-item" style={{ left: r.x, top: r.y, width: Math.max(2, r.w), height: Math.max(2, r.h) }} />
+      ))}
+      <i className="mm-view" data-testid="minimap-view" style={{ left: m.viewport.x, top: m.viewport.y, width: m.viewport.w, height: m.viewport.h }} />
     </div>
   )
 }

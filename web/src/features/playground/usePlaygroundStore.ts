@@ -142,6 +142,10 @@ export interface PlaygroundUi {
   lib: boolean
   sim: boolean
   tab: 'comps' | 'uc' | 'help'
+  /** D13 / D9: design or simulation mode, the hidden layers, the minimap (features/playground/viewMode.ts reads them) */
+  mode?: string
+  hidden?: string[]
+  minimap?: boolean
 }
 
 /**
