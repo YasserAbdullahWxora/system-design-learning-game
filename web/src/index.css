@@ -410,12 +410,13 @@
 .minimap .mm-item { position: absolute; background: hsl(var(--foreground) / .45); border-radius: 1px; pointer-events: none; }
 .minimap .mm-view { position: absolute; border: 2px solid hsl(var(--accent)); background: hsl(var(--accent) / .12); pointer-events: none; box-sizing: border-box; }
 .pg-shell.mode-design .pg-run, .pg-shell.mode-design .pg-dock { display: none; }
-.pg-view { top: 12px; right: calc(var(--freeR, 0px) + 12px); display: flex; align-items: center; gap: .35rem; padding: .3rem .4rem; direction: rtl; z-index: 29; border-radius: 10px; }
+.pg-view { top: 62px; right: calc(var(--freeR, 0px) + 12px); display: flex; align-items: center; gap: .35rem; padding: .3rem .4rem; direction: rtl; z-index: 29; border-radius: 10px; }
 .pg-view button { font: inherit; color: inherit; cursor: pointer; }
 .pg-view .pv-seg { display: flex; border: 2px solid #000; border-radius: 8px; overflow: hidden; }
 .pg-view .pv-seg button { height: 28px; padding: 0 .6rem; border: 0; background: transparent; font-weight: 900; font-size: .78rem; }
 .pg-view .pv-seg button + button { border-inline-start: 2px solid #000; }
 .pg-view .pv-seg button.on { background: hsl(var(--accent)); color: #0d0d0d; }
+.pg-view .pv-cloud { height: 28px; border: 2px solid #000; border-radius: 8px; background: hsl(var(--card)); color: inherit; font: inherit; font-weight: 800; font-size: .76rem; padding: 0 .3rem; cursor: pointer; }
 .pg-view .pv-sep { width: 2px; height: 22px; background: hsl(var(--foreground) / .15); }
 .pg-view .pv-btn { display: inline-flex; align-items: center; gap: .3rem; height: 28px; padding: 0 .55rem; border: 2px solid transparent; border-radius: 8px; background: none; font-weight: 800; font-size: .78rem; }
 .pg-view .pv-btn:hover { background: hsl(var(--muted)); }
@@ -489,5 +490,31 @@
 .est-years th { font-weight: 700; color: hsl(var(--muted-foreground)); }
 .est-total { margin: .5rem 0 .2rem; font-size: .84rem; font-weight: 800; }
 .est-total b { font-size: 1.15rem; }
+/* D10: presentation mode. The chrome hides, the board flies from frame to frame, a small bar says which slide. */
+.pg-shell.presenting .pg-filebar, .pg-shell.presenting .pg-rail, .pg-shell.presenting .pg-lib, .pg-shell.presenting .pg-view,
+.pg-shell.presenting .pg-run, .pg-shell.presenting .pg-dock, .pg-shell.presenting .tbox, .pg-shell.presenting .btools,
+.pg-shell.presenting .minimap, .pg-shell.presenting .nbar { display: none; }
+.pg-shell.presenting .pg-canvas { pointer-events: none; }
+.pg-shell .board .world.present-glide { transition: transform .55s cubic-bezier(.2, .8, .2, 1); }
+.pg-present { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: .6rem; padding: .35rem .5rem; direction: rtl; max-width: calc(100% - 24px); }
+.pg-present .pp-btn { width: 32px; height: 32px; border: 2px solid #000; border-radius: 8px; background: hsl(var(--accent)); color: #0d0d0d; font: inherit; font-size: 1.2rem; font-weight: 900; cursor: pointer; box-shadow: 0 2px 0 #000; }
+.pg-present .pp-btn:disabled { opacity: .35; cursor: default; }
+.pg-present .pp-count { font-weight: 900; font-size: .82rem; }
+.pg-present .pp-title { min-width: 90px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92rem; }
+.pg-present .pp-exit { height: 32px; padding: 0 .7rem; border: 2px solid #000; border-radius: 8px; background: hsl(var(--card)); font: inherit; font-weight: 800; font-size: .78rem; cursor: pointer; }
+/* D15: Ctrl+K command palette, and a visible focus ring for everything you can reach with Tab */
+.overlay.cmdk-wrap { place-items: start center; padding-top: 12vh; }
+.cmdk { width: min(560px, 100%); background: hsl(var(--card)); border: 2px solid #000; border-radius: 12px; box-shadow: 0 4px 0 #000; overflow: hidden; direction: rtl; }
+.cmdk-in { box-sizing: border-box; width: 100%; padding: .8rem 1rem; border: 0; border-bottom: 2px solid #000; background: transparent; color: inherit; font: inherit; font-weight: 700; font-size: .95rem; outline: none; }
+.cmdk-list { list-style: none; margin: 0; padding: .3rem; max-height: 52vh; overflow: auto; }
+.cmdk-row { display: flex; align-items: center; gap: .6rem; padding: .45rem .6rem; border-radius: 8px; cursor: pointer; font-size: .86rem; font-weight: 800; }
+.cmdk-row.on { background: hsl(var(--accent) / .55); }
+.cmdk-g { min-width: 74px; color: hsl(var(--muted-foreground)); font-size: .7rem; font-weight: 800; }
+.cmdk-t { flex: 1; }
+.cmdk-row kbd { padding: 0 .35rem; border: 1px solid hsl(var(--foreground) / .35); border-radius: 4px; font-size: .7rem; }
+.cmdk-empty { padding: .8rem; text-align: center; color: hsl(var(--muted-foreground)); font-size: .84rem; }
+.pg-shell :is(button, [role='button'], input, select, textarea, .node, .litem):focus-visible { outline: 3px solid hsl(var(--primary)); outline-offset: 2px; }
+.pg-shell .node:focus-visible { border-radius: 10px; }
+
 .est-steplist { margin: 0 0 .5rem; padding-inline-start: 1.1rem; display: grid; gap: .35rem; font-size: .85rem; }
 .est-steplist .est-why { display: block; }

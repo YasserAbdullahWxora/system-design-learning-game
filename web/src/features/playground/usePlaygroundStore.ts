@@ -11,7 +11,7 @@
  * `sd3:estimate`; a board saved before A2 opens with that set, and keeps its own from its next save on.
  */
 import { useEffect, useState } from 'react'
-import { DEFAULT_ESTIMATE, DESIGN_VERSION, migrateDesign, openBoards, readEstimate, type BoardData, type Boards, type ComponentCatalog, type EstimateInput, type GraphEdge, type GraphNode, type Traffic } from '@/core'
+import { DEFAULT_ESTIMATE, DESIGN_VERSION, migrateDesign, openBoards, readEstimate, parseCloud, type BoardData, type Boards, type CloudId, type ComponentCatalog, type EstimateInput, type GraphEdge, type GraphNode, type Traffic } from '@/core'
 import { readJSON, usePersistedState, writeJSON } from '@/app/usePersistedState'
 import { setStorageStatus } from '@/app/storageStatus'
 import { spread } from './cards'
@@ -31,6 +31,8 @@ export interface BoardDesign {
   nodes: GraphNode[]
   edges: GraphEdge[]
   stickies?: Sticky[]
+  /** D11: the cloud whose names the board shows; missing = the generic names (a board saved before it) */
+  cloud?: CloudId
 }
 interface Saved extends Partial<BoardDesign> {
   layout?: 'cards'
@@ -54,7 +56,7 @@ export function known(g: Partial<BoardDesign>, comp: ComponentCatalog): BoardDes
   // C3 / C2: a board saved before them has no instances / capacity / hit rate / carries (nothing to add: the defaults
   // apply); a bad value in a hand-edited one is dropped
   const { nodes: ns, edges } = migrateDesign({ nodes, edges: (g.edges || []).filter((e) => ids.has(e.from) && ids.has(e.to)) })
-  return { nodes: ns, edges, stickies: g.stickies || [] }
+  return { nodes: ns, edges, stickies: g.stickies || [], ...(g.cloud && parseCloud(g.cloud) !== 'generic' ? { cloud: parseCloud(g.cloud) } : {}) }
 }
 
 const isMix = (m: unknown): m is MixId => typeof m === 'string' && m in MIXES
@@ -114,6 +116,7 @@ export function toSaved(g: BoardDesign, sim: SimSettings, uc: string | null, est
     nodes: g.nodes,
     edges: g.edges,
     stickies: g.stickies,
+    ...(g.cloud && g.cloud !== 'generic' ? { cloud: g.cloud } : {}),
     traffic: sim.traffic,
     farMs: sim.farMs,
     spike: sim.spike,

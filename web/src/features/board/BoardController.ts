@@ -9,8 +9,8 @@
  * Interactions still find what is under the pointer with `closest()` on the rendered markup (.node[data-id],
  * .snote[data-nid], .edge-hit[data-i]...), exactly like the legacy board, so behavior and CSS stay identical.
  */
-import type { Evaluation, Analysis, Graph, Traffic } from '@/core'
-import { cleanConfig, configToSave, withConfig, chooseEdge, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, setCarries, tidyLayout, type EdgeChoice, type EdgeTraffic } from '@/core'
+import type { CloudId, Evaluation, Analysis, Graph, Traffic } from '@/core'
+import { cloudName, parseCloud, cleanConfig, configToSave, withConfig, chooseEdge, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, setCarries, tidyLayout, type EdgeChoice, type EdgeTraffic } from '@/core'
 import { CARD, NODE_MAX, NODE_MIN, TILE, ZOOM_MAX, ZOOM_MIN, center, clamp, edgePaths, labelPoint, nearestSide, resizeBox, sideAt, sizeOf, snap, type Corner, type EdgePaths, type Handle, type Side, type Size } from './geometry'
 import { sfx } from './legacyHelpers'
 import { LiveTraffic } from './liveTraffic'
@@ -43,7 +43,7 @@ export const KEY_HELP: [string, string][] = [
   ['R / 6', 'مربع / إطار: اسحب ترسمه، ودوس مرتين على العنوان تكتب'], ['T / 4', 'ملاحظة: دوس في أي مكان فاضي واكتب'], ['E / 5', 'ممحاة: دوس أو اسحب على أي حاجة تمسحها'],
   ['سحب على الفاضي', 'تحديد بمربع (Shift يزوّد)'], ['Shift+click', 'زوّد/شيل من التحديد'], ['Ctrl+A', 'حدد كل حاجة'], ['الأسهم', 'حرّك المحدد (Shift أسرع)'],
   ['Ctrl+Z', 'تراجع'], ['Ctrl+Shift+Z / Ctrl+Y', 'إعادة'], ['Ctrl+D', 'Duplicate: نسخة تانية من المحدد (ومعاها الوصلات اللي بينهم)'], ['Delete', 'حذف المحدد'],
-  ['Shift+1', 'اعرض كل التصميم'], ['Shift+L', 'رتّب البورد'], ['Ctrl+Wheel / + -', 'Zoom'], ['Shift+0', 'Zoom 100%'], ['Esc', 'إلغاء / رجوع للتحديد'], ['?', 'افتح/اقفل القايمة دي'],
+  ['Shift+1', 'اعرض كل التصميم'], ['Shift+L', 'رتّب البورد'], ['Ctrl+Wheel / + -', 'Zoom'], ['Shift+0', 'Zoom 100%'], ['Esc', 'إلغاء / رجوع للتحديد'], ['Ctrl+K', 'كل الأوامر بالاسم'], ['Tab / Enter', 'نقّل بين الكروت واختار كارت'], ['?', 'افتح/اقفل القايمة دي'],
 ]
 
 const NO_TRAFFIC: Traffic = { static: 0, read: 0, write: 0, upload: 0 }
@@ -95,6 +95,8 @@ export class BoardController implements BoardApi {
   edges: BoardEdge[] = []
   stickies: Sticky[] = []
   labels: BoardLabel[] = []
+  /** D11: which cloud's names the cards show (a setting of the board, saved with it, not an undo step) */
+  cloud: CloudId = 'generic'
   selN = new Set<string>()
   selS = new Set<string>()
   traffic: Traffic
@@ -293,6 +295,7 @@ export class BoardController implements BoardApi {
     this.nodes = (g.nodes || []).map((n) => ({ ...n, x: n.x ?? 0, y: n.y ?? 0 }))
     this.edges = (g.edges || []).map((e) => ({ ...e }))
     this.labels = g.notes || []
+    this.cloud = parseCloud(g.cloud)
     this.stickies = (g.stickies || []).map((t) => ({ ...t }))
     this.selN = new Set()
     this.selS = new Set()
@@ -306,6 +309,13 @@ export class BoardController implements BoardApi {
       this.state = this.snapshot()
     }
     this.redraw()
+  }
+  /** D11: show these names (the choice is saved with the board) */
+  setCloud(c: CloudId) {
+    if (c === this.cloud) return
+    this.cloud = c
+    this.redraw()
+    this.opts.onChange?.(this.getGraph())
   }
   /** Hide these layers (a hidden thing stays on the board and in the file, it is just not drawn or exported). */
   setLayers(hidden: readonly string[]) {
@@ -322,6 +332,7 @@ export class BoardController implements BoardApi {
       nodes: this.nodes.map(nodeShape),
       edges: this.edges.map(edgeToSave),
       stickies: this.stickies.map(stickyShape),
+      ...(this.cloud !== 'generic' ? { cloud: this.cloud } : {}),
       traffic: this.traffic,
       farMs: this.farMs,
     } as Graph
@@ -502,7 +513,7 @@ export class BoardController implements BoardApi {
     const n = this.nodeById(id)
     if (!n || this.running) return
     const clean = name.trim().slice(0, 40)
-    const def = registry.comp[n.type]?.label
+    const def = cloudName(n.type, this.cloud, registry.comp[n.type]?.label)
     const next = clean && clean !== def ? clean : undefined
     if ((n.label || undefined) === next) return
     if (next) n.label = next

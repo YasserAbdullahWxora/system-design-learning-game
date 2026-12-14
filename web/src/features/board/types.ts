@@ -3,7 +3,7 @@
  * panels call. Step 2 of the migration defined this surface around the legacy board; step 6 rebuilt the board in
  * React behind the same surface, so the Playground did not change.
  */
-import type { Analysis, EdgeTraffic, Evaluation, Graph, Traffic } from '@/core'
+import type { Analysis, CloudId, EdgeTraffic, Evaluation, Graph, Traffic } from '@/core'
 
 export interface BoardOptions {
   mode?: 'edit' | 'mini'
@@ -78,6 +78,7 @@ export interface BoardInput {
   edges?: BoardEdge[]
   stickies?: Sticky[]
   notes?: BoardLabel[]
+  cloud?: CloudId
 }
 export type Pins = Record<string, { n: number; sev: string }>
 
@@ -94,7 +95,10 @@ export interface BoardApi {
   /** the .world layer that pans and zooms (glides while jumping to a note) */
   world: HTMLElement | null
   z: number
-  getGraph(): Graph
+  getGraph(): Graph & { stickies?: Sticky[]; cloud?: CloudId }
+  /** D11: the cloud whose names the cards show, and a way to change it */
+  cloud: CloudId
+  setCloud(c: CloudId): void
   nodeById(id: string): BoardNode | undefined
   center(n: BoardNode): { x: number; y: number }
   setView(x: number, y: number, z?: number): void
@@ -109,6 +113,10 @@ export interface BoardApi {
   selectEdge(key: string | null): void
   deleteSelected(): void
   fit(): void
+  undo(): void
+  redo(): void
+  /** «رتّب البورد» */
+  tidy(): void
   sizeCanvas(): void
   render(): void
   addNode(type: string, x?: number, y?: number): void

@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { LAYERS, toggleLayer, type LayerId } from '@/features/board/layers'
 import { Icon } from '@/features/board/Icon'
 import type { ViewMode } from './viewMode'
+import { CLOUDS, type CloudId } from '@/core'
 
 type Props = {
   mode: ViewMode
@@ -14,9 +15,15 @@ type Props = {
   onHidden: (h: LayerId[]) => void
   minimap: boolean
   onMinimap: (on: boolean) => void
+  /** D10: how many frames (slides) the board has, and start the presentation */
+  /** D11: the names the board uses (generic, AWS, GCP, Azure) */
+  cloud: CloudId
+  onCloud: (c: CloudId) => void
+  slides: number
+  onPresent: () => void
 }
 
-export function ViewControls({ mode, onMode, hidden, onHidden, minimap, onMinimap }: Props) {
+export function ViewControls({ mode, onMode, hidden, onHidden, minimap, onMinimap, cloud, onCloud, slides, onPresent }: Props) {
   const [open, setOpen] = useState(false)
   return (
     <div className="pg-view fl" data-testid="pg-view" role="toolbar" aria-label="العرض">
@@ -50,6 +57,14 @@ export function ViewControls({ mode, onMode, hidden, onHidden, minimap, onMinima
       </div>
       <button className={'pv-btn' + (minimap ? ' on' : '')} aria-pressed={minimap} data-testid="pg-minimap-toggle" title="خريطة صغيرة للبورد كلها" aria-label="خريطة" onClick={() => onMinimap(!minimap)}>
         <Icon name="center" size={16} />
+      </button>
+      <select className="pv-cloud" data-testid="pg-cloud" aria-label="أسماء الـ components" title="كل component باسمه على AWS أو GCP أو Azure (للبورد دي)" value={cloud} onChange={(e) => onCloud(e.target.value as CloudId)}>
+        {CLOUDS.map((c) => (
+          <option key={c.id} value={c.id}>{c.id === 'generic' ? 'الأسماء: عام' : c.label}</option>
+        ))}
+      </select>
+      <button className="pv-btn" data-testid="pg-present-btn" disabled={!slides} title={slides ? `اعرض التصميم: ${slides} slide (كل frame slide)` : 'ارسم frame (من الأدوات) حوالين جزء من التصميم، وكل frame هيبقى slide'} onClick={onPresent}>
+        عرض
       </button>
     </div>
   )
