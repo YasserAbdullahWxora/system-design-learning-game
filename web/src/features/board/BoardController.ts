@@ -10,7 +10,7 @@
  * .snote[data-nid], .edge-hit[data-i]...), exactly like the legacy board, so behavior and CSS stay identical.
  */
 import type { Evaluation, Analysis, Graph, Traffic } from '@/core'
-import { chooseEdge, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, tidyLayout, type EdgeChoice } from '@/core'
+import { chooseEdge, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, setCarries, tidyLayout, type EdgeChoice, type EdgeTraffic } from '@/core'
 import { CARD, NODE_MAX, NODE_MIN, TILE, ZOOM_MAX, ZOOM_MIN, center, clamp, edgePaths, labelPoint, nearestSide, resizeBox, sideAt, sizeOf, snap, type Corner, type EdgePaths, type Handle, type Side, type Size } from './geometry'
 import { sfx } from './legacyHelpers'
 import { LiveTraffic } from './liveTraffic'
@@ -494,6 +494,15 @@ export class BoardController implements BoardApi {
     this.selEdge = key
     this.edgeInspector = !!key && inspect
     this.emit()
+  }
+  /** What an arrow carries (C2): everything, one kind of request, or only background work. One undo step. */
+  setEdgeCarries(key: string, c: EdgeTraffic) {
+    const i = this.edges.findIndex((e) => e.from + '>' + e.to === key)
+    if (i < 0 || this.running) return
+    this.edges[i] = setCarries(this.edges[i], c)
+    sfx('click')
+    this.redraw()
+    this.changed()
   }
   /** Save the student's choice on an arrow (null = back to what the rule says). One undo step. */
   setEdgeChoice(key: string, c: EdgeChoice | null) {

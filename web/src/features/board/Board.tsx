@@ -11,7 +11,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncE
 import { ACTIONS, BoardController, KEY_HELP, TOOLS, type Tool } from './BoardController'
 import { CORNERS, HANDLES, clamp, sideMid, sizeOf, type BendHandle, type Side } from './geometry'
 import { ComponentTip, type TipAt } from './ComponentTip'
-import { behaviorOf, liveLine, liveRole, nodeLive, ownership } from '@/core'
+import { EDGE_TRAFFIC_LABEL, behaviorOf, isNarrow, liveLine, liveRole, nodeLive, ownership } from '@/core'
 import { ConnectPicker } from './ConnectPicker'
 import { EdgeInspector } from './EdgeInspector'
 import { Icon } from './Icon'
@@ -307,7 +307,8 @@ function EdgeLabels({ ctrl, lit }: { ctrl: BoardController; lit: (from: string, 
         const at = ctrl.labelAt[key]
         if (!at) return null
         const info = ctrl.infoOf(e)
-        if (!info.label) return null // obvious (App → Database / Cache): no word, the line says it
+        const tag = isNarrow(e.carries) ? EDGE_TRAFFIC_LABEL[e.carries] : ''
+        if (!info.label && !tag) return null // obvious (App → Database / Cache): no word, the line says it
         return (
           <button
             key={key}
@@ -320,9 +321,10 @@ function EdgeLabels({ ctrl, lit }: { ctrl: BoardController; lit: (from: string, 
             tabIndex={-1}
           >
             {/* the protocol shows; the kind is kept in the text but hidden: the line itself says it (solid / dashed / dotted) */}
-            {info.label.split(' · ').map((part, k) => (
+            {info.label.split(' · ').filter(Boolean).map((part, k) => (
               <span key={k} className={k ? 'ek' : 'ep'}>{k ? ' · ' + part : part}</span>
             ))}
+            {tag && <span className="ek ec" data-testid="edge-carries-tag">{info.label ? ' · ' : ''}{tag}</span>}
           </button>
         )
       })}

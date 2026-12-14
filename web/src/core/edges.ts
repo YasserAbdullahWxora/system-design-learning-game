@@ -7,7 +7,7 @@
  */
 import { ALL_COMP } from './data.ts';
 import { EDGE_KINDS, optionsFor, ruleFor, type EdgeKind, type EdgeOption, type EdgeRule } from './edgeRules.ts';
-import type { ComponentCatalog } from './types.ts';
+import type { ComponentCatalog, EdgeTraffic } from './types.ts';
 
 /** An arrow on the board. `kind` / `protocol` are kept only with `auto: false` (the student chose).
  *  `bend` = how far the student dragged the arrow's middle piece (px, drawing only). */
@@ -16,6 +16,20 @@ export interface EdgeLike {
   fromSide?: EdgeSide; toSide?: EdgeSide;
   /** Where along the picked side (0..1, from its left / top end) the arrow's end sits. */
   fromAt?: number; toAt?: number;
+  /** C2: what the arrow carries (missing = everything). */
+  carries?: EdgeTraffic;
+}
+/** What an arrow can carry (C2), and how the board says it. */
+export const EDGE_TRAFFIC: readonly EdgeTraffic[] = ['all', 'read', 'write', 'upload', 'async'];
+export const EDGE_TRAFFIC_LABEL: Readonly<Record<EdgeTraffic, string>> = { all: 'كل الطلبات', read: 'قراءة', write: 'كتابة', upload: 'رفع', async: 'async بس' };
+/** A saved `carries` that narrows the arrow: one of the kinds, other than the default `all`. */
+export const isNarrow = (v: unknown): v is Exclude<EdgeTraffic, 'all'> => v !== 'all' && EDGE_TRAFFIC.includes(v as EdgeTraffic);
+/** The arrow with what it carries set (`all` drops the field, so an untouched board saves exactly as before). */
+export function setCarries<E extends EdgeLike>(e: E, c: EdgeTraffic): E {
+  const out = { ...e };
+  if (isNarrow(c)) out.carries = c;
+  else delete out.carries;
+  return out;
 }
 /** A card's side (left, right, top, bottom): where an arrow leaves or arrives when the student picked it. */
 export type EdgeSide = 'l' | 'r' | 't' | 'b';
@@ -84,6 +98,7 @@ export function resetEdge<E extends EdgeLike>(e: E): E {
 
 /** A saved bend: a finite number other than 0 (0 = the arrow sits where the board puts it). */
 const bendOf = (e: EdgeLike) => ({
+  ...(isNarrow(e.carries) ? { carries: e.carries } : {}),
   ...(typeof e.bend === 'number' && Number.isFinite(e.bend) && e.bend !== 0 ? { bend: e.bend } : {}),
   ...(isSide(e.fromSide) ? { fromSide: e.fromSide, ...(isSideAt(e.fromAt) ? { fromAt: e.fromAt } : {}) } : {}),
   ...(isSide(e.toSide) ? { toSide: e.toSide, ...(isSideAt(e.toAt) ? { toAt: e.toAt } : {}) } : {}),

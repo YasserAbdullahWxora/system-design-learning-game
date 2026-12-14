@@ -201,3 +201,14 @@ describe('C4: p95 by queueing', () => {
     expect(tail([[10, 96], [100, 4]], 0.95)).toBe(10);
   });
 });
+
+describe('C2: what an arrow carries is saved', () => {
+  it('only a narrowing choice is kept, and `all` leaves the arrow exactly as before', async () => {
+    const { edgeToSave, setCarries } = await import('@/core');
+    const e = { from: 'a', to: 'b' };
+    expect(edgeToSave(setCarries(e, 'write'))).toEqual({ from: 'a', to: 'b', carries: 'write' });
+    expect(edgeToSave(setCarries(setCarries(e, 'write'), 'all'))).toEqual({ from: 'a', to: 'b' });
+    expect(edgeToSave({ ...e, carries: 'bogus' as never })).toEqual({ from: 'a', to: 'b' });
+    expect(edgeToSave({ ...e, kind: 'sync', protocol: 'SQL', auto: false, carries: 'read' })).toEqual({ from: 'a', to: 'b', kind: 'sync', protocol: 'SQL', auto: false, carries: 'read' });
+  });
+});
