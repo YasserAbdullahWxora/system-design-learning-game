@@ -53,4 +53,29 @@ test.describe('Saving never fails silently', () => {
     await page.reload();
     await expect(pg.nodes).toHaveCount(2);
   });
+
+  /* D8: the UI crashes, the board stays */
+  test('a crash shows the error screen, the board is intact, and retry brings it back', async ({ pg, page }) => {
+    await pg.addComponent('app');
+    await pg.addComponent('db');
+    const before = await pg.savedBoard();
+    await page.evaluate(() => window.dispatchEvent(new Event('sd:test-crash')));
+    await expect(page.getByTestId('crash-screen')).toBeVisible();
+    expect(await pg.savedBoard()).toEqual(before);
+    await page.getByTestId('crash-retry').click();
+    await expect(pg.nodes).toHaveCount(3);
+  });
+
+  test('after a failed retry, a fresh board is offered and the crashed board stays in the list', async ({ pg, page }) => {
+    await pg.addComponent('app');
+    await page.evaluate(() => window.dispatchEvent(new Event('sd:test-crash')));
+    await expect(page.getByTestId('crash-fresh')).toHaveCount(0);
+    await page.getByTestId('crash-retry').click();
+    await page.evaluate(() => window.dispatchEvent(new Event('sd:test-crash')));
+    await page.getByTestId('crash-fresh').click();
+    await expect(pg.shell).toBeVisible();
+    await expect(pg.nodes).toHaveCount(1);
+    const boards = await page.evaluate(() => JSON.parse(localStorage.getItem('sd3:boards')!).boards.length);
+    expect(boards).toBe(2);
+  });
 });
