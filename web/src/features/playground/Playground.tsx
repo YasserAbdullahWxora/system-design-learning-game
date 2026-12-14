@@ -26,7 +26,7 @@ import { Help } from './Help'
 import { Library } from './Library'
 import { SimPanel } from './SimPanel'
 import { type SimSettings } from './traffic'
-import { CATS, fileSlug, type Traffic, type BoardData, type Graph } from '@/core'
+import { CATS, fileSlug, type Traffic, type BoardData, type Graph, type EstimateInput } from '@/core'
 import { downloadBlob, downloadText } from '@/app/files'
 import { boardToSVG, svgToPDF, svgToPNG } from '@/features/board/exportImage'
 import { UseCases } from './UseCases'
@@ -69,6 +69,8 @@ export function Playground() {
   const [full, setFull] = useState(false)
   // the load the student simulates, and the design as of the last board change (both re-run the analysis)
   const [sim, setSim] = useState<SimSettings>(initial.sim)
+  // the board's «تقدير» numbers (A2: saved with the board, so each board keeps its own)
+  const [est, setEst] = useState<EstimateInput>(initial.estimate)
   const [design, setDesign] = useState<Graph | null>(null)
   const simOpen = ui.sim
   const setSimOpen = useCallback((open: boolean) => setUi((u) => ({ ...u, sim: open })), [setUi])
@@ -109,11 +111,11 @@ export function Playground() {
   useEffect(() => {
     const b = board.current
     if (!ready || !b || !design) return
-    if (save(b.getGraph() as unknown as BoardDesign, sim, uc)) {
+    if (save(b.getGraph() as unknown as BoardDesign, sim, uc, est)) {
       setSaves((n) => n + 1)
       setBoardsRev((n) => n + 1)
     }
-  }, [ready, design, sim, uc, save])
+  }, [ready, design, sim, uc, est, save])
 
   // the board animates live traffic with the same load the panel analyzes
   useEffect(() => {
@@ -276,6 +278,7 @@ export function Playground() {
     if (keepHistory) b.changed()
     setSim(o.sim)
     setUc(o.uc)
+    setEst(o.estimate)
     setDesign(b.getGraph())
     setBoardsRev((n) => n + 1)
     requestAnimationFrame(() => b.fit())
@@ -452,7 +455,7 @@ export function Playground() {
         )}
         {tab === 'calc' && (
           <div className="lib-body">
-            <Estimator design={design} onApply={applyEstimate} />
+            <Estimator design={design} input={est} onInput={setEst} onApply={applyEstimate} />
           </div>
         )}
         {tab === 'help' && (
