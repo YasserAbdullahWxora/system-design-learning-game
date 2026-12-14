@@ -73,6 +73,8 @@ export interface GraphNode {
   h?: number;
   /** «رسم بس» (R4): drawn on the board, left out of the simulation (see simGraph in engine.ts). */
   visualOnly?: boolean;
+  /** A note attached to the card (D12): drawn next to it, moves with it, is in the exported picture; the engine ignores it. */
+  note?: string;
 }
 
 export interface GraphEdge {

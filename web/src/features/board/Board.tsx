@@ -13,6 +13,9 @@ import { CORNERS, HANDLES, clamp, sideMid, sizeOf, type BendHandle, type Side } 
 import { ComponentTip, type TipAt } from './ComponentTip'
 import { behaviorOf, liveLine, liveRole, nodeLive, ownership } from '@/core'
 import { ConnectPicker } from './ConnectPicker'
+import { miniMap, panForMapPoint } from './minimap'
+import { edgeShown, stickyShown } from './layers'
+import { annoBox, NOTE_MAX } from './annotations'
 import { EdgeInspector } from './EdgeInspector'
 import { Icon } from './Icon'
 import { iconHtml, sfx } from './legacyHelpers'
@@ -123,6 +126,7 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
           ctrl.panning && 'panning',
           ctrl.tidying && 'tidying',
           ctrl.narrow && 'narrow',
+          ctrl.hidden.has('details') && 'hide-details',
         )}
         onPointerOver={hoverTip}
         onPointerLeave={() => setTip(null)}
@@ -141,7 +145,7 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
               </marker>
             </defs>
             <g className="eg">
-              {ctrl.edgeList.map((p) =>
+              {ctrl.edgeList.filter((p) => edgeShown(p, ctrl.nodes, ctrl.hidden)).map((p) =>
                 ctrl.cards ? (
                   <EdgeView
                     key={p.key}
@@ -171,15 +175,23 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
             )}
           </svg>
           <div className="layer">
-            {ctrl.nodes.map((n) => (
+            {ctrl.nodes.filter((n) => !(n.visualOnly && ctrl.hidden.has('visual'))).map((n) => (
               <NodeCard key={n.id} ctrl={ctrl} n={n} near={near.has(n.id)} sig={nodeSig(ctrl, n, near.has(n.id))} />
             ))}
-            {ctrl.labels.map((l, i) => (
+            {!ctrl.hidden.has('notes') && ctrl.nodes.filter((n) => n.note && !(n.visualOnly && ctrl.hidden.has('visual'))).map((n) => {
+              const b = annoBox(n, ctrl.sizeOf(n))
+              return (
+                <div key={'a' + n.id} className="anno" data-testid="node-anno" data-for={n.id} dir="auto" style={{ left: b.x, top: b.y, width: b.w }}>
+                  {n.note}
+                </div>
+              )
+            })}
+            {!ctrl.hidden.has('notes') && ctrl.labels.map((l, i) => (
               <div key={'l' + i} className="bnote" style={{ left: l.x, top: l.y }}>
                 {l.text}
               </div>
             ))}
-            {ctrl.stickies.map((s) => (
+            {ctrl.stickies.filter((s) => stickyShown(s, ctrl.hidden)).map((s) => (
               <StickyNote key={s.id} ctrl={ctrl} s={s} owns={owns[s.id]} />
             ))}
             {/* after the cards and frames, so a word is never hidden behind a card on a busy board */}
@@ -195,6 +207,7 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
         </div>
         <canvas ref={canvasEl} className="dots" />
         {full && <Toolbox ctrl={ctrl} />}
+        {full && ctrl.minimap && ctrl.nodes.length > 0 && <Minimap ctrl={ctrl} />}
         {edit && !full && (
           <div className="btools">
             <button className={cx('bt', t === 'select' && 'on')} data-tool="select" title="تحديد (V)" onClick={() => ctrl.clickTool('select')}>
@@ -327,6 +340,7 @@ function EdgeLabels({ ctrl, lit }: { ctrl: BoardController; lit: (from: string, 
   return (
     <>
       {ctrl.edges.map((e, i) => {
+        if (ctrl.hidden.has('details') || !edgeShown(e, ctrl.nodes, ctrl.hidden)) return null
         const key = e.from + '>' + e.to
         const at = ctrl.labelAt[key]
         if (!at) return null
@@ -552,6 +566,7 @@ function NodeBar({ ctrl, n, info, onInfo }: { ctrl: BoardController; n: BoardNod
         </svg>
         رسم بس
       </button>
+      <NodeNote key={'note' + n.id} ctrl={ctrl} n={n} />
       {on && (
         <select
           className="nb-conv"
@@ -585,6 +600,36 @@ function NodeBar({ ctrl, n, info, onInfo }: { ctrl: BoardController; n: BoardNod
         <Icon name="trash" size={14} />
       </button>
     </div>
+  )
+}
+
+/** The note attached to the selected component (D12): it moves with the card and shows in the exported picture. */
+function NodeNote({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
+  const [v, setV] = useState(n.note || '')
+  const skip = useRef(false)
+  const save = () => {
+    if (skip.current) { skip.current = false; setV(n.note || ''); return }
+    ctrl.setNote(n.id, v)
+  }
+  return (
+    <input
+      className="nb-name nb-note"
+      data-testid="node-note"
+      aria-label="ملاحظة على الـ component"
+      dir="auto"
+      maxLength={NOTE_MAX}
+      placeholder="ملاحظة على الكارت…"
+      value={v}
+      onChange={(e) => setV(e.target.value)}
+      onFocus={(e) => e.target.select()}
+      onBlur={save}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation()
+        if (e.key === 'Enter') e.currentTarget.blur()
+        if (e.key === 'Escape') { skip.current = true; e.currentTarget.blur() }
+      }}
+    />
   )
 }
 
@@ -658,6 +703,38 @@ function NoteText({ ctrl, text, editing }: { ctrl: BoardController; text: string
   return (
     <div ref={el} className="st" dir="auto" contentEditable={editing} suppressContentEditableWarning>
       {text}
+    </div>
+  )
+}
+
+const MAP_W = 180, MAP_H = 120
+
+/** The whole board in a corner: click or drag on it to move the view there (D13). */
+function Minimap({ ctrl }: { ctrl: BoardController }) {
+  const view = { pan: ctrl.pan, z: ctrl.z, w: ctrl.el?.clientWidth || 800, h: ctrl.el?.clientHeight || 600 }
+  const rects = [
+    ...ctrl.nodes.map((n) => ({ x: n.x, y: n.y, ...ctrl.sizeOf(n) })),
+    ...ctrl.stickies.filter((s) => !ctrl.hidden.has(s.kind === 'rect' ? 'big' : 'notes')).map((s) => ({ x: s.x, y: s.y, w: s.w || 140, h: s.h || 40 })),
+  ]
+  const m = miniMap(rects, view, MAP_W, MAP_H)
+  const go = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const p = panForMapPoint(m, view, e.clientX - r.left, e.clientY - r.top)
+    ctrl.setView(p.x, p.y)
+  }
+  return (
+    <div
+      className="minimap"
+      data-testid="minimap"
+      aria-label="خريطة البورد"
+      style={{ width: MAP_W, height: MAP_H }}
+      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); go(e) }}
+      onPointerMove={(e) => e.buttons && go(e)}
+    >
+      {m.items.map((r, i) => (
+        <i key={i} className="mm-item" style={{ left: r.x, top: r.y, width: Math.max(2, r.w), height: Math.max(2, r.h) }} />
+      ))}
+      <i className="mm-view" data-testid="minimap-view" style={{ left: m.viewport.x, top: m.viewport.y, width: m.viewport.w, height: m.viewport.h }} />
     </div>
   )
 }

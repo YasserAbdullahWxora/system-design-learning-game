@@ -37,6 +37,8 @@ export interface BoardNode {
   h?: number
   /** «رسم بس» (R4): drawn on the board, left out of the simulation */
   visualOnly?: boolean
+  /** a note attached to the card (D12): it moves with the card and is drawn in the exported picture */
+  note?: string
 }
 /**
  * An arrow. `kind` / `protocol` / `auto: false` only when the student chose (core/edges.ts). `bend` (card mode):
@@ -112,5 +114,9 @@ export interface BoardApi {
   stopLive(): void
   setScenario(an: Analysis): void
   toggleKeys(on?: boolean): void
+  /** hide these layers (D9: 'big' | 'details' | 'notes' | 'visual') */
+  setLayers(hidden: readonly string[]): void
+  /** show or hide the minimap (D13) */
+  setMinimap(on: boolean): void
   destroy(): void
 }

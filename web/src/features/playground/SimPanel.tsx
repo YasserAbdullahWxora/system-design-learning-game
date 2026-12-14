@@ -46,9 +46,11 @@ type Props = {
   /** measured by the Playground layout (fit padding, tools position) */
   scoreRef?: Ref<HTMLElement>
   dockRef?: Ref<HTMLDivElement>
+  /** design mode (D13): the scoreboard and dock are hidden, so the traffic stops */
+  off?: boolean
 }
 
-export function SimPanel({ board, design, sim, requirements, title: ucTitle, open, setOpen, scoreRef, dockRef }: Props) {
+export function SimPanel({ board, design, sim, requirements, title: ucTitle, open, setOpen, scoreRef, dockRef, off }: Props) {
   // live traffic runs; the side panel only shows then
   const [live, setLive] = useState(false)
   const scn = useRef<Scenario>(CALM)
@@ -131,6 +133,13 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
     host.addEventListener('pointerdown', onDown, true)
     return () => host.removeEventListener('pointerdown', onDown, true)
   }, [board])
+
+  // design mode: nothing runs
+  useEffect(() => {
+    if (!off || !liveRef.current) return
+    board?.stopLive()
+    setLive(false)
+  }, [off, board])
 
   // stop the live simulation when the Playground goes away
   useEffect(() => () => board?.stopLive(), [board])

@@ -156,7 +156,7 @@ class Writer {
     const opacity = parseFloat(cs.opacity)
     const gray = cs.filter.match(/grayscale\(([\d.]+)\)/)
     const g = (opacity < 1 ? attr('opacity', r1(opacity * 100) / 100) : '') + (gray ? attr('filter', `url(#${this.grayFilter(parseFloat(gray[1]))})`) : '')
-    const cls = el.classList.contains('node') ? 'sd-node' : el.classList.contains('srect') ? 'sd-frame' : el.classList.contains('snote') ? 'sd-note' : el.classList.contains('elab') ? 'sd-label' : ''
+    const cls = el.classList.contains('node') ? 'sd-node' : el.classList.contains('srect') ? 'sd-frame' : el.classList.contains('snote') ? 'sd-note' : el.classList.contains('elab') ? 'sd-label' : el.classList.contains('anno') ? 'sd-anno' : ''
     const open = g || cls
     if (open) this.out.push(`<g${attr('class', cls)}${g}>`)
 
