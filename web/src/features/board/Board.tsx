@@ -641,6 +641,7 @@ function NodeBar({ ctrl, n, info, onInfo }: { ctrl: BoardController; n: BoardNod
 function NodeConfig({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
   const def = defaultCapacity(n.type, registry.comp)
   const auto = n.autoscale ? autoOf(n) : null
+  const [more, setMore] = useState(!!(n.autoscale || n.retries || n.timeoutMs || n.rateLimit || n.breaker))
   const scalable = hasCapacity(n.type, registry.comp) && !['cdn', 'storage'].includes(registry.comp[n.type]?.base || n.type) && !!n.type
   return (
     <div className="nb-cfg" data-testid="node-config">
@@ -656,6 +657,34 @@ function NodeConfig({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
           onSave={(v) => ctrl.setNodeConfig(n.id, { instances: v })}
         />
       )}
+      {hasCapacity(n.type, registry.comp) && (
+        <CfgField
+          key={"c" + (n.capacity ?? def)}
+          label="capacity"
+          title={'اللي نسخة واحدة بتستحمله في الثانية (الأصلي ' + def + ')'}
+          testid="cfg-capacity"
+          value={n.capacity ?? def}
+          min={1}
+          max={1e9}
+          wide
+          onSave={(v) => ctrl.setNodeConfig(n.id, { capacity: v === def ? null : v })}
+        />
+      )}
+      {hasHitRate(n.type, registry.comp) && (
+        <CfgField
+          key={"h" + n.hitRate}
+          label="hit %"
+          title="نسبة الطلبات اللي بيرد عليها بنفسه من غير ما يسأل اللي وراه"
+          testid="cfg-hit"
+          value={n.hitRate != null ? Math.round(n.hitRate * 100) : Math.round((n.type === 'cdn' || registry.comp[n.type]?.base === 'cdn' ? HIT.cdn : HIT.cache) * 100)}
+          min={0}
+          max={100}
+          onSave={(v) => ctrl.setNodeConfig(n.id, { hitRate: v / 100 })}
+        />
+      )}
+      <button type="button" className={'nb-auto' + (more ? ' on' : '')} data-testid="cfg-more" aria-expanded={more} title="إعدادات أكتر: Autoscaling، retries، timeout، Rate Limiter، Circuit Breaker" onClick={() => setMore(!more)}>⚙</button>
+      {more && (
+        <div className="nb-more" data-testid="node-config-more">
       {scalable && (
         <button
           type="button"
@@ -676,19 +705,6 @@ function NodeConfig({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
           <CfgField key={"awm" + auto.warmup} label="warmup s" title="الثواني من طلب النسخة لحد ما تبدأ تخدم" testid="cfg-as-warmup" value={auto.warmup} min={0} max={3600} onSave={(v) => ctrl.setNodeConfig(n.id, { autoscale: { ...auto, warmup: v } })} />
         </>
       )}
-      {hasCapacity(n.type, registry.comp) && (
-        <CfgField
-          key={"c" + (n.capacity ?? def)}
-          label="capacity"
-          title={'اللي نسخة واحدة بتستحمله في الثانية (الأصلي ' + def + ')'}
-          testid="cfg-capacity"
-          value={n.capacity ?? def}
-          min={1}
-          max={1e9}
-          wide
-          onSave={(v) => ctrl.setNodeConfig(n.id, { capacity: v === def ? null : v })}
-        />
-      )}
       <CfgField key={"rt" + (n.retries ?? 0)} label="retries" title="لو الـ call اللي بيعمله فشل، يعيده لحد كام مرة (0 = من غير). الـ retries الكتير بتعمل retry storm على اللي وراه" testid="cfg-retries" value={n.retries ?? 0} min={0} max={MAX_RETRIES} onSave={(v) => ctrl.setNodeConfig(n.id, { retries: v || null })} />
       <CfgField key={"to" + (n.timeoutMs ?? 0)} label="timeout ms" title="يسيب الـ call لو خد أكتر من كده، ويعتبره فشل (0 = يستنى للأبد)" testid="cfg-timeout" value={n.timeoutMs ?? 0} min={0} max={600000} wide onSave={(v) => ctrl.setNodeConfig(n.id, { timeoutMs: v || null })} />
       <CfgField key={"rl" + (n.rateLimit ?? 0)} label="limit/s" title="Rate Limiter: بيعدّي الرقم ده بس في الثانية ويرفض الباقي (429) علشان يحمي اللي وراه (0 = من غير)" testid="cfg-ratelimit" value={n.rateLimit ?? 0} min={0} max={1e9} wide onSave={(v) => ctrl.setNodeConfig(n.id, { rateLimit: v || null })} />
@@ -702,17 +718,7 @@ function NodeConfig({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
       >
         CB
       </button>
-      {hasHitRate(n.type, registry.comp) && (
-        <CfgField
-          key={"h" + n.hitRate}
-          label="hit %"
-          title="نسبة الطلبات اللي بيرد عليها بنفسه من غير ما يسأل اللي وراه"
-          testid="cfg-hit"
-          value={n.hitRate != null ? Math.round(n.hitRate * 100) : Math.round((n.type === 'cdn' || registry.comp[n.type]?.base === 'cdn' ? HIT.cdn : HIT.cache) * 100)}
-          min={0}
-          max={100}
-          onSave={(v) => ctrl.setNodeConfig(n.id, { hitRate: v / 100 })}
-        />
+        </div>
       )}
     </div>
   )

@@ -404,7 +404,8 @@
 .nbar .nb-info.on { background: hsl(var(--primary) / .12); color: hsl(var(--primary)); }
 
 /* C3: a component's numbers (copies, capacity, hit rate) in the bar over it */
-.nbar .nb-cfg { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding-inline: .2rem; max-width: 34rem; }
+.nbar .nb-cfg { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding-inline: .2rem; }
+.nbar .nb-more { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; max-width: 30rem; padding-top: .2rem; border-top: 1px dashed hsl(var(--foreground) / .3); }
 .nbar .nb-f { display: inline-flex; align-items: center; gap: .25rem; font-size: .68rem; font-weight: 800; color: hsl(var(--muted-foreground)); white-space: nowrap; cursor: text; }
 .nbar .nb-num { width: 3.1em; padding: .1rem .25rem; border: 1.5px solid #000; border-radius: 6px; background: hsl(var(--background)); color: hsl(var(--foreground)); font: inherit; font-size: .76rem; font-weight: 800; text-align: center; direction: ltr; }
 .nbar .nb-auto { padding: .1rem .45rem; border: 1.5px solid #000; border-radius: 6px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-size: .7rem; font-weight: 800; cursor: pointer; }

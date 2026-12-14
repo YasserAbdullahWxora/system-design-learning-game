@@ -9,6 +9,7 @@ test.describe('Real system', () => {
     await pg.open();
     await pg.loadUseCase('blog');
     await pg.node('app').first().click({ force: true });
+    await page.getByTestId('cfg-more').click();
     await page.getByTestId('cfg-autoscale').click();
     await expect(page.getByTestId('cfg-instances')).toHaveCount(0);
     await page.getByTestId('cfg-as-max').fill('30');
@@ -35,6 +36,7 @@ test.describe('Real system', () => {
     await pg.open();
     await pg.loadUseCase('blog');
     await pg.node('app').first().click({ force: true });
+    await page.getByTestId('cfg-more').click();
     await page.getByTestId('cfg-retries').fill('5');
     await page.getByTestId('cfg-retries').press('Enter');
     await page.getByTestId('cfg-timeout').fill('800');
