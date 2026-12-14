@@ -23,4 +23,8 @@ export { EDGE_SIDES, choicesFor, chooseEdge, edgeInfo, edgeToSave, edgeWithChoic
 export type { EdgeChoice, EdgeInfo, EdgeLike, EdgeSide } from './edges.ts';
 export { AUTO_EVERY, BOARDS_KEY, BOARD_NAME, MAX_AUTO, boardKey, clock, fileSlug, memoryStorage, openBoards, uniqueName, versionsKey, whenLabel } from './boards.ts';
 export type { BoardData, BoardMeta, BoardStorage, Boards, BoardsOptions, Version } from './boards.ts';
+export { MAX_SHARE_BYTES, MAX_SHARE_CHARS, SHARE_PREFIX, decodeShare, encodeShare, shareFromArg, shareLink } from './share.ts';
+export type { SharedBoard } from './share.ts';
+export { designDoc } from './designDoc.ts';
+export type { DesignDocInput, DocRow, DocSection, SimSummary } from './designDoc.ts';
 export * from './diagramImport.ts';

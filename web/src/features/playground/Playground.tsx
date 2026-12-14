@@ -27,7 +27,7 @@ import { ImportDialog } from './ImportDialog'
 import { Library } from './Library'
 import { SimPanel } from './SimPanel'
 import { type SimSettings } from './traffic'
-import { CATS, fileSlug, toMermaid, type ImportedDiagram, type Traffic, type BoardData, type Graph, type EstimateInput } from '@/core'
+import { CATS, USECASES, checkRequirements, designDoc, estimate as runEstimate, evaluate, fileSlug, requirementsFor, shareLink, simGraph, toMermaid, type ImportedDiagram, type Traffic, type BoardData, type Graph, type EstimateInput, type DocSection } from '@/core'
 import { downloadBlob, downloadText } from '@/app/files'
 import { boardToSVG, svgToPDF, svgToPNG } from '@/features/board/exportImage'
 import { UseCases } from './UseCases'
@@ -343,6 +343,44 @@ export function Playground() {
     setBoardsRev((n) => n + 1)
     toast('اتحفظت النسخة: ' + v.name, 'good')
   }
+  /** D2: what follows the drawing in the PDF: requirements, the simulation at the board's load, the estimate with its formulas. */
+  const buildDoc = (b: BoardApi): DocSection[] => {
+    const G = simGraph({ ...b.getGraph(), traffic: sim.traffic, farMs: sim.farMs })
+    const real = G.nodes.length > 1
+    const m = evaluate(G, { goals: [], stars: [], spike: sim.spike }, registry.comp)
+    const nameOf = (id: string | null | undefined) => {
+      const n = G.nodes.find((x) => x.id === id)
+      return n ? registry.comp[n.type]?.label || n.type : null
+    }
+    return designDoc({
+      useCase: USECASES.find((u) => u.id === uc)?.title,
+      requirements: real ? checkRequirements(m, G, requirementsFor(uc), registry.comp) : [],
+      sim: real
+        ? {
+            traffic: sim.traffic, spike: sim.spike, success: m.peak.success, latencyMs: m.peak.latency, spof: m.spof, complexity: m.complexity,
+            bottleneck: nameOf(m.peak.bottleneck), components: G.nodes.length - 1, warnings: m.warnings,
+          }
+        : null,
+      estimate: runEstimate(est, registry.comp),
+      nameOf: (t) => registry.comp[t]?.label || t,
+    })
+  }
+  /** D3: copy a link with this board (and its «تقدير» numbers) in it. */
+  const shareBoard = async () => {
+    try {
+      const link = await shareLink({ name: boards.current.name, data: boards.load() }, location.href)
+      if (link.length > 100_000) return toast('البورد كبيرة على لينك. نزّلها PDF أو PNG وابعتها.', 'bad')
+      try {
+        await navigator.clipboard.writeText(link)
+        toast('اللينك اتنسخ. اللي هيفتحه هيشوف البورد للقراية، ومعاه «اعمل نسخة عندي».', 'good')
+      } catch {
+        window.prompt('انسخ اللينك:', link)
+      }
+    } catch (err) {
+      console.error(err)
+      toast('معرفناش نعمل اللينك. جرّب تاني.', 'bad')
+    }
+  }
   /* ---------- D4/D5: import from Mermaid / draw.io / Excalidraw, export Mermaid ---------- */
   const [importing, setImporting] = useState(false)
   const applyImport = (d: ImportedDiagram) => {
@@ -381,7 +419,7 @@ export function Playground() {
       // one SVG drawn from the board as it looks; PNG and PDF are made from it (features/board/exportImage.ts)
       const svg = await boardToSVG(b, name)
       if (format === 'svg') downloadText(file, svg, 'image/svg+xml')
-      else downloadBlob(file, format === 'png' ? await svgToPNG(svg) : await svgToPDF(svg, name))
+      else downloadBlob(file, format === 'png' ? await svgToPNG(svg) : await svgToPDF(svg, name, buildDoc(b)))
       toast('اتحفظت الصورة (' + format.toUpperCase() + ').', 'good')
     } catch (err) {
       console.error(err)
@@ -422,6 +460,7 @@ export function Playground() {
         onRestore={restoreVersion}
         onNameVersion={nameVersion}
         onExport={exportAs}
+        onShare={shareBoard}
         onImport={() => !board.current?.running && setImporting(true)}
         onExportMermaid={exportMermaid}
       />

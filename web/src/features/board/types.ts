@@ -9,6 +9,8 @@ export interface BoardOptions {
   mode?: 'edit' | 'mini'
   /** 'full' = tldraw-style toolbox with shortcuts (the Playground) */
   tools?: 'full' | 'basic'
+  /** a board to look at: drag to pan, wheel to zoom, nothing to edit (shared links) */
+  readOnly?: boolean
   /** plain wheel pans (full-screen canvas); otherwise only Ctrl+wheel zooms */
   wheelPan?: boolean
   /** wide Ink & Paper cards with rounded right-angle arrows (the Playground) */

@@ -1,5 +1,7 @@
 import { useHashRoute } from './useHashRoute'
 import { Playground } from '@/features/playground/Playground'
+import { SharedView } from '@/features/playground/SharedView'
+import { shareFromArg } from '@/core'
 import { Build } from '@/features/build/Build'
 import { Toasts } from '@/features/playground/Toasts'
 import { AppHeader } from './AppHeader'
@@ -9,7 +11,8 @@ import { useState, useEffect } from 'react'
 /* Screens move here one at a time. Until a screen is ported, it shows a placeholder
    (the legacy game keeps serving it in production). */
 const SCREENS: Record<string, (p: { arg?: string }) => React.JSX.Element> = {
-  playground: Playground,
+  // a link with a board in it (#/playground/s1.…) opens it read-only
+  playground: ({ arg }) => (shareFromArg(arg) ? <SharedView payload={shareFromArg(arg)!} /> : <Playground />),
   build: Build,
 }
 
