@@ -9,10 +9,10 @@ import { slidesOf, viewFor, type SlideBox } from '@/features/board/slides'
 type Props = { board: BoardApi; onExit: () => void }
 
 export function Presenter({ board, onExit }: Props) {
-  const slides = useRef<SlideBox[]>(slidesOf(board.getGraph().stickies || []))
+  const [slides] = useState<SlideBox[]>(() => slidesOf(board.getGraph().stickies || []))
   const before = useRef<{ x: number; y: number; z: number } | null>(null)
   const [i, setI] = useState(0)
-  const n = slides.current.length
+  const n = slides.length
 
   useEffect(() => {
     const b = board as BoardApi & { pan?: { x: number; y: number } }
@@ -27,7 +27,7 @@ export function Presenter({ board, onExit }: Props) {
 
   useEffect(() => {
     const go = () => {
-      const s = slides.current[i]
+      const s = slides[i]
       if (!s) return
       const v = viewFor(s, board.el.clientWidth, board.el.clientHeight)
       board.setView(v.x, v.y, v.z)
@@ -35,7 +35,7 @@ export function Presenter({ board, onExit }: Props) {
     go()
     window.addEventListener('resize', go)
     return () => window.removeEventListener('resize', go)
-  }, [board, i])
+  }, [board, i, slides])
 
   useEffect(() => {
     const step = (d: number) => setI((c) => Math.max(0, Math.min(n - 1, c + d)))
@@ -58,7 +58,7 @@ export function Presenter({ board, onExit }: Props) {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [n, onExit])
 
-  const cur = slides.current[i]
+  const cur = slides[i]
   return (
     <div className="pg-present fl" data-testid="pg-present" role="region" aria-label="العرض">
       <button className="pp-btn" data-testid="pg-present-prev" aria-label="السلايد اللي قبله" disabled={i === 0} onClick={() => setI(i - 1)}>
