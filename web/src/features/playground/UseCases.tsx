@@ -7,8 +7,8 @@
  */
 import { useState } from 'react'
 import {
-  LEVEL_IDS, PATTERNS, SIZES, briefNumbers, filterTemplates, patternLabel, requirementChoices, requirementLabel, sizeLabel, templateSize,
-  type PatternId, type Requirement, type SizeId, type Template,
+  KINDS, LEVEL_IDS, PATTERNS, SIZES, briefNumbers, filterTemplates, patternLabel, requirementChoices, requirementLabel, siblingsOf, sizeLabel, templateSize,
+  type KindId, type PatternId, type Requirement, type SizeId, type Template,
 } from '@/core'
 import { Icon } from '@/features/board/Icon'
 
@@ -42,14 +42,16 @@ export function UseCases({ current, templates, boardRequirements, canSave, onLoa
   const [size, setSize] = useState<SizeId | ''>('')
   const [level, setLevel] = useState('')
   const [pattern, setPattern] = useState<PatternId | ''>('')
+  const [kind, setKind] = useState<KindId | ''>('')
   const [saving, setSaving] = useState(false)
-  const shown = filterTemplates(templates, { q, size, level, pattern })
-  const filtered = !!(q || size || level || pattern)
+  const shown = filterTemplates(templates, { q, size, level, pattern, kind })
+  const filtered = !!(q || size || level || pattern || kind)
   const reset = () => {
     setQ('')
     setSize('')
     setLevel('')
     setPattern('')
+    setKind('')
   }
 
   return (
@@ -74,6 +76,12 @@ export function UseCases({ current, templates, boardRequirements, canSave, onLoa
             <option value="">كل الأنواع</option>
             {PATTERNS.map((p) => (
               <option key={p.id} value={p.id}>{p.label}</option>
+            ))}
+          </select>
+          <select data-testid="pg-tpl-kind" aria-label="النوع" value={kind} onChange={(e) => setKind(e.target.value as KindId | '')}>
+            <option value="">كل النماذج</option>
+            {KINDS.map((k) => (
+              <option key={k.id} value={k.id}>{k.label}</option>
             ))}
           </select>
         </div>
@@ -117,11 +125,41 @@ export function UseCases({ current, templates, boardRequirements, canSave, onLoa
             <span className="uc-tags">
               <span className="tpl-tag" data-testid="pg-usecase-size">{sizeLabel(templateSize(u))}</span>
               <span className="tpl-tag" data-testid="pg-usecase-pattern">{patternLabel(u.pattern)}</span>
+              {u.kind === 'incident' && <span className="tpl-tag" data-testid="pg-usecase-kind">Incident</span>}
+              {u.kind === 'solution' && <span className="tpl-tag" data-testid="pg-usecase-kind">{u.variant}</span>}
               {u.custom && <span className="tpl-tag mine">بتاعي</span>}
             </span>
             {on && nums && (
               <div className="uc-more">
                 {u.desc}
+                {u.kind === 'incident' && (
+                  <div className="uc-brief" data-testid="pg-incident">
+                    <b className="uc-req-h">الحكاية</b>
+                    <small data-testid="pg-incident-story">{u.story}</small>
+                    <small data-testid="pg-incident-source">{u.source}</small>
+                  </div>
+                )}
+                {siblingsOf(u, templates).length > 0 && (
+                  <div className="uc-brief" data-testid="pg-solutions">
+                    <b className="uc-req-h">حلول لنفس الـ use case</b>
+                    <small>افتح واحد، ثبّت نتيجته من «قبل وبعد»، وافتح التاني وقارن.</small>
+                    {siblingsOf(u, templates).map((s) => (
+                      <button
+                        key={s.id}
+                        className={'tpl-link' + (s.id === u.id ? ' on' : '')}
+                        data-testid="pg-solution"
+                        data-id={s.id}
+                        disabled={s.id === u.id}
+                        onClick={(ev) => {
+                          ev.stopPropagation()
+                          onLoad(s)
+                        }}
+                      >
+                        {s.variant ?? 'الأصلي'}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {u.points.length > 0 && (
                   <ul>
                     {u.points.map((p) => (

@@ -69,6 +69,15 @@ export const USECASE_REQUIREMENTS: Record<string, Requirement[]> = {
   notifications: [{ kind: 'success', min: 0.99 }, { kind: 'background' }, { kind: 'headroom', max: 0.8 }],
   // ride-hailing: the location writes outgrow one Database
   ride: [{ kind: 'success', min: 0.99 }, { kind: 'latency', max: 200 }, { kind: 'db', max: 0.85 }, { kind: 'headroom', max: 0.8 }],
+  // B4: the other solutions of a use case are judged by the same requirements as the use case itself
+  'shortener-cheap': [{ kind: 'success', min: 0.999 }, { kind: 'latency', max: 150 }, { kind: 'spof', max: 0 }],
+  'shortener-robust': [{ kind: 'success', min: 0.999 }, { kind: 'latency', max: 150 }, { kind: 'spof', max: 0 }],
+  'shop-cheap': [{ kind: 'success', min: 0.999 }, { kind: 'headroom', max: 0.8 }, { kind: 'spof', max: 0 }, { kind: 'background' }],
+  'shop-robust': [{ kind: 'success', min: 0.999 }, { kind: 'headroom', max: 0.8 }, { kind: 'spof', max: 0 }, { kind: 'background' }],
+  // B6: incidents open broken: these fail as drawn and hold after the fix (test/stories.test.ts)
+  'incident-stampede': [{ kind: 'success', min: 0.99 }, { kind: 'latency', max: 150 }, { kind: 'db', max: 0.85 }],
+  'incident-retry': [{ kind: 'success', min: 0.99 }, { kind: 'latency', max: 400 }, { kind: 'background' }, { kind: 'db', max: 0.85 }],
+  'incident-region': [{ kind: 'success', min: 0.999 }, { kind: 'spof', max: 0 }, { kind: 'headroom', max: 0.8 }],
 };
 
 /** The requirements for the use case on the board (null = the student's own design). */

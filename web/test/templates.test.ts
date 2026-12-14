@@ -117,7 +117,7 @@ describe('the gallery (B7)', () => {
   const ids = (f: Parameters<typeof filterTemplates>[1]) => filterTemplates(all, f).map((t) => t.id);
 
   it('no filter keeps everything, the student\'s last', () => {
-    expect(all).toHaveLength(11);
+    expect(all).toHaveLength(18); // ten use cases, four other solutions, three incidents, one of the student's
     expect(ids({})).toEqual(all.map((t) => t.id));
   });
 
@@ -131,9 +131,9 @@ describe('the gallery (B7)', () => {
 
   it('filters by size, level and pattern, and the filters combine', () => {
     expect(ids({ size: 'small' }).sort()).toEqual(['blog', mine.id].sort());
-    expect(ids({ level: 'صعب' })).toEqual(['video', 'shop', 'chat', 'payments', 'ride']);
-    expect(ids({ pattern: 'read-heavy' })).toEqual(['shortener', 'search']);
-    expect(ids({ pattern: 'read-heavy', size: 'large', level: 'متوسط' })).toEqual(['shortener', 'search']);
+    expect(ids({ level: 'صعب' })).toEqual(['video', 'shop', 'chat', 'payments', 'ride', 'shop-cheap', 'shop-robust', 'incident-retry', 'incident-region']);
+    expect(ids({ pattern: 'read-heavy' })).toEqual(['shortener', 'search', 'shortener-cheap', 'shortener-robust', 'incident-stampede']);
+    expect(ids({ pattern: 'read-heavy', size: 'large', level: 'متوسط' })).toEqual(['shortener', 'search', 'shortener-cheap', 'shortener-robust']);
     expect(ids({ pattern: 'read-heavy', level: 'صعب' })).toEqual([]);
     expect(ids({ q: 'بحث', pattern: 'async' })).toEqual([]);
   });

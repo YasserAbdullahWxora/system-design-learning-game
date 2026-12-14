@@ -40,7 +40,7 @@ test.describe('Playground: templates', () => {
 
   test('the gallery searches and filters by size, level and pattern', async ({ pg, page }) => {
     await pg.showUseCases();
-    await expect(pg.useCases).toHaveCount(11);
+    await expect(pg.useCases).toHaveCount(18);
     await page.getByTestId('pg-tpl-search').fill('شات');
     await expect(pg.useCases).toHaveCount(2); // «بورد فاضية» stays
     await expect(pg.useCase('chat')).toBeVisible();
@@ -48,7 +48,7 @@ test.describe('Playground: templates', () => {
     await page.getByTestId('pg-tpl-pattern').selectOption('read-heavy');
     await expect(pg.useCase('shortener')).toBeVisible();
     await expect(pg.useCase('search')).toBeVisible();
-    await expect(pg.useCases).toHaveCount(3);
+    await expect(pg.useCases).toHaveCount(6); // + the two shortener solutions and the stampede incident
     await page.getByTestId('pg-tpl-size').selectOption('small');
     await expect(page.getByTestId('pg-tpl-empty')).toBeVisible();
     await page.getByTestId('pg-tpl-reset').click();

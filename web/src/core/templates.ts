@@ -11,6 +11,7 @@ import { estimate, fmtCount, readEstimate, type EstimateInput } from './estimate
 import { USECASE_REQUIREMENTS, DEFAULT_REQUIREMENTS, requirementLabel, type Requirement } from './requirements.ts';
 import { EXTRA_USECASES } from './templateCases.ts';
 import type { GraphEdge, GraphNode, KeyValueStorage, Traffic, UseCase } from './types.ts';
+import { INCIDENTS, SOLUTIONS } from './templateStories.ts';
 import { USECASES } from './usecases.ts';
 
 /** The kind of design a template teaches. */
@@ -36,6 +37,15 @@ export const sizeLabel = (id: SizeId) => SIZES.find((s) => s.id === id)?.label ?
 /** How big a system is, by its daily active users: under 100K small, under 1M medium, then large. */
 export const sizeOf = (dau: number): SizeId => (dau < 100_000 ? 'small' : dau < 1_000_000 ? 'medium' : 'large');
 
+/** What a template is: a use case, another solution of one (B4), or a broken board to fix (B6). */
+export type KindId = 'usecase' | 'solution' | 'incident';
+export const KINDS: { id: KindId; label: string }[] = [
+  { id: 'usecase', label: 'Use case' },
+  { id: 'solution', label: 'حل بديل' },
+  { id: 'incident', label: 'Incident' },
+];
+export const kindLabel = (id: KindId) => KINDS.find((k) => k.id === id)?.label ?? id;
+
 export const LEVEL_IDS = ['سهل', 'متوسط', 'صعب'];
 
 /** What the system does and how well it has to do it (B2). Scale and read/write come from the estimate (briefNumbers). */
@@ -53,7 +63,17 @@ export interface Template extends UseCase {
   requirements: Requirement[];
   /** made by the student (not shipped) */
   custom?: boolean;
+  /** missing = a use case */
+  kind?: KindId;
+  /** solutions: the use case it is another solution of, and its name («حل رخيص») */
+  family?: string;
+  variant?: string;
+  /** incidents: what happened and the real outage it comes from */
+  story?: string;
+  source?: string;
 }
+
+export const kindOf = (t: Template): KindId => t.kind ?? 'usecase';
 
 const META: Record<string, { pattern: PatternId; brief: Brief; estimate: Partial<EstimateInput> }> = {
   blog: {
@@ -145,6 +165,24 @@ const withMeta = (u: UseCase): Template => {
 
 /** The ten templates that ship: the five from the legacy game, then five more. */
 export const TEMPLATES: Template[] = [...USECASES, ...EXTRA_USECASES].map(withMeta);
+
+/** B4: other solutions of the same use case. They bring the use case's brief, «تقدير» numbers and requirements. */
+export const SOLUTION_TEMPLATES: Template[] = SOLUTIONS.map((s) => {
+  const fam = TEMPLATES.find((t) => t.id === s.family)!;
+  return { ...s, pattern: fam.pattern, brief: fam.brief, estimate: fam.estimate, requirements: USECASE_REQUIREMENTS[s.id], kind: 'solution' };
+});
+
+/** B6: broken boards with their story. Each has a short brief of what has to hold, and a size from its own estimate. */
+export const INCIDENT_TEMPLATES: Template[] = INCIDENTS.map((i) => {
+  const reqs = USECASE_REQUIREMENTS[i.id];
+  const read = i.traffic.read * 3000;
+  return {
+    ...i, kind: 'incident', requirements: reqs,
+    pattern: i.id === 'incident-retry' ? 'async' : i.id === 'incident-region' ? 'spike' : 'read-heavy',
+    brief: { functional: [i.story], nonFunctional: reqs.map(requirementLabel) },
+    estimate: readEstimate({ dau: Math.max(100_000, Math.round(read / 1000) * 1000), readsPerUser: 10, writesPerUser: 1, uploadsPerUser: i.traffic.upload ? 1 : 0, peak: i.spike }),
+  };
+});
 
 /** The size of a template, from its estimate. */
 export const templateSize = (t: Template): SizeId => sizeOf(t.estimate.dau);
@@ -241,7 +279,14 @@ export function requirementChoices(current: Requirement[]): { req: Requirement; 
 }
 
 /** Every template: the shipped ones, then the student's. */
-export const allTemplates = (mine: Template[]): Template[] => [...TEMPLATES, ...mine];
+export const allTemplates = (mine: Template[]): Template[] => [...TEMPLATES, ...SOLUTION_TEMPLATES, ...INCIDENT_TEMPLATES, ...mine];
+
+/** The other solutions of the same use case as `t` (the use case itself included), in order; empty when it has none. */
+export function siblingsOf(t: Template, list: Template[]): Template[] {
+  const fam = t.family ?? t.id;
+  const out = list.filter((x) => x.id === fam || x.family === fam);
+  return out.length > 1 ? out : [];
+}
 
 /** The requirements a template (or a use case id) puts on the board: the template's own, else the built-in list, else the defaults. */
 export function templateRequirements(id: string | null | undefined, mine: Template[]): Requirement[] {
@@ -256,13 +301,14 @@ export interface TemplateFilter {
   size?: SizeId | '';
   level?: string;
   pattern?: PatternId | '';
+  kind?: KindId | '';
 }
 
 const hay = (t: Template) =>
-  [t.title, t.en, t.desc, patternLabel(t.pattern), ...t.brief.functional, ...t.brief.nonFunctional].join(' ').toLowerCase();
+  [t.title, t.en, t.desc, t.variant ?? '', t.story ?? '', patternLabel(t.pattern), ...t.brief.functional, ...t.brief.nonFunctional].join(' ').toLowerCase();
 
 /** Search (title, English name, description, pattern, brief) and filter by size, level and pattern. Empty filters keep everything. */
 export function filterTemplates(list: Template[], f: TemplateFilter): Template[] {
   const q = (f.q || '').trim().toLowerCase();
-  return list.filter((t) => (!q || hay(t).includes(q)) && (!f.size || templateSize(t) === f.size) && (!f.level || t.level === f.level) && (!f.pattern || t.pattern === f.pattern));
+  return list.filter((t) => (!q || hay(t).includes(q)) && (!f.size || templateSize(t) === f.size) && (!f.level || t.level === f.level) && (!f.pattern || t.pattern === f.pattern) && (!f.kind || kindOf(t) === f.kind));
 }
