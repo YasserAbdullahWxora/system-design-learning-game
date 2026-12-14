@@ -154,3 +154,17 @@ test.describe('Playground: notes on components (D12)', () => {
     expect(await exportSvg()).not.toContain('ملاحظة-للتصدير');
   });
 });
+
+test.describe('Playground: top bars do not overlap', () => {
+  for (const width of [800, 1440]) {
+    test(`the file bar and the view toolbar do not intersect at ${width}px`, async ({ pg, page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.reload();
+      await expect(pg.shell).toBeVisible();
+      const a = (await page.getByTestId('pg-filebar').boundingBox())!;
+      const b = (await page.getByTestId('pg-view').boundingBox())!;
+      const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+      expect(apart, JSON.stringify({ a, b })).toBe(true);
+    });
+  }
+});
