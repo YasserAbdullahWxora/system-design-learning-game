@@ -12,7 +12,7 @@ export type { Brief, NewTemplate, PatternId, SizeId, Template, TemplateFilter } 
 export { compareWithSim, neededInstances, passesPeak, planBuild, type BuildPlan, type BuildStep, type CompareRow, type PeakSummary, type Reason } from './estimatePlan.ts';
 export { DB_LIMIT_BYTES, DEFAULT_ESTIMATE, ESTIMATE_PRESETS, SECONDS_PER_DAY, estimate, readEstimate, fmtBits, fmtBytes, fmtCount, type Estimate, type EstimateInput, type EstimateMath, type SizingRow } from './estimate.ts';
 export { DEFAULT_REQUIREMENTS, USECASE_REQUIREMENTS, checkRequirements, requirementLabel, requirementsFor, type Requirement, type RequirementResult } from './requirements.ts';
-export { CRON_BURST, CRON_RPS, EXT_LAT, HIT, SEARCH_SHARE, TYPES, analyze, chaosVictim, findSpofs, evaluate, fullRun, instancesOf, loseOne, practiceCtx, queueFactor, simGraph, tail } from './engine.ts';
+export { CRON_BURST, CRON_RPS, EXT_LAT, HIT, SEARCH_SHARE, TYPES, analyze, chaosVictim, findSpofs, evaluate, autoOf, fullRun, instancesOf, loseOne, practiceCtx, queueFactor, simGraph, tail } from './engine.ts';
 export { downtimeMinutes, fmtDowntime } from './downtime.ts';
 export { BREAK_CAP, BREAK_SUCCESS, breakingPoint, fmtFactor } from './breaking.ts';
 export type { Breaking } from './breaking.ts';
@@ -33,7 +33,7 @@ export { EDGE_SIDES, EDGE_TRAFFIC, EDGE_TRAFFIC_LABEL, isNarrow, setCarries, cho
 export type { EdgeChoice, EdgeInfo, EdgeLike, EdgeSide } from './edges.ts';
 export { AUTO_EVERY, BOARDS_KEY, BOARD_NAME, MAX_AUTO, boardKey, clock, fileSlug, memoryStorage, openBoards, uniqueName, versionsKey, whenLabel } from './boards.ts';
 export type { BoardData, BoardMeta, BoardStorage, Boards, BoardsOptions, Version } from './boards.ts';
-export { DESIGN_VERSION, MAX_INSTANCES, cleanConfig, configToSave, defaultCapacity, hasCapacity, hasHitRate, migrateDesign, withConfig, type NodeConfig } from './nodeConfig.ts';
+export { DEFAULT_AUTOSCALE, DESIGN_VERSION, MAX_INSTANCES, cleanConfig, configToSave, defaultCapacity, hasCapacity, hasHitRate, migrateDesign, withConfig, type NodeConfig } from './nodeConfig.ts';
 export { errorsOf, validateDesign, type Issue, type IssueCode } from './validate.ts';
 export { MAX_SHARE_BYTES, MAX_SHARE_CHARS, SHARE_PREFIX, decodeShare, encodeShare, shareFromArg, shareLink } from './share.ts';
 export type { SharedBoard } from './share.ts';

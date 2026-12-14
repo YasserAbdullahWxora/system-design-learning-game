@@ -1,5 +1,5 @@
 /** Fields the new engine has and the frozen legacy one never did (C4): left out so parity still compares the rest. */
-const NEW_FIELDS = new Set(['p95', 'paths', 'failAt']);
+const NEW_FIELDS = new Set(['p95', 'paths', 'failAt', 'instances', 'scaling']);
 
 /** Deep-copy a value for comparison: functions dropped, Sets turned into arrays, everything else kept as-is. */
 export function plain(v: unknown): unknown {

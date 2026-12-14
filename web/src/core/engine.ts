@@ -21,7 +21,7 @@
 import { ALL_COMP } from './data.ts';
 import type {
   Analysis, AnalyzeOptions, ComponentCatalog, ComponentType, Concern, EvalLevel, Evaluation, FlowAction, FullRun,
-  EdgeTraffic, Graph, GraphNode, RunLevel, SimNode, Traffic, TrafficType, TraversalStats, Warning,
+  Autoscale, EdgeTraffic, Graph, GraphNode, RunLevel, ScalingReport, SimNode, Traffic, TrafficType, TraversalStats, Warning,
 } from './types.ts';
 
 export const TYPES: TrafficType[] = ['static', 'read', 'write', 'upload'];
@@ -51,8 +51,20 @@ export function simGraph<G extends Graph>(G: G): G {
   const ids = new Set(nodes.map((n) => n.id));
   return { ...G, nodes, edges: G.edges.filter((e) => ids.has(e.from) && ids.has(e.to)) };
 }
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** C16: the autoscale settings of a node when they make sense (min ≥ 1, max ≥ min, target 0.2..0.95, warmup ≥ 0), else null. */
+export function autoOf(n: { autoscale?: Autoscale }): Autoscale | null {
+  const a = n.autoscale;
+  if (!a || typeof a !== 'object') return null;
+  const f = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+  const min = clamp(Math.floor(f(a.min, 1)), 1, 1000);
+  const max = clamp(Math.floor(f(a.max, min)), min, 1000);
+  return { min, max, target: clamp(f(a.target, 0.6), 0.2, 0.95), warmup: clamp(f(a.warmup, 60), 0, 3600) };
+}
 /** C3: how many copies of a component run (a whole number ≥ 1; a missing or bad value is 1). */
-export const instancesOf = (n: { instances?: number }): number => {
+export const instancesOf = (n: { instances?: number; autoscale?: Autoscale }): number => {
+  const a = autoOf(n);
+  if (a) return a.min;
   const v = n.instances;
   return typeof v === 'number' && Number.isFinite(v) && v >= 1 ? Math.min(1000, Math.floor(v)) : 1;
 };
@@ -60,10 +72,10 @@ export const instancesOf = (n: { instances?: number }): number => {
 const hitOf = (n: { hitRate?: number }, def: number): number =>
   typeof n.hitRate === 'number' && Number.isFinite(n.hitRate) && n.hitRate >= 0 && n.hitRate <= 1 ? n.hitRate : def;
 /** C3: units/sec of the whole component: one instance's capacity (its own, else the catalog's) × the instances still up. */
-const capOf = (n: SimNode, comp: ComponentCatalog, lost = 0): number => {
-  const per = typeof n.capacity === 'number' && Number.isFinite(n.capacity) && n.capacity > 0 ? n.capacity : comp[n.kind].cap;
-  return per * Math.max(0, instancesOf(n) - lost);
-};
+const perOf = (n: SimNode, comp: ComponentCatalog): number =>
+  typeof n.capacity === 'number' && Number.isFinite(n.capacity) && n.capacity > 0 ? n.capacity : comp[n.kind].cap;
+/** (`inst`: how many instances run right now; C16 changes it with the load) */
+const capOf = (n: SimNode, comp: ComponentCatalog, lost = 0, inst = instancesOf(n)): number => perOf(n, comp) * Math.max(0, inst - lost);
 /** What a node falling would cost: with several instances one of them goes, alone it is the whole component. */
 export function loseOne(G: Graph, id: string): AnalyzeOptions {
   const n = G.nodes.find((x) => x.id === id);
@@ -83,7 +95,6 @@ export function queueFactor(rho: number): number {
   if (rho > 0.9) { const t = Math.min(1, (rho - 0.9) / 0.1); r = 0.9 + 0.09 * t * t * (3 - 2 * t); }
   return 1 / (1 - r);
 }
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const zeroTraffic = (): Traffic => ({ static: 0, read: 0, write: 0, upload: 0 });
 
 function weight(n: SimNode, type: TrafficType, hasQueueOut: boolean): number {
@@ -114,6 +125,9 @@ function nodeLat(n: SimNode, type: TrafficType, hasQueueOut: boolean): number {
     default: return 0;
   }
 }
+/** What one instance of a node (as the board has it, not yet a SimNode) handles. */
+const perOfNode = (n: GraphNode, comp: ComponentCatalog): number =>
+  typeof n.capacity === 'number' && Number.isFinite(n.capacity) && n.capacity > 0 ? n.capacity : comp[n.type].cap;
 const pen = (u: number) => (u <= 0.6 ? 1 : Math.min(12, 1 + (u - 0.6) * 6));
 
 /**
@@ -132,7 +146,16 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
   // C3: a node with every instance down is down
   const lose = opts.lose || {};
   const dead = new Set(opts.dead || []);
-  nodes.forEach((n) => { if (lose[n.id] > 0 && lose[n.id] >= instancesOf(n)) dead.add(n.id); });
+  // C16: instances running now: autoscaled nodes start at their min and follow the load (unless `fixed` says what runs)
+  const fixed = opts.fixed || {};
+  const inst: Record<string, number> = {};
+  const scaled = new Set<string>();
+  nodes.forEach((n) => {
+    const f = fixed[n.id];
+    inst[n.id] = typeof f === 'number' && Number.isFinite(f) && f >= 0 ? Math.floor(f) : instancesOf(n);
+    if (autoOf(n) && !(typeof f === 'number')) scaled.add(n.id);
+  });
+  nodes.forEach((n) => { if (lose[n.id] > 0 && lose[n.id] >= inst[n.id]) dead.add(n.id); });
   const byId: Record<string, SimNode> = {};
   const outs: Record<string, string[]> = {};
   const ins: Record<string, string[]> = {};
@@ -331,11 +354,19 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
     return out;
   }
 
+  /** C16: every autoscaled node asks for the instances that keep it at its target utilization. */
+  const scaleStep = (res: TraversalStats) => {
+    nodes.forEach((n) => {
+      if (!scaled.has(n.id)) return;
+      const a = autoOf(n)!;
+      inst[n.id] = clamp(Math.ceil(res.units[n.id] / (perOf(n, comp) * a.target) - 1e-9), a.min, a.max);
+    });
+  };
   const survOf = (res: TraversalStats) => {
     const next: Record<string, number> = {};
     nodes.forEach((n) => {
       if (dead.has(n.id)) { next[n.id] = 0; return; }
-      const u = res.units[n.id] / capOf(n, comp, lose[n.id] || 0);
+      const u = res.units[n.id] / capOf(n, comp, lose[n.id] || 0, inst[n.id]);
       next[n.id] = u > 1 ? 1 / u : 1;
     });
     return next;
@@ -343,11 +374,11 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
   let nsurv: Record<string, number> = {};
   nodes.forEach((n) => (nsurv[n.id] = dead.has(n.id) ? 0 : 1));
   let res!: TraversalStats;
-  for (let i = 0; i < 6; i++) { res = traverse(nsurv, null); nsurv = survOf(res); }
+  for (let i = 0; i < 6; i++) { res = traverse(nsurv, null); scaleStep(res); nsurv = survOf(res); }
   const util: Record<string, number> = {};
-  nodes.forEach((n) => (util[n.id] = n.type === 'client' ? 0 : res.units[n.id] / capOf(n, comp, lose[n.id] || 0)));
+  nodes.forEach((n) => (util[n.id] = n.type === 'client' ? 0 : res.units[n.id] / capOf(n, comp, lose[n.id] || 0, inst[n.id])));
   res = traverse(nsurv, util);
-  nodes.forEach((n) => (util[n.id] = n.type === 'client' ? 0 : res.units[n.id] / capOf(n, comp, lose[n.id] || 0)));
+  nodes.forEach((n) => (util[n.id] = n.type === 'client' ? 0 : res.units[n.id] / capOf(n, comp, lose[n.id] || 0, inst[n.id])));
 
   let maxU = 0;
   let maxId: string | null = null;
@@ -364,7 +395,7 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
     success,
     latency: res.okMass > 0 ? res.latMass / res.okMass : 9999,
     p95: res.okMass > 0 ? tail(res.paths, 0.95) : 9999,
-    util, units: res.units, load: res.load, nsurv,
+    util, instances: inst, units: res.units, load: res.load, nsurv,
     typeSuccess: TYPES.reduce((o, t) => ((o[t] = res.typeTot[t] > 0 ? res.typeOk[t] / res.typeTot[t] : 1), o), {} as Traffic),
     maxUtil: maxU, bottleneck: maxId,
     headroom: maxU > 0 ? 1 / maxU : 99,
@@ -424,9 +455,22 @@ export function evaluate(G: Graph, level: EvalLevel, comp: ComponentCatalog = AL
 
   const edges = G.edges.filter((e) => e.from !== e.to).length;
   const complexity = Math.min(100, Math.round(real.length * 4 + edges * 1.5));
-  const cost = real.reduce((s, n) => s + comp[n.type].cost * instancesOf(n), 0);
+  const cost = real.reduce((s, n) => s + comp[n.type].cost * (base.instances[n.id] ?? instancesOf(n)), 0);
   // time to build (person-days): each component has a build time, every wire costs a little, and tangled designs (complexity > 30) slow everyone down
   const buildDays = Math.round((real.reduce((s, n) => s + (comp[n.type].days || 0), 0) + edges * 0.25 + Math.max(0, complexity - 30) * 0.1) * 10) / 10;
+
+  // C16: autoscaled components: what the spike asks for, and the first seconds before the new instances serve
+  const scalers = real.filter((n) => autoOf(n));
+  const cold = scalers.length && (level.spike || 1) > 1 ? analyze(G, { mult: level.spike || 1, fixed: base.instances }, comp) : null;
+  const scaling: ScalingReport[] = scalers.map((n) => {
+    const a = autoOf(n)!;
+    const c = comp[n.type].cost;
+    const need = peak.units[n.id] / (perOfNode(n, comp) * a.target);
+    return {
+      id: n.id, min: a.min, max: a.max, base: base.instances[n.id], peak: peak.instances[n.id], capped: need > a.max + 1e-9, warmup: a.warmup,
+      warmupSuccess: cold ? cold.success : base.success, costBase: c * base.instances[n.id], costPeak: c * peak.instances[n.id],
+    };
+  });
 
   // warnings
   const warnings: Warning[] = [];
@@ -510,7 +554,7 @@ export function evaluate(G: Graph, level: EvalLevel, comp: ComponentCatalog = AL
     buildDays,
     spof: spofIds.length,
     spofIds, warnings, concerns,
-    base, peak,
+    base, peak, scaling,
     success: base.success,
     counts: {},
     dbUtil: 0,

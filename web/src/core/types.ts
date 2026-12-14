@@ -79,8 +79,20 @@ export interface GraphNode {
   capacity?: number;
   /** C3: share of requests a CDN / Cache answers itself, 0..1, instead of HIT (missing = the default). */
   hitRate?: number;
+  /** C16: the component adds and removes instances by itself with the load (`instances` is then ignored: min..max). */
+  autoscale?: Autoscale;
   /** A note attached to the card (D12): drawn next to it, moves with it, is in the exported picture; the engine ignores it. */
   note?: string;
+}
+
+/** C16: autoscaling: keep the busiest instance near `target` utilization, between `min` and `max` instances; a new instance serves only after `warmup` seconds. */
+export interface Autoscale {
+  min: number;
+  max: number;
+  /** utilization it aims for, 0.2..0.95 */
+  target: number;
+  /** seconds from asking for an instance to it serving */
+  warmup: number;
 }
 
 /** C2: what an arrow carries. `all` (the default) = every kind of request; `async` = only work handed on in the background. */
@@ -114,6 +126,8 @@ export interface AnalyzeOptions {
   cronBurst?: boolean;
   /** C3: node id → how many of its instances are down (the rest keep serving, with less capacity). */
   lose?: Record<string, number>;
+  /** C16: node id → exactly this many instances run (what is running right now), instead of autoscaling to the load. */
+  fixed?: Record<string, number>;
 }
 
 /** A node as the engine sees it: `type` is the behavior (custom → base), `kind` is the real catalog type. */
@@ -162,6 +176,8 @@ export interface Analysis {
   /** C4: the slow tail (95% of the successful requests are faster), by queueing: each hop's time ÷ (1 − utilization). */
   p95: number;
   util: Record<string, number>;
+  /** C16: how many instances of each node run in this analysis (autoscaled ones: what the load asks for). */
+  instances: Record<string, number>;
   units: Record<string, number>;
   load: Record<string, Traffic>;
   nsurv: Record<string, number>;
@@ -188,6 +204,24 @@ export interface Warning {
   sev: Severity;
   ids: string[];
   text: string;
+}
+
+/** C16: one autoscaled component: how many instances at the normal load and at the spike, and what the warmup costs. */
+export interface ScalingReport {
+  id: string;
+  min: number;
+  max: number;
+  /** instances the normal load asks for / the spike asks for (capped at max) */
+  base: number;
+  peak: number;
+  /** the spike needs more than `max`: the cap, not the scaling, is what limits it */
+  capped: boolean;
+  warmup: number;
+  /** success in the first seconds of the spike, while the instances that were running are all there is */
+  warmupSuccess: number;
+  /** USD per month at the normal load / at the spike */
+  costBase: number;
+  costPeak: number;
 }
 
 export interface Concern {
@@ -217,6 +251,8 @@ export interface Evaluation {
   concerns: Concern[];
   base: Analysis;
   peak: Analysis;
+  /** C16: what each autoscaled component does between the normal load and the spike (empty with none). */
+  scaling: ScalingReport[];
   success: number;
   counts: Record<string, number>;
   dbUtil: number;

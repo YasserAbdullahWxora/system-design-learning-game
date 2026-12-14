@@ -11,7 +11,7 @@ import { Fragment, memo, useEffect, useId, useLayoutEffect, useRef, useState, us
 import { ACTIONS, BoardController, KEY_HELP, TOOLS, type Tool } from './BoardController'
 import { CORNERS, HANDLES, clamp, sideMid, sizeOf, type BendHandle, type Side } from './geometry'
 import { ComponentTip, type TipAt } from './ComponentTip'
-import { cloudName, EDGE_TRAFFIC_LABEL, HIT, MAX_INSTANCES, behaviorOf, defaultCapacity, hasCapacity, hasHitRate, failReason, instancesOf, isNarrow, liveLine, liveRole, nodeLive, ownership } from '@/core'
+import { DEFAULT_AUTOSCALE, autoOf, cloudName, EDGE_TRAFFIC_LABEL, HIT, MAX_INSTANCES, behaviorOf, defaultCapacity, hasCapacity, hasHitRate, failReason, instancesOf, isNarrow, liveLine, liveRole, nodeLive, ownership } from '@/core'
 import { ConnectPicker } from './ConnectPicker'
 import { miniMap, panForMapPoint } from './minimap'
 import { edgeShown, stickyShown } from './layers'
@@ -367,7 +367,7 @@ function nodeSig(ctrl: BoardController, n: BoardNode, near: boolean): string {
   const live = ctrl.cards && ctrl.showUtil && !n.visualOnly ? nodeLive(ctrl.liveAn, n.id, client) : null
   const pin = ctrl.pins[n.id]
   return [
-    n.id, n.type, n.label, n.x, n.y, n.w, n.h, n.visualOnly ? 1 : 0, instancesOf(n),
+    n.id, n.type, n.label, n.x, n.y, n.w, n.h, n.visualOnly ? 1 : 0, instancesOf(n), JSON.stringify(n.autoscale),
     d.label, ctrl.cloud, d.en, d.cat, d.icon, d.fixed ? 1 : 0,
     ctrl.mode, ctrl.cards ? 1 : 0, ctrl.selN.has(n.id) ? 1 : 0, ctrl.popped.has(n.id) ? 1 : 0, ctrl.hot.has(n.id) ? 1 : 0,
     near ? 1 : 0, ctrl.linkFrom === n.id ? 1 : 0,
@@ -490,7 +490,8 @@ function NodeCardView({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; 
           <i style={{ width: clamp(m.u * 100, 0, 100) + '%', background: barColor }} />
         </div>
       )}
-      {instancesOf(n) > 1 && !n.visualOnly && <span className="inst latin" data-testid="node-instances" title={instancesOf(n) + ' نسخ شغالة جنب بعض'}>×{instancesOf(n)}</span>}
+      {!n.visualOnly && autoOf(n) && <span className="inst latin" data-testid="node-instances" title={'Autoscaling: من ' + autoOf(n)!.min + ' لـ ' + autoOf(n)!.max + ' نسخة'}>×{autoOf(n)!.min}–{autoOf(n)!.max}</span>}
+      {!n.visualOnly && !autoOf(n) && instancesOf(n) > 1 && <span className="inst latin" data-testid="node-instances" title={instancesOf(n) + ' نسخ شغالة جنب بعض'}>×{instancesOf(n)}</span>}
       {edit && ctrl.cards && HANDLES.map((c) => (
         <i key={c} className={'nrz ' + c} data-c={c} title="اسحب علشان تكبّر الكارت (دبل كليك يرجّعه)" />
       ))}
@@ -634,18 +635,42 @@ function NodeBar({ ctrl, n, info, onInfo }: { ctrl: BoardController; n: BoardNod
  */
 function NodeConfig({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
   const def = defaultCapacity(n.type, registry.comp)
+  const auto = n.autoscale ? autoOf(n) : null
+  const scalable = hasCapacity(n.type, registry.comp) && !['cdn', 'storage'].includes(registry.comp[n.type]?.base || n.type) && !!n.type
   return (
     <div className="nb-cfg" data-testid="node-config">
-      <CfgField
-        key={"i" + instancesOf(n)}
-        label="نسخ"
-        title="كام نسخة من الـ component ده شغالة جنب بعض. الـ capacity والتكلفة بيتضربوا فيها، ولو واحدة وقعت الباقي بيكمّل"
-        testid="cfg-instances"
-        value={instancesOf(n)}
-        min={1}
-        max={MAX_INSTANCES}
-        onSave={(v) => ctrl.setNodeConfig(n.id, { instances: v })}
-      />
+      {!auto && (
+        <CfgField
+          key={"i" + instancesOf(n)}
+          label="نسخ"
+          title="كام نسخة من الـ component ده شغالة جنب بعض. الـ capacity والتكلفة بيتضربوا فيها، ولو واحدة وقعت الباقي بيكمّل"
+          testid="cfg-instances"
+          value={instancesOf(n)}
+          min={1}
+          max={MAX_INSTANCES}
+          onSave={(v) => ctrl.setNodeConfig(n.id, { instances: v })}
+        />
+      )}
+      {scalable && (
+        <button
+          type="button"
+          className={'nb-auto' + (auto ? ' on' : '')}
+          data-testid="cfg-autoscale"
+          aria-pressed={!!auto}
+          title="Autoscaling: النسخ بتزيد وتقل مع الحمل بين min و max، والنسخة الجديدة بتستنى الـ warmup قبل ما تشتغل"
+          onClick={() => ctrl.setNodeConfig(n.id, auto ? { autoscale: null } : { autoscale: { ...DEFAULT_AUTOSCALE, min: instancesOf(n), max: Math.max(DEFAULT_AUTOSCALE.max, instancesOf(n)) } })}
+        >
+          Auto
+        </button>
+      )}
+      {auto && (
+        <>
+          <CfgField key={"amin" + auto.min} label="min" title="أقل عدد نسخ بيقعد شغال" testid="cfg-as-min" value={auto.min} min={1} max={MAX_INSTANCES} onSave={(v) => ctrl.setNodeConfig(n.id, { autoscale: { ...auto, min: v, max: Math.max(v, auto.max) } })} />
+          <CfgField key={"amax" + auto.max} label="max" title="أكتر عدد نسخ مسموح (سقف التكلفة)" testid="cfg-as-max" value={auto.max} min={1} max={MAX_INSTANCES} onSave={(v) => ctrl.setNodeConfig(n.id, { autoscale: { ...auto, max: v, min: Math.min(v, auto.min) } })} />
+          <CfgField key={"atg" + auto.target} label="target %" title="نسبة الاستخدام اللي بيحاول يثبّت عندها" testid="cfg-as-target" value={Math.round(auto.target * 100)} min={20} max={95} onSave={(v) => ctrl.setNodeConfig(n.id, { autoscale: { ...auto, target: v / 100 } })} />
+          <CfgField key={"awm" + auto.warmup} label="warmup s" title="الثواني من طلب النسخة لحد ما تبدأ تخدم" testid="cfg-as-warmup" value={auto.warmup} min={0} max={3600} onSave={(v) => ctrl.setNodeConfig(n.id, { autoscale: { ...auto, warmup: v } })} />
+        </>
+      )}
       {hasCapacity(n.type, registry.comp) && (
         <CfgField
           key={"c" + (n.capacity ?? def)}

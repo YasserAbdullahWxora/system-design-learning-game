@@ -10,7 +10,7 @@
  * .snote[data-nid], .edge-hit[data-i]...), exactly like the legacy board, so behavior and CSS stay identical.
  */
 import type { CloudId, Evaluation, Analysis, Graph, Traffic } from '@/core'
-import { cloudName, parseCloud, cleanConfig, configToSave, withConfig, chooseEdge, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, setCarries, tidyLayout, type EdgeChoice, type EdgeTraffic } from '@/core'
+import { cloudName, parseCloud, cleanConfig, configToSave, type NodeConfig, withConfig, chooseEdge, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, setCarries, tidyLayout, type EdgeChoice, type EdgeTraffic } from '@/core'
 import { CARD, NODE_MAX, NODE_MIN, TILE, ZOOM_MAX, ZOOM_MIN, center, clamp, edgePaths, labelPoint, nearestSide, resizeBox, sideAt, sizeOf, snap, type Corner, type EdgePaths, type Handle, type Side, type Size } from './geometry'
 import { sfx } from './legacyHelpers'
 import { LiveTraffic } from './liveTraffic'
@@ -499,7 +499,7 @@ export class BoardController implements BoardApi {
     this.changed()
   }
   /** Set a component's instances / capacity / hit rate (null = back to the default). One undo step. */
-  setNodeConfig(id: string, patch: { instances?: number | null; capacity?: number | null; hitRate?: number | null }) {
+  setNodeConfig(id: string, patch: { [K in keyof NodeConfig]?: NodeConfig[K] | null }) {
     const i = this.nodes.findIndex((n) => n.id === id)
     if (i < 0 || this.running || this.nodes[i].type === 'client') return
     const next = withConfig(this.nodes[i], patch)
