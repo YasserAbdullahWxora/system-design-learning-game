@@ -16,7 +16,7 @@ import { registry } from '@/features/board/registry'
 import { sfx } from '@/features/board/legacyHelpers'
 import type { BoardApi } from '@/features/board/types'
 import { usdOf } from './pricing'
-import { QueuesBlock, FaultsBlock, ResilienceBlock, ScalingBlock, TimelineBlock } from './SimLab'
+import { RegionsBlock, QueuesBlock, FaultsBlock, ResilienceBlock, ScalingBlock, TimelineBlock } from './SimLab'
 import { TR, type SimSettings } from './traffic'
 import { toast } from './toast'
 
@@ -374,6 +374,7 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
 
         {real && G && m && <ScalingBlock G={G} m={m} />}
         {real && G && m && <QueuesBlock G={G} m={m} />}
+        {real && G && <RegionsBlock G={G} />}
         {real && G && m && <ResilienceBlock G={G} m={m} />}
         {real && G && <TimelineBlock G={G} peak={sim.spike} />}
         {real && G && <FaultsBlock G={G} />}

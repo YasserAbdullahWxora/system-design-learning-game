@@ -129,4 +129,28 @@ test.describe('Real system', () => {
     await page.locator('[data-testid="pg-timeline-profile"][data-id="spike"]').click();
     await expect(page.getByTestId('pg-timeline-sum')).toBeVisible();
   });
+
+  test('C20: a call to another region adds its distance (us-east ← Asia 180ms), it is listed and warned about', async ({ pg, page }) => {
+    await pg.open();
+    await pg.loadUseCase('blog');
+    await pg.live.click();
+    await expect(page.getByTestId('pg-regions')).toHaveCount(0);
+    const lat = async () => Number((await pg.metric('Latency').textContent())!.replace('ms', ''));
+    const before = await lat();
+    await pg.stopSim();
+    const setRegion = async (type: string, r: string) => {
+      await pg.node(type).first().click({ force: true });
+      const more = page.getByTestId('cfg-region');
+      if (!(await more.isVisible())) await page.getByTestId('cfg-more').click();
+      await more.fill(r);
+      await more.press('Enter');
+    };
+    await setRegion('app', 'us-east');
+    await setRegion('db', 'asia');
+    await pg.live.click();
+    await expect(page.getByTestId('pg-region-hop')).toContainText('180ms');
+    await expect.poll(lat).toBeGreaterThanOrEqual(before + 100); // only the requests that reach the database pay the 180ms
+    await page.getByTestId('pg-sim-toggle').click();
+    await expect(page.getByTestId('pg-warnings')).toContainText('+180ms');
+  });
 });

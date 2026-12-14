@@ -19,6 +19,7 @@
  * (simGraph), so it gets no load, no cost, no SPOF and no warning. A graph without one is passed through untouched.
  */
 import { ALL_COMP } from './data.ts';
+import { crossRegionHops, regionRtt } from './regions.ts';
 import type {
   Analysis, AnalyzeOptions, ComponentCatalog, ComponentType, Concern, EvalLevel, Evaluation, FlowAction, FullRun,
   Autoscale, EdgeTraffic, Graph, GraphNode, RunLevel, ScalingReport, SimNode, Traffic, TrafficType, TraversalStats, Warning,
@@ -399,7 +400,9 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
           // a queue splits the messages among its workers; a topic gives every subscriber a full copy
           if (asyncIds) asyncIds.forEach((wid) => visit(wid, a.asyncType || 'upload', (a.fanout ? m : m / asyncIds.length) * (a.asyncFactor ?? 1), s, 0, 0, id, depth + 1, a.fanout ? new Set(path) : new Set(), true));
         } else {
-          visit(a.to, type, m, s, l, l95, id, depth + 1, path, isAsync);
+          // C20: a call to another region pays the distance
+          const hop = regionRtt(n.region, byId[a.to]?.region);
+          visit(a.to, type, m, s, l + hop, l95 + hop, id, depth + 1, path, isAsync);
         }
       }
       path.delete(id);
@@ -639,6 +642,11 @@ export function evaluate(G: Graph, level: EvalLevel, comp: ComponentCatalog = AL
     warnings.push({ sev: 'bad', ids: [], text: 'الرفع بيروح لـ Queue من غير Worker.' });
   if (peak.bottleneck && peak.util[peak.bottleneck] > 1.02)
     warnings.push({ sev: 'bad', ids: [peak.bottleneck], text: comp[byId[peak.bottleneck].type].label + ' هو الـ bottleneck: شغال على ' + Math.round(peak.util[peak.bottleneck] * 100) + '% وقت الذروة.' });
+  // C20: calls that cross regions: every one adds the distance to the request
+  crossRegionHops(G).forEach((h) => {
+    if (h.ms >= 80)
+      warnings.push({ sev: 'warn', ids: [h.from, h.to], text: comp[byId[h.from].type].label + ' (' + byId[h.from].region + ') بيندهل ' + comp[byId[h.to].type].label + ' (' + byId[h.to].region + '): +' + h.ms + 'ms في كل طلب بيعدّي على الوصلة دي. حط نسخة قريبة منه (Replica أو Cache في نفس الـ region).' });
+  });
   // C19: a Queue whose Workers cannot keep up: the backlog grows, by how much, and how many Workers it needs
   G.nodes.filter((n) => n.type === 'queue').forEach((q) => {
     const b = base.queues[q.id], p = peak.queues[q.id];

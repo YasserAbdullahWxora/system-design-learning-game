@@ -45,3 +45,5 @@ export { BACKLOG_DRAIN_SEC, PROFILES, describeBacklog, describeTimeline, fmtCloc
 export type { Moment, Point, Profile, ProfileId, TimelineSummary } from './timeline.ts';
 export { EXPERIMENT, FAULT_LABEL, SURGE_MULT, applyFaults, availableFaults, faultKey, runExperiment } from './faults.ts';
 export type { Experiment, Fault, FaultKind } from './faults.ts';
+export { REGIONS, UNKNOWN_RTT, crossRegionHops, regionRtt } from './regions.ts';
+export type { CrossHop, RegionDef } from './regions.ts';

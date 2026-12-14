@@ -12,6 +12,7 @@ import { ACTIONS, BoardController, KEY_HELP, TOOLS, type Tool } from './BoardCon
 import { CORNERS, HANDLES, clamp, sideMid, sizeOf, type BendHandle, type Side } from './geometry'
 import { ComponentTip, type TipAt } from './ComponentTip'
 import type { CacheMode } from '@/core'
+import { REGIONS } from '@/core'
 import { DEFAULT_AUTOSCALE, autoOf, cloudName, EDGE_TRAFFIC_LABEL, HIT, MAX_INSTANCES, MAX_RETRIES, behaviorOf, defaultCapacity, hasCapacity, hasHitRate, failReason, instancesOf, isNarrow, liveLine, liveRole, nodeLive, ownership } from '@/core'
 import { ConnectPicker } from './ConnectPicker'
 import { miniMap, panForMapPoint } from './minimap'
@@ -729,7 +730,7 @@ function NodeConfig({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
       >
         CB
       </button>
-          <label className="nb-f" title="الـ region اللي الـ component شغال فيه. تجربة الفشل تقدر توقّع region كامل">
+          <label className="nb-f" title="الـ region اللي الـ component شغال فيه: الندا على region تاني بيزود الـ latency (us-east ← أوروبا 80ms ← آسيا 180ms)، وتجربة الفشل تقدر توقّع region كامل">
             <span className="latin">region</span>
             <input
               key={'rg' + (n.region ?? '')}
@@ -743,7 +744,7 @@ function NodeConfig({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
               onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur() }}
               onBlur={(e) => { const v = e.currentTarget.value.trim(); if (v !== (n.region ?? '')) ctrl.setNodeConfig(n.id, { region: v || null }) }}
             />
-            <datalist id="cfg-regions">{['us-east', 'eu-west', 'asia'].map((r) => <option key={r} value={r} />)}</datalist>
+            <datalist id="cfg-regions">{REGIONS.map((r) => <option key={r.id} value={r.id} label={r.label} />)}</datalist>
           </label>
         </div>
       )}

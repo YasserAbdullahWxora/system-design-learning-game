@@ -4,7 +4,7 @@
  */
 import { registry } from '@/features/board/registry'
 import { useMemo, useState } from 'react'
-import { workersNeeded, FAULT_LABEL, describeBacklog, PROFILES, availableFaults, faultKey, runExperiment, SURGE_MULT, type Fault, describeTimeline, profileMoment, profileOf, runTimeline, summarizeTimeline, type Evaluation, type Graph, type Point, type ProfileId } from '@/core'
+import { crossRegionHops, workersNeeded, FAULT_LABEL, describeBacklog, PROFILES, availableFaults, faultKey, runExperiment, SURGE_MULT, type Fault, describeTimeline, profileMoment, profileOf, runTimeline, summarizeTimeline, type Evaluation, type Graph, type Point, type ProfileId } from '@/core'
 
 const label = (G: Graph, id: string) => {
   const n = G.nodes.find((x) => x.id === id)
@@ -189,6 +189,26 @@ export function QueuesBlock({ G, m }: { G: Graph; m: Evaluation }) {
           </div>
         )
       })}
+    </section>
+  )
+}
+
+/** C20: the arrows that cross regions and what each costs in latency. */
+export function RegionsBlock({ G }: { G: Graph }) {
+  const hops = useMemo(() => crossRegionHops(G), [G])
+  if (!hops.length) return null
+  const byId = (id: string) => G.nodes.find((n) => n.id === id)
+  return (
+    <section className="run-cmp" data-testid="pg-regions">
+      <h5><span>الـ regions</span></h5>
+      {hops.map((h) => (
+        <div key={h.from + h.to} className="lab-row" data-testid="pg-region-hop">
+          <span dir="auto">
+            <b>{label(G, h.from)}</b> <bdi className="latin">({byId(h.from)?.region})</bdi> ← <b>{label(G, h.to)}</b> <bdi className="latin">({byId(h.to)?.region})</bdi>:{' '}
+            <span className={h.ms >= 150 ? 'bad' : ''}>+<bdi className="latin">{h.ms}ms</bdi> في كل طلب</span>
+          </span>
+        </div>
+      ))}
     </section>
   )
 }
