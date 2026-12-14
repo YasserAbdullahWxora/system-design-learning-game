@@ -394,3 +394,4 @@
 .nbar .nb-num.wide { width: 4.6em; }
 .nbar .nb-num:focus { outline: 2px solid hsl(var(--accent)); outline-offset: 1px; }
 .node .inst { position: absolute; top: -9px; inset-inline-start: -6px; padding: 0 .35rem; border: 1.5px solid #000; border-radius: 999px; background: hsl(var(--accent)); color: #0d0d0d; font-size: .68rem; font-weight: 900; line-height: 1.4; }
+.pg-run .run-mets > :last-child:nth-child(odd) { grid-column: 1 / -1; }
