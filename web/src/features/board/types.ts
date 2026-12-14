@@ -43,6 +43,11 @@ export interface BoardNode {
   hitRate?: number
   /** C16: it adds and removes instances by itself (min..max) */
   autoscale?: Autoscale
+  /** C17: retries, timeout (ms), Rate Limiter (req/s), Circuit Breaker */
+  retries?: number
+  timeoutMs?: number
+  rateLimit?: number
+  breaker?: boolean
   /** a note attached to the card (D12): it moves with the card and is drawn in the exported picture */
   note?: string
 }

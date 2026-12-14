@@ -116,6 +116,9 @@ const FAIL_WHY: Record<string, [string, string]> = {
   'search-empty': ['الـ Search Index فاضي', 'وصّل له وصلة async من الـ Database أو Worker.'],
   'cron-no-target': ['الـ Scheduler مش موصول بحاجة', 'وصّله بـ Queue أو Worker.'],
   'external-down': ['الخدمة الخارجية واقعة', 'حط Queue و Worker بين الـ App والخدمة، علشان الطلب ميستناهاش.'],
+  timeout: ['الـ call أبطأ من الـ timeout', 'زوّد الـ timeout، أو سرّع اللي وراه (Cache، نسخ أكتر).'],
+  'rate-limited': ['الـ Rate Limiter رفض الزيادة (429)', 'ارفع الـ limit لو اللي وراه يستحمل، أو زوّد قدرته.'],
+  'circuit-open': ['الـ Circuit Breaker مفتوح: اللي وراه فاشل', 'قوّي اللي وراه علشان يرجع يشتغل، والـ breaker هيقفل.'],
   cycle: ['الطلب بيلف في دايرة', 'شيل الوصلة اللي بترجّع الطلب لورا.'],
   unknown: ['نوع component مش معروف', 'بدّله بـ component من المكتبة.'],
 };

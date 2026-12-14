@@ -81,6 +81,14 @@ export interface GraphNode {
   hitRate?: number;
   /** C16: the component adds and removes instances by itself with the load (`instances` is then ignored: min..max). */
   autoscale?: Autoscale;
+  /** C17: when a call this component makes fails, it tries again up to this many more times (missing = 0). */
+  retries?: number;
+  /** C17: it gives up on a call that takes longer than this (ms, missing = waits for ever). */
+  timeoutMs?: number;
+  /** C17 Rate Limiter: requests/sec it lets through; the rest are turned away with a 429 (missing = no limit). */
+  rateLimit?: number;
+  /** C17 Circuit Breaker: when what it calls fails more than half the time it stops calling (a few probes only), so that one can recover. */
+  breaker?: boolean;
   /** A note attached to the card (D12): drawn next to it, moves with it, is in the exported picture; the engine ignores it. */
   note?: string;
 }
@@ -160,6 +168,8 @@ export interface TraversalStats {
   paths: [number, number][];
   typeTot: Traffic;
   typeOk: Traffic;
+  /** C17: for each component with retries / a breaker: [requests that came back ok, requests it sent on] since the call below it. */
+  retryQ: Record<string, [number, number]>;
   fails: Record<string, number>;
   /** C9: the same failures by the card they got stuck at: node id → reason → requests per second. */
   failAt: Record<string, Record<string, number>>;
@@ -178,6 +188,11 @@ export interface Analysis {
   util: Record<string, number>;
   /** C16: how many instances of each node run in this analysis (autoscaled ones: what the load asks for). */
   instances: Record<string, number>;
+  /** C17: how many times each component with retries tries a call, on average (1 = no retries needed; more = a retry storm builds). */
+  attempts: Record<string, number>;
+  /** C17: requests/sec a Rate Limiter turned away, and how much of the time a Circuit Breaker is open (0..1). */
+  limited: Record<string, number>;
+  breakerOpen: Record<string, number>;
   units: Record<string, number>;
   load: Record<string, Traffic>;
   nsurv: Record<string, number>;

@@ -16,7 +16,7 @@ import { registry } from '@/features/board/registry'
 import { sfx } from '@/features/board/legacyHelpers'
 import type { BoardApi } from '@/features/board/types'
 import { usdOf } from './pricing'
-import { ScalingBlock } from './SimLab'
+import { ResilienceBlock, ScalingBlock } from './SimLab'
 import { TR, type SimSettings } from './traffic'
 import { toast } from './toast'
 
@@ -373,6 +373,7 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
         )}
 
         {real && G && m && <ScalingBlock G={G} m={m} />}
+        {real && G && m && <ResilienceBlock G={G} m={m} />}
 
         <section className="run-notes">
           <button className="run-notes-head" data-testid="pg-sim-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>

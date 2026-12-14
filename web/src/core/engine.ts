@@ -61,6 +61,16 @@ export function autoOf(n: { autoscale?: Autoscale }): Autoscale | null {
   const max = clamp(Math.floor(f(a.max, min)), min, 1000);
   return { min, max, target: clamp(f(a.target, 0.6), 0.2, 0.95), warmup: clamp(f(a.warmup, 60), 0, 3600) };
 }
+/** C17: the retries / timeout / limit of a node when they are sane (else 0 / 0 / 0). */
+export const retriesOf = (n: { retries?: number }): number => (typeof n.retries === 'number' && Number.isFinite(n.retries) ? clamp(Math.floor(n.retries), 0, 10) : 0);
+export const timeoutOf = (n: { timeoutMs?: number }): number => (typeof n.timeoutMs === 'number' && Number.isFinite(n.timeoutMs) && n.timeoutMs > 0 ? n.timeoutMs : 0);
+export const limitOf = (n: { rateLimit?: number }): number => (typeof n.rateLimit === 'number' && Number.isFinite(n.rateLimit) && n.rateLimit > 0 ? n.rateLimit : 0);
+/** Share of the calls a half-open Circuit Breaker still lets through as probes while it is open. */
+export const BREAKER_PROBE = 0.1;
+/** Below this success of what it calls, a Circuit Breaker opens. */
+export const BREAKER_AT = 0.5;
+/** Expected tries of one call with `r` retries when one try works with probability `q` (the retry storm's multiplier). */
+export const attemptsFor = (q: number, r: number): number => (q > 1e-9 ? (1 - Math.pow(1 - q, r + 1)) / q : r + 1);
 /** C3: how many copies of a component run (a whole number ≥ 1; a missing or bad value is 1). */
 export const instancesOf = (n: { instances?: number; autoscale?: Autoscale }): number => {
   const a = autoOf(n);
@@ -150,6 +160,13 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
   const fixed = opts.fixed || {};
   const inst: Record<string, number> = {};
   const scaled = new Set<string>();
+  // C17: what retries, timeouts, Rate Limiters and Circuit Breakers learn from the previous pass
+  const retrying = nodes.filter((n) => retriesOf(n) > 0 || limitOf(n) > 0 || n.breaker);
+  const hasTimeout = nodes.some((n) => timeoutOf(n) > 0);
+  const qd: Record<string, number> = {};
+  const limF: Record<string, number> = {};
+  const brk: Record<string, number> = {};
+  nodes.forEach((n) => { qd[n.id] = 1; limF[n.id] = 1; brk[n.id] = 0; });
   nodes.forEach((n) => {
     const f = fixed[n.id];
     inst[n.id] = typeof f === 'number' && Number.isFinite(f) && f >= 0 ? Math.floor(f) : instancesOf(n);
@@ -272,10 +289,12 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
   function traverse(nsurv: Record<string, number>, penUtil: Record<string, number> | null): TraversalStats {
     const out: TraversalStats = {
       units: {}, load: {}, total: 0, okMass: 0, latMass: 0, paths: [], typeTot: zeroTraffic(), typeOk: zeroTraffic(),
-      fails: {}, failAt: {}, hits: { cdn: 0, cache: 0 }, staticAtApp: 0, uploadViaQueue: 0, readOffloaded: 0, edge: {},
+      retryQ: {}, fails: {}, failAt: {}, hits: { cdn: 0, cache: 0 }, staticAtApp: 0, uploadViaQueue: 0, readOffloaded: 0, edge: {},
     };
     nodes.forEach((n) => { out.units[n.id] = 0; out.load[n.id] = zeroTraffic(); });
 
+    /** C17: the components above the current one that retry / time out / break: what they need to learn how their calls fared. */
+    const stack: { id: string; sAfter: number; l0: number; timeout: number; tries: number }[] = [];
     function visit(id: string, type: TrafficType, amt: number, surv: number, lat: number, lat95: number, parent: string | null, depth: number, path: Set<string>, isAsync: boolean): void {
       const n = byId[id];
       if (depth > 14 || path.has(id)) { if (!isAsync) fail(type, amt, 'cycle', id); return; }
@@ -285,6 +304,23 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
       let s = surv * nsurv[id];
       let l = lat + nodeLat(n, type, q) * (penUtil ? pen(penUtil[id] || 0) : 1);
       let l95 = lat95 + nodeLat(n, type, q) * (penUtil ? queueFactor(penUtil[id] || 0) : 1);
+      // C17: a Rate Limiter turns the extra requests away; an open Circuit Breaker lets a few probes through; retries try again
+      const l0 = lat95;
+      if (limF[id] < 1) {
+        const lost = s * (1 - limF[id]);
+        if (!isAsync && lost > 0) { out.fails['rate-limited'] = (out.fails['rate-limited'] || 0) + amt * lost; blame(id, 'rate-limited', amt * lost); }
+        s *= limF[id];
+      }
+      if (brk[id] > 0) {
+        const adm = 1 - brk[id] * (1 - BREAKER_PROBE);
+        const lost = s * (1 - adm);
+        if (!isAsync && lost > 0) { out.fails['circuit-open'] = (out.fails['circuit-open'] || 0) + amt * lost; blame(id, 'circuit-open', amt * lost); }
+        s *= adm;
+      }
+      const tries = retriesOf(n) > 0 ? attemptsFor(qd[id], retriesOf(n)) : 1;
+      s *= tries;
+      const watch = retriesOf(n) > 0 || n.breaker || timeoutOf(n) > 0;
+      if (watch) stack.push({ id, sAfter: s, l0, timeout: timeoutOf(n), tries });
       // a 3rd-party API this node waits for: every request it handles calls it, and fails when it can't answer
       if (CALLS_EXTERNAL.has(n.type) && type !== 'static') {
         for (const x of outsOfType(n, ['thirdparty'], type, isAsync)) {
@@ -314,13 +350,29 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
           if (!isAsync) {
             out.typeTot[type] += m;
             out.total += m;
-            const ok = m * s;
+            let ok = stack.length ? Math.min(m, m * s) : m * s;
+            const far = a.hit === 'cdn' ? 0 : (G.farMs || 0);
+            if (stack.length) {
+              // a caller that gave up before the answer came: the request failed (and, with retries, was tried again)
+              const slow = stack.find((e) => e.timeout > 0 && l95 + far - e.l0 > e.timeout);
+              if (slow && ok > 0) {
+                out.fails.timeout = (out.fails.timeout || 0) + ok;
+                blame(slow.id, 'timeout', ok);
+              }
+              if (s > 0) {
+                for (const e of stack) {
+                  const r = (out.retryQ[e.id] ||= [0, 0]);
+                  r[0] += slow ? 0 : ok;
+                  r[1] += m * e.sAfter;
+                }
+              }
+              if (slow) ok = 0;
+            }
             out.okMass += ok;
             out.typeOk[type] += ok;
-            const far = a.hit === 'cdn' ? 0 : (G.farMs || 0);
             out.latMass += ok * (l + far);
             if (ok > 0) out.paths.push([l95 + far, ok]);
-            if (a.hit) out.hits[a.hit] += ok;
+            if (a.hit && ok > 0) out.hits[a.hit] += ok;
             if (type === 'static' && n.type === 'app') out.staticAtApp += ok;
             if (type === 'upload' && (n.type === 'queue' || n.type === 'topic')) out.uploadViaQueue += ok;
             if (type === 'read' && (n.type === 'cache' || n.type === 'replica' || n.type === 'search')) out.readOffloaded += ok;
@@ -333,6 +385,7 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
         }
       }
       path.delete(id);
+      if (watch) stack.pop();
     }
     /** C9: who the failed requests are blamed on (the card where the request got stuck), by reason. */
     function blame(id: string, why: string, m: number) {
@@ -371,10 +424,37 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
     });
     return next;
   };
+  /** C17: retries, breakers and limiters read how the last pass went (damped, so the passes settle). */
+  const learn = (res: TraversalStats) => {
+    retrying.forEach((n) => {
+      const r = res.retryQ[n.id];
+      if (r && r[1] > 1e-12) {
+        const q = clamp(r[0] / r[1], 0, 1);
+        qd[n.id] = 0.5 * qd[n.id] + 0.5 * q;
+        if (n.breaker) brk[n.id] = 0.5 * brk[n.id] + 0.5 * (q < BREAKER_AT ? 1 : 0);
+      }
+      const L = limitOf(n);
+      if (L > 0) {
+        const into = TYPES.reduce((x, t) => x + res.load[n.id][t], 0);
+        limF[n.id] = into > L ? L / into : 1;
+      }
+    });
+  };
+  const utilNow = (res: TraversalStats) => {
+    const u: Record<string, number> = {};
+    nodes.forEach((n) => (u[n.id] = n.type === 'client' ? 0 : res.units[n.id] / capOf(n, comp, lose[n.id] || 0, inst[n.id])));
+    return u;
+  };
   let nsurv: Record<string, number> = {};
   nodes.forEach((n) => (nsurv[n.id] = dead.has(n.id) ? 0 : 1));
   let res!: TraversalStats;
-  for (let i = 0; i < 6; i++) { res = traverse(nsurv, null); scaleStep(res); nsurv = survOf(res); }
+  const passes = retrying.length || hasTimeout ? 14 : 6;
+  let lastUtil: Record<string, number> | null = null;
+  for (let i = 0; i < passes; i++) {
+    res = traverse(nsurv, hasTimeout ? lastUtil : null);
+    if (hasTimeout) lastUtil = utilNow(res);
+    scaleStep(res); learn(res); nsurv = survOf(res);
+  }
   const util: Record<string, number> = {};
   nodes.forEach((n) => (util[n.id] = n.type === 'client' ? 0 : res.units[n.id] / capOf(n, comp, lose[n.id] || 0, inst[n.id])));
   res = traverse(nsurv, util);
@@ -395,7 +475,11 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
     success,
     latency: res.okMass > 0 ? res.latMass / res.okMass : 9999,
     p95: res.okMass > 0 ? tail(res.paths, 0.95) : 9999,
-    util, instances: inst, units: res.units, load: res.load, nsurv,
+    util, instances: inst,
+    attempts: Object.fromEntries(nodes.filter((n) => retriesOf(n) > 0).map((n) => [n.id, attemptsFor(qd[n.id], retriesOf(n))])),
+    limited: Object.fromEntries(nodes.filter((n) => limitOf(n) > 0).map((n) => [n.id, TYPES.reduce((x, t) => x + res.load[n.id][t], 0) * (1 - limF[n.id])])),
+    breakerOpen: Object.fromEntries(nodes.filter((n) => n.breaker).map((n) => [n.id, brk[n.id]])),
+    units: res.units, load: res.load, nsurv,
     typeSuccess: TYPES.reduce((o, t) => ((o[t] = res.typeTot[t] > 0 ? res.typeOk[t] / res.typeTot[t] : 1), o), {} as Traffic),
     maxUtil: maxU, bottleneck: maxId,
     headroom: maxU > 0 ? 1 / maxU : 99,
@@ -530,6 +614,27 @@ export function evaluate(G: Graph, level: EvalLevel, comp: ComponentCatalog = AL
     warnings.push({ sev: 'bad', ids: [], text: 'الرفع بيروح لـ Queue من غير Worker.' });
   if (peak.bottleneck && peak.util[peak.bottleneck] > 1.02)
     warnings.push({ sev: 'bad', ids: [peak.bottleneck], text: comp[byId[peak.bottleneck].type].label + ' هو الـ bottleneck: شغال على ' + Math.round(peak.util[peak.bottleneck] * 100) + '% وقت الذروة.' });
+  // C17: retries that pile load on what is already short (a retry storm), a Rate Limiter turning requests away, a breaker that opened
+  const retriers = G.nodes.filter((n) => retriesOf(n) > 0);
+  if (retriers.length) {
+    const noRetry = analyze({ ...G, nodes: G.nodes.map((n) => (retriesOf(n) > 0 ? { ...n, retries: 0 } : n)) }, { mult: level.spike || 1 }, comp);
+    retriers.forEach((n) => {
+      const k = peak.attempts[n.id] || 1;
+      if (k < 1.25) return;
+      const worse = peak.success < noRetry.success - 0.005;
+      warnings.push({
+        sev: worse ? 'bad' : 'warn', ids: [n.id],
+        text: 'Retry storm: ' + comp[n.type].label + ' بيعيد الطلب اللي بيفشل (' + retriesOf(n) + ' مرات بحد أقصى)، فاللي وراه بيستقبل ×' + (Math.round(k * 10) / 10) + ' من الطلبات.' +
+          (worse ? ' وده خلّى النجاح أقل (' + Math.round(peak.success * 100) + '% بدل ' + Math.round(noRetry.success * 100) + '% من غير retries).' : '') + ' قلّل الـ retries أو حط Circuit Breaker.',
+      });
+    });
+  }
+  G.nodes.forEach((n) => {
+    if (limitOf(n) > 0 && (peak.limited[n.id] || 0) > 0.5)
+      warnings.push({ sev: 'info', ids: [n.id], text: 'الـ Rate Limiter على ' + comp[n.type].label + ' بيرفض ' + Math.round(peak.limited[n.id]) + ' req/s وقت الذروة (429). ده بيحمي اللي وراه، بس المستخدمين دول بيفشلوا.' });
+    if (n.breaker && (peak.breakerOpen[n.id] || 0) > 0.1)
+      warnings.push({ sev: 'warn', ids: [n.id], text: 'الـ Circuit Breaker على ' + comp[n.type].label + ' بيفتح وقت الذروة (حوالي ' + Math.round(peak.breakerOpen[n.id] * 100) + '% من الوقت): اللي بيندهله فاشل أكتر من النص.' });
+  });
   spofIds.forEach((id) => warnings.push({ sev: 'warn', ids: [id], text: comp[byId[id].type].label + ' نقطة ضعف (SPOF): لو وقع الموقع يقف.' }));
 
   // separation of concerns

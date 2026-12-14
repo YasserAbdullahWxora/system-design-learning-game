@@ -11,7 +11,7 @@ import { Fragment, memo, useEffect, useId, useLayoutEffect, useRef, useState, us
 import { ACTIONS, BoardController, KEY_HELP, TOOLS, type Tool } from './BoardController'
 import { CORNERS, HANDLES, clamp, sideMid, sizeOf, type BendHandle, type Side } from './geometry'
 import { ComponentTip, type TipAt } from './ComponentTip'
-import { DEFAULT_AUTOSCALE, autoOf, cloudName, EDGE_TRAFFIC_LABEL, HIT, MAX_INSTANCES, behaviorOf, defaultCapacity, hasCapacity, hasHitRate, failReason, instancesOf, isNarrow, liveLine, liveRole, nodeLive, ownership } from '@/core'
+import { DEFAULT_AUTOSCALE, autoOf, cloudName, EDGE_TRAFFIC_LABEL, HIT, MAX_INSTANCES, MAX_RETRIES, behaviorOf, defaultCapacity, hasCapacity, hasHitRate, failReason, instancesOf, isNarrow, liveLine, liveRole, nodeLive, ownership } from '@/core'
 import { ConnectPicker } from './ConnectPicker'
 import { miniMap, panForMapPoint } from './minimap'
 import { edgeShown, stickyShown } from './layers'
@@ -367,7 +367,7 @@ function nodeSig(ctrl: BoardController, n: BoardNode, near: boolean): string {
   const live = ctrl.cards && ctrl.showUtil && !n.visualOnly ? nodeLive(ctrl.liveAn, n.id, client) : null
   const pin = ctrl.pins[n.id]
   return [
-    n.id, n.type, n.label, n.x, n.y, n.w, n.h, n.visualOnly ? 1 : 0, instancesOf(n), JSON.stringify(n.autoscale),
+    n.id, n.type, n.label, n.x, n.y, n.w, n.h, n.visualOnly ? 1 : 0, instancesOf(n), JSON.stringify(n.autoscale), n.retries, n.timeoutMs, n.rateLimit, n.breaker ? 1 : 0,
     d.label, ctrl.cloud, d.en, d.cat, d.icon, d.fixed ? 1 : 0,
     ctrl.mode, ctrl.cards ? 1 : 0, ctrl.selN.has(n.id) ? 1 : 0, ctrl.popped.has(n.id) ? 1 : 0, ctrl.hot.has(n.id) ? 1 : 0,
     near ? 1 : 0, ctrl.linkFrom === n.id ? 1 : 0,
@@ -492,6 +492,11 @@ function NodeCardView({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; 
       )}
       {!n.visualOnly && autoOf(n) && <span className="inst latin" data-testid="node-instances" title={'Autoscaling: من ' + autoOf(n)!.min + ' لـ ' + autoOf(n)!.max + ' نسخة'}>×{autoOf(n)!.min}–{autoOf(n)!.max}</span>}
       {!n.visualOnly && !autoOf(n) && instancesOf(n) > 1 && <span className="inst latin" data-testid="node-instances" title={instancesOf(n) + ' نسخ شغالة جنب بعض'}>×{instancesOf(n)}</span>}
+      {!n.visualOnly && (n.retries || n.timeoutMs || n.rateLimit || n.breaker) && (
+        <span className="tags latin" data-testid="node-resilience" title="Retries / timeout / Rate Limiter / Circuit Breaker">
+          {[n.retries ? '↻' + n.retries : '', n.timeoutMs ? '⏱' + n.timeoutMs : '', n.rateLimit ? 'RL ' + n.rateLimit : '', n.breaker ? 'CB' : ''].filter(Boolean).join(' · ')}
+        </span>
+      )}
       {edit && ctrl.cards && HANDLES.map((c) => (
         <i key={c} className={'nrz ' + c} data-c={c} title="اسحب علشان تكبّر الكارت (دبل كليك يرجّعه)" />
       ))}
@@ -684,6 +689,19 @@ function NodeConfig({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
           onSave={(v) => ctrl.setNodeConfig(n.id, { capacity: v === def ? null : v })}
         />
       )}
+      <CfgField key={"rt" + (n.retries ?? 0)} label="retries" title="لو الـ call اللي بيعمله فشل، يعيده لحد كام مرة (0 = من غير). الـ retries الكتير بتعمل retry storm على اللي وراه" testid="cfg-retries" value={n.retries ?? 0} min={0} max={MAX_RETRIES} onSave={(v) => ctrl.setNodeConfig(n.id, { retries: v || null })} />
+      <CfgField key={"to" + (n.timeoutMs ?? 0)} label="timeout ms" title="يسيب الـ call لو خد أكتر من كده، ويعتبره فشل (0 = يستنى للأبد)" testid="cfg-timeout" value={n.timeoutMs ?? 0} min={0} max={600000} wide onSave={(v) => ctrl.setNodeConfig(n.id, { timeoutMs: v || null })} />
+      <CfgField key={"rl" + (n.rateLimit ?? 0)} label="limit/s" title="Rate Limiter: بيعدّي الرقم ده بس في الثانية ويرفض الباقي (429) علشان يحمي اللي وراه (0 = من غير)" testid="cfg-ratelimit" value={n.rateLimit ?? 0} min={0} max={1e9} wide onSave={(v) => ctrl.setNodeConfig(n.id, { rateLimit: v || null })} />
+      <button
+        type="button"
+        className={'nb-auto' + (n.breaker ? ' on' : '')}
+        data-testid="cfg-breaker"
+        aria-pressed={!!n.breaker}
+        title="Circuit Breaker: لو اللي بيندهله فشل أكتر من النص، يبطّل يندهله (يجرّب شوية بس) علشان يلحق يرجع"
+        onClick={() => ctrl.setNodeConfig(n.id, { breaker: n.breaker ? null : true })}
+      >
+        CB
+      </button>
       {hasHitRate(n.type, registry.comp) && (
         <CfgField
           key={"h" + n.hitRate}
