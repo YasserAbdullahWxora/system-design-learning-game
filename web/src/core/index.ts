@@ -43,3 +43,5 @@ export type { DesignDocInput, DocRow, DocSection, SimSummary } from './designDoc
 export * from './diagramImport.ts';
 export { PROFILES, describeTimeline, fmtClock, fmtSeconds, profileMoment, profileOf, runTimeline, summarizeTimeline } from './timeline.ts';
 export type { Moment, Point, Profile, ProfileId, TimelineSummary } from './timeline.ts';
+export { EXPERIMENT, FAULT_LABEL, SURGE_MULT, applyFaults, availableFaults, faultKey, runExperiment } from './faults.ts';
+export type { Experiment, Fault, FaultKind } from './faults.ts';

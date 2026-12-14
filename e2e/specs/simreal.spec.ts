@@ -72,4 +72,30 @@ test.describe('Real system', () => {
     await block.locator('[data-testid="pg-timeline-profile"][data-id="day"]').click();
     await expect(page.getByTestId('pg-timeline-sum')).toHaveText(/%/);
   });
+
+  test('C12: pick faults, run the experiment, read «نجاح وقت الفشل … ورجع؟», combine and cancel', async ({ pg, page }) => {
+    await pg.open();
+    await pg.loadUseCase('blog');
+    await pg.node('app').first().click({ force: true });
+    await page.getByTestId('cfg-more').click();
+    await page.getByTestId('cfg-region').fill('us-east');
+    await page.getByTestId('cfg-region').press('Enter');
+    expect((await pg.savedBoard()).nodes.find((n: { type: string }) => n.type === 'app')).toMatchObject({ region: 'us-east' });
+    await pg.live.click();
+    const run = page.getByTestId('pg-faults-run');
+    await expect(run).toBeDisabled();
+    await page.locator('[data-testid="pg-fault"][data-kind="region:us-east"]').click();
+    await run.click();
+    await expect(page.getByTestId('pg-faults-chart')).toBeVisible();
+    await expect(page.getByTestId('pg-faults-result')).toContainText('نجاح وقت الفشل 0%');
+    await expect(page.getByTestId('pg-faults-result')).toContainText('ورجع؟ آه');
+    // several together, then cancel one: the result follows
+    await page.locator('[data-testid="pg-fault"][data-kind="surge"]').click();
+    await expect(page.getByTestId('pg-faults-result')).toContainText('نجاح وقت الفشل');
+    await page.locator('[data-testid="pg-fault"][data-kind="region:us-east"]').click();
+    await expect(page.getByTestId('pg-faults-result')).toContainText('%');
+    await page.getByTestId('pg-faults-cancel').click();
+    await expect(page.getByTestId('pg-faults-chart')).toHaveCount(0);
+    await expect(run).toBeDisabled();
+  });
 });

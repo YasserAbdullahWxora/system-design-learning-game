@@ -4,7 +4,7 @@
  */
 import { registry } from '@/features/board/registry'
 import { useMemo, useState } from 'react'
-import { PROFILES, describeTimeline, profileMoment, profileOf, runTimeline, summarizeTimeline, type Evaluation, type Graph, type Point, type ProfileId } from '@/core'
+import { FAULT_LABEL, PROFILES, availableFaults, faultKey, runExperiment, SURGE_MULT, type Fault, describeTimeline, profileMoment, profileOf, runTimeline, summarizeTimeline, type Evaluation, type Graph, type Point, type ProfileId } from '@/core'
 
 const label = (G: Graph, id: string) => {
   const n = G.nodes.find((x) => x.id === id)
@@ -118,6 +118,42 @@ export function TimelineBlock({ G, peak }: { G: Graph; peak: number }) {
           {Object.entries(sum.maxInstances).map(([nid, v]) => (
             <span key={nid} className="lab-note" dir="auto">{label(G, nid)}: وصل لحد <bdi className="latin">{v}</bdi> نسخة</span>
           ))}
+        </>
+      )}
+    </section>
+  )
+}
+
+/** C12: pick faults (one or several together), run them in the middle of a calm run, and read what it did and whether it came back. */
+export function FaultsBlock({ G }: { G: Graph }) {
+  const [picked, setPicked] = useState<string[]>([])
+  const [ran, setRan] = useState(false)
+  const avail = useMemo(() => availableFaults(G, registry.comp), [G])
+  const faults = useMemo<Fault[]>(() => avail.filter((f) => picked.includes(faultKey(f))).map((f) => (f.kind === 'surge' ? { ...f, mult: SURGE_MULT } : f)), [avail, picked])
+  const exp = useMemo(() => (ran ? runExperiment(G, faults, registry.comp) : null), [G, faults, ran])
+  const toggle = (k: string) => setPicked(picked.includes(k) ? picked.filter((x) => x !== k) : [...picked, k])
+  return (
+    <section className="run-cmp" data-testid="pg-faults">
+      <h5>
+        <span>تجربة فشل</span>
+        {(picked.length > 0 || ran) && <button className="cmp-btn" data-testid="pg-faults-cancel" onClick={() => { setPicked([]); setRan(false) }}>الغي</button>}
+      </h5>
+      <div className="tl-btns">
+        {avail.map((f) => {
+          const k = faultKey(f)
+          return (
+            <button key={k} className={'cmp-btn tl-btn' + (picked.includes(k) ? ' on' : '')} data-testid="pg-fault" data-kind={k} aria-pressed={picked.includes(k)} onClick={() => toggle(k)}>
+              {f.kind === 'region' ? 'Region واقع: ' + f.region : FAULT_LABEL[f.kind]}
+            </button>
+          )
+        })}
+      </div>
+      <button className="cmp-btn tl-btn on" data-testid="pg-faults-run" disabled={!picked.length} onClick={() => setRan(true)}>شغّل التجربة</button>
+      {exp && (
+        <>
+          <TimelineChart pts={exp.points} testid="pg-faults-chart" />
+          <span data-testid="pg-faults-result" className={exp.unhurt ? 'good' : exp.recovered ? '' : 'bad'} dir="auto">{exp.sentence}</span>
+          {!exp.unhurt && <span className="lab-note">أسوأ لحظة: <bdi className="latin">{Math.round(exp.worst * 100)}%</bdi> · قبل الفشل: <bdi className="latin">{Math.round(exp.baseline * 100)}%</bdi></span>}
         </>
       )}
     </section>

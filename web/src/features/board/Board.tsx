@@ -367,7 +367,7 @@ function nodeSig(ctrl: BoardController, n: BoardNode, near: boolean): string {
   const live = ctrl.cards && ctrl.showUtil && !n.visualOnly ? nodeLive(ctrl.liveAn, n.id, client) : null
   const pin = ctrl.pins[n.id]
   return [
-    n.id, n.type, n.label, n.x, n.y, n.w, n.h, n.visualOnly ? 1 : 0, instancesOf(n), JSON.stringify(n.autoscale), n.retries, n.timeoutMs, n.rateLimit, n.breaker ? 1 : 0,
+    n.id, n.type, n.label, n.x, n.y, n.w, n.h, n.visualOnly ? 1 : 0, instancesOf(n), JSON.stringify(n.autoscale), n.retries, n.timeoutMs, n.rateLimit, n.breaker ? 1 : 0, n.region,
     d.label, ctrl.cloud, d.en, d.cat, d.icon, d.fixed ? 1 : 0,
     ctrl.mode, ctrl.cards ? 1 : 0, ctrl.selN.has(n.id) ? 1 : 0, ctrl.popped.has(n.id) ? 1 : 0, ctrl.hot.has(n.id) ? 1 : 0,
     near ? 1 : 0, ctrl.linkFrom === n.id ? 1 : 0,
@@ -718,6 +718,22 @@ function NodeConfig({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
       >
         CB
       </button>
+          <label className="nb-f" title="الـ region اللي الـ component شغال فيه. تجربة الفشل تقدر توقّع region كامل">
+            <span className="latin">region</span>
+            <input
+              key={'rg' + (n.region ?? '')}
+              className="nb-num wide"
+              data-testid="cfg-region"
+              list="cfg-regions"
+              maxLength={24}
+              placeholder="—"
+              defaultValue={n.region ?? ''}
+              onPointerDown={(e) => e.stopPropagation()}
+              onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur() }}
+              onBlur={(e) => { const v = e.currentTarget.value.trim(); if (v !== (n.region ?? '')) ctrl.setNodeConfig(n.id, { region: v || null }) }}
+            />
+            <datalist id="cfg-regions">{['us-east', 'eu-west', 'asia'].map((r) => <option key={r} value={r} />)}</datalist>
+          </label>
         </div>
       )}
     </div>
