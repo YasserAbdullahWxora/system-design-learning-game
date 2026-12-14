@@ -89,3 +89,18 @@ test.describe('C11 and C13: breaking point and a clean panel', () => {
     await expect(pg.metric('SPOF')).toBeVisible();
   });
 });
+
+test.describe('C7: what the simulation does and does not compute', () => {
+  test.skip(target.name !== 'react', 'React only');
+
+  test('the Help tab has the page, with both lists', async ({ pg, page }) => {
+    await pg.open();
+    await pg.openTab('pg-tab-help');
+    const box = page.getByTestId('pg-help-model');
+    await expect(box).toBeVisible();
+    await box.locator('summary').click();
+    await expect(box).toContainText('model مش benchmark');
+    await expect(page.getByTestId('pg-help-computes').locator('li').first()).toBeVisible();
+    await expect(page.getByTestId('pg-help-skipped')).toContainText('autoscaling');
+  });
+});

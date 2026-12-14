@@ -499,3 +499,9 @@
 .est-years th { font-weight: 700; color: hsl(var(--muted-foreground)); }
 .est-total { margin: .5rem 0 .2rem; font-size: .84rem; font-weight: 800; }
 .est-total b { font-size: 1.15rem; }
+
+/* C7: what the simulation computes and what it does not (Help tab) */
+.help-model { margin: .8rem 0 .4rem; border: 1.5px solid hsl(var(--foreground) / .5); border-radius: 10px; padding: .5rem .7rem; font-size: .85rem; line-height: 1.65; }
+.help-model summary { cursor: pointer; font-weight: 800; }
+.help-model h6 { margin: .6rem 0 .2rem; font-size: .8rem; font-weight: 800; color: hsl(var(--muted-foreground)); }
+.help-model ul { margin: 0; padding-inline-start: 1.1rem; }
