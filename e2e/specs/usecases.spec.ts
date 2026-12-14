@@ -5,7 +5,8 @@ import { target } from '../support/targets';
 test.describe('Playground: use cases', () => {
   test('the library lists the blank board and every use case with its level', async ({ pg }) => {
     await pg.showUseCases();
-    await expect(pg.useCases).toHaveCount(USE_CASES.length + 1);
+    // React also ships five more (chat, payments, search, notifications, ride): templates.spec.ts
+    await expect(pg.useCases).toHaveCount(USE_CASES.length + 1 + (target.name === 'react' ? 5 : 0));
     for (const uc of USE_CASES) {
       const row = pg.useCase(uc.id);
       await expect(row).toContainText(uc.title);
