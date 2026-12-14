@@ -91,6 +91,7 @@ export interface BoardApi {
   burst(x: number, y: number, color: string, n: number): void
   /** `keepHistory` = keep the undo stack; the caller calls changed() so the previous design is one Ctrl+Z away */
   setGraph(g: BoardInput, keepHistory?: boolean): void
+  convertTo(id: string, type: string): void
   changed(): void
   clear(): void
   setSelection(nodeIds: string[], stickyIds: string[]): void
