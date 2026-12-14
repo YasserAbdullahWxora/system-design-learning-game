@@ -7,13 +7,16 @@
  */
 import { ALL_COMP } from './data.ts';
 import { isNarrow } from './edges.ts';
-import type { ComponentCatalog, GraphEdge, GraphNode } from './types.ts';
+import type { Autoscale, CacheMode, ComponentCatalog, GraphEdge, GraphNode } from './types.ts';
 
 /** Version of the saved board's shape: 2 = nodes may carry instances / capacity / hitRate, arrows may carry `carries`. */
 export const DESIGN_VERSION = 2;
 export const MAX_INSTANCES = 99;
+export const MAX_RETRIES = 5;
 
-export interface NodeConfig { instances?: number; capacity?: number; hitRate?: number }
+export interface NodeConfig { instances?: number; capacity?: number; hitRate?: number; autoscale?: Autoscale; retries?: number; timeoutMs?: number; rateLimit?: number; breaker?: boolean; region?: string; cacheMode?: CacheMode }
+const KEYS = ['instances', 'capacity', 'hitRate', 'autoscale', 'retries', 'timeoutMs', 'rateLimit', 'breaker', 'region', 'cacheMode'] as const;
+export const DEFAULT_AUTOSCALE: Autoscale = { min: 1, max: 10, target: 0.6, warmup: 60 };
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
@@ -26,16 +29,35 @@ export function cleanConfig(c: Partial<Record<keyof NodeConfig, unknown>>): Node
   if (cap != null && cap > 0) out.capacity = Math.round(cap * 100) / 100;
   const h = num(c.hitRate);
   if (h != null && h >= 0 && h <= 1) out.hitRate = Math.round(h * 1000) / 1000;
+  const r = num(c.retries);
+  if (r != null && Math.floor(r) >= 1) out.retries = Math.min(MAX_RETRIES, Math.floor(r));
+  const t = num(c.timeoutMs);
+  if (t != null && t > 0) out.timeoutMs = Math.min(600000, Math.round(t));
+  const rl = num(c.rateLimit);
+  if (rl != null && rl > 0) out.rateLimit = Math.round(rl * 100) / 100;
+  if (c.breaker === true) out.breaker = true;
+  if (c.cacheMode === 'through' || c.cacheMode === 'behind') out.cacheMode = c.cacheMode;
+  if (typeof c.region === 'string' && /^[\w.-]{1,24}$/.test(c.region)) out.region = c.region;
+  const a = c.autoscale as Partial<Record<keyof Autoscale, unknown>> | null | undefined;
+  if (a && typeof a === 'object') {
+    const min = num(a.min), max = num(a.max), target = num(a.target), warmup = num(a.warmup);
+    if (min != null && min >= 1 && max != null) {
+      const mn = Math.min(MAX_INSTANCES, Math.floor(min));
+      out.autoscale = {
+        min: mn, max: Math.max(mn, Math.min(MAX_INSTANCES, Math.floor(max))),
+        target: Math.round(Math.min(0.95, Math.max(0.2, target ?? DEFAULT_AUTOSCALE.target)) * 100) / 100,
+        warmup: Math.round(Math.min(3600, Math.max(0, warmup ?? DEFAULT_AUTOSCALE.warmup))),
+      };
+    }
+  }
   return out;
 }
 
 /** The node with its config replaced by `patch` (a field set to null / undefined goes back to its default). */
-export function withConfig<N extends GraphNode>(n: N, patch: { [K in keyof NodeConfig]?: number | null }): N {
-  const merged: Partial<Record<keyof NodeConfig, unknown>> = { instances: n.instances, capacity: n.capacity, hitRate: n.hitRate, ...patch };
+export function withConfig<N extends GraphNode>(n: N, patch: { [K in keyof NodeConfig]?: NodeConfig[K] | null }): N {
+  const merged: Partial<Record<keyof NodeConfig, unknown>> = { instances: n.instances, capacity: n.capacity, hitRate: n.hitRate, autoscale: n.autoscale, retries: n.retries, timeoutMs: n.timeoutMs, rateLimit: n.rateLimit, breaker: n.breaker, region: n.region, cacheMode: n.cacheMode, ...patch };
   const out = { ...n };
-  delete out.instances;
-  delete out.capacity;
-  delete out.hitRate;
+  KEYS.forEach((k) => delete out[k]);
   return Object.assign(out, cleanConfig(merged));
 }
 
@@ -61,9 +83,7 @@ export const configToSave = (n: NodeConfig): NodeConfig => cleanConfig(n);
 export function migrateDesign<D extends { nodes: GraphNode[]; edges: GraphEdge[] }>(d: D): D {
   const nodes = d.nodes.map((n) => {
     const out = { ...n };
-    delete out.instances;
-    delete out.capacity;
-    delete out.hitRate;
+    KEYS.forEach((k) => delete out[k]);
     return Object.assign(out, cleanConfig(n));
   });
   const edges = d.edges.map((e) => {

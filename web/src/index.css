@@ -278,6 +278,11 @@
 .pg-run .run-bn.warn b { color: hsl(30 90% 36%); }
 
 .pg-run .run-cmp { margin: .2rem .85rem .4rem; padding: .55rem .65rem; border: 1.5px solid hsl(var(--foreground) / .5); border-radius: 10px; font-size: .82rem; font-weight: 700; line-height: 1.5; }
+.pg-run .run-cmp .lab-row { display: flex; flex-direction: column; gap: .1rem; padding: .25rem 0; border-top: 1px dashed hsl(var(--foreground) / .25); }
+.pg-run .run-cmp .lab-row:first-of-type { border-top: 0; }
+.pg-run .run-cmp .lab-note { font-size: .76rem; color: hsl(var(--muted-foreground)); }
+.pg-run .run-cmp .bad { color: hsl(0 70% 42%); }
+.pg-run .run-cmp .good { color: hsl(var(--success)); }
 .pg-run .run-cmp h5 { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 0 .3rem; font-size: .8rem; font-weight: 800; color: hsl(var(--muted-foreground)); }
 .pg-run .run-cmp .cmp-change { font-family: var(--font-en); font-weight: 800; }
 .pg-run .run-cmp .cmp-deltas { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; }
@@ -399,11 +404,15 @@
 .nbar .nb-info.on { background: hsl(var(--primary) / .12); color: hsl(var(--primary)); }
 
 /* C3: a component's numbers (copies, capacity, hit rate) in the bar over it */
-.nbar .nb-cfg { display: flex; align-items: center; gap: .35rem; padding-inline: .2rem; }
+.nbar .nb-cfg { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding-inline: .2rem; }
+.nbar .nb-more { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; max-width: 30rem; padding-top: .2rem; border-top: 1px dashed hsl(var(--foreground) / .3); }
 .nbar .nb-f { display: inline-flex; align-items: center; gap: .25rem; font-size: .68rem; font-weight: 800; color: hsl(var(--muted-foreground)); white-space: nowrap; cursor: text; }
 .nbar .nb-num { width: 3.1em; padding: .1rem .25rem; border: 1.5px solid #000; border-radius: 6px; background: hsl(var(--background)); color: hsl(var(--foreground)); font: inherit; font-size: .76rem; font-weight: 800; text-align: center; direction: ltr; }
+.nbar .nb-auto { padding: .1rem .45rem; border: 1.5px solid #000; border-radius: 6px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-size: .7rem; font-weight: 800; cursor: pointer; }
+.nbar .nb-auto.on { background: hsl(var(--accent)); }
 .nbar .nb-num.wide { width: 4.6em; }
 .nbar .nb-num:focus { outline: 2px solid hsl(var(--accent)); outline-offset: 1px; }
+.node .tags { position: absolute; bottom: -9px; inset-inline-start: 4px; padding: 0 .35rem; border: 1.5px solid #000; border-radius: 999px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-size: .62rem; font-weight: 900; line-height: 1.4; white-space: nowrap; }
 .node .inst { position: absolute; top: -9px; inset-inline-start: -6px; padding: 0 .35rem; border: 1.5px solid #000; border-radius: 999px; background: hsl(var(--accent)); color: #0d0d0d; font-size: .68rem; font-weight: 900; line-height: 1.4; }
 .pg-run .run-mets > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 
@@ -537,3 +546,13 @@
 
 .est-steplist { margin: 0 0 .5rem; padding-inline-start: 1.1rem; display: grid; gap: .35rem; font-size: .85rem; }
 .est-steplist .est-why { display: block; }
+
+/* C15 / C12: the timeline chart */
+.pg-run .tl-btns { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .35rem; }
+.pg-run .tl-btn { border: 1.5px solid currentColor; border-radius: 999px; padding: 0 .5rem; text-decoration: none; }
+.pg-run .tl-btn.on { background: hsl(var(--accent)); color: #0d0d0d; }
+.pg-run .tl-chart { width: 100%; height: auto; display: block; border: 1.5px solid hsl(var(--foreground) / .5); border-radius: 8px; margin: .2rem 0; background: hsl(var(--background)); }
+.pg-run .tl-line { fill: none; stroke: hsl(var(--foreground)); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.pg-run .tl-load { fill: hsl(var(--accent) / .3); stroke: none; }
+.pg-run .tl-goal { stroke: hsl(var(--success)); stroke-dasharray: 3 3; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.pg-run .tl-fault { fill: hsl(0 70% 50% / .18); }

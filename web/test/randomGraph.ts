@@ -23,6 +23,7 @@ export function randomGraph(seed: number): Graph {
   for (let i = 0; i < count; i++) nodes.push({
       id: 'n' + i, type: TYPES[int(TYPES.length)],
       ...(r() < 0.25 ? { instances: 1 + int(4) } : {}), ...(r() < 0.1 ? { capacity: 1 + int(500) } : {}), ...(r() < 0.15 ? { hitRate: r() } : {}),
+      ...(r() < 0.12 ? { autoscale: { min: 1 + int(3), max: 2 + int(8), target: 0.3 + r() * 0.6, warmup: int(120) } } : {}),
     });
   const edges: GraphEdge[] = [];
   const m = int(count * 2 + 3);

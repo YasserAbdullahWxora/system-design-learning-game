@@ -8,7 +8,7 @@ import { LEVELS } from '@/core/levels.ts';
 import { USECASES } from '@/core/usecases.ts';
 import type { Graph, GraphEdge, GraphNode, Traffic, TrafficType } from '@/core/types.ts';
 import { cacheAside, loadLegacy, sortedEdges } from './legacy.ts';
-import { plain } from './normalize.ts';
+import { isNewNote, plain } from './normalize.ts';
 
 const SD = loadLegacy();
 const T = (s: number, r: number, w: number, u: number): Traffic => ({ static: s, read: r, write: w, upload: u });
@@ -107,7 +107,7 @@ function expectSameEvaluation(G: Graph, spike: number) {
   // the headline numbers, spelled out so a failure says which one drifted
   for (const k of ['performance', 'scalability', 'availability', 'soc', 'maintainability', 'complexity', 'cost', 'buildDays', 'spof', 'success', 'dbUtil', 'staticOffload'] as const)
     expect(a[k], k).toBe(b[k]);
-  expect(a.warnings).toEqual(b.warnings);
+  expect(a.warnings.filter((w) => !isNewNote(w))).toEqual(b.warnings);
   expect(a.spofIds).toEqual(b.spofIds);
   expect(a.peak.bottleneck).toBe(b.peak.bottleneck);
   expect(a.peak.util).toEqual(b.peak.util);

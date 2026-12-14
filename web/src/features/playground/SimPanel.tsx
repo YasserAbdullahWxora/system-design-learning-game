@@ -16,6 +16,7 @@ import { registry } from '@/features/board/registry'
 import { sfx } from '@/features/board/legacyHelpers'
 import type { BoardApi } from '@/features/board/types'
 import { usdOf } from './pricing'
+import { RegionsBlock, QueuesBlock, FaultsBlock, ResilienceBlock, ScalingBlock, TimelineBlock } from './SimLab'
 import { TR, type SimSettings } from './traffic'
 import { toast } from './toast'
 
@@ -77,7 +78,7 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
   // C10: a pinned run to compare the next one to, and this run's numbers (cost = the monthly price of the design)
   const [pinned, setPinned] = useState<RunSummary | null>(null)
   const cur = useMemo(
-    () => (G && m ? summarizeRun(G, m, G.nodes.reduce((s, n) => s + usdOf(n.type, registry.comp) * instancesOf(n), 0)) : null),
+    () => (G && m ? summarizeRun(G, m, G.nodes.reduce((s, n) => s + usdOf(n.type, registry.comp) * (m.base.instances[n.id] ?? instancesOf(n)), 0)) : null),
     [G, m],
   )
   const cmp = useMemo(() => (pinned && cur ? compareRuns(pinned, cur, registry.comp) : null), [pinned, cur])
@@ -370,6 +371,13 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
             )}
           </section>
         )}
+
+        {real && G && m && <ScalingBlock G={G} m={m} />}
+        {real && G && m && <QueuesBlock G={G} m={m} />}
+        {real && G && <RegionsBlock G={G} />}
+        {real && G && m && <ResilienceBlock G={G} m={m} />}
+        {real && G && <TimelineBlock G={G} peak={sim.spike} />}
+        {real && G && <FaultsBlock G={G} />}
 
         <section className="run-notes">
           <button className="run-notes-head" data-testid="pg-sim-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>

@@ -11,7 +11,9 @@ import { Fragment, memo, useEffect, useId, useLayoutEffect, useRef, useState, us
 import { ACTIONS, BoardController, KEY_HELP, TOOLS, type Tool } from './BoardController'
 import { CORNERS, HANDLES, clamp, sideMid, sizeOf, type BendHandle, type Side } from './geometry'
 import { ComponentTip, type TipAt } from './ComponentTip'
-import { cloudName, EDGE_TRAFFIC_LABEL, HIT, MAX_INSTANCES, behaviorOf, defaultCapacity, hasCapacity, hasHitRate, failReason, instancesOf, isNarrow, liveLine, liveRole, nodeLive, ownership } from '@/core'
+import type { CacheMode } from '@/core'
+import { REGIONS } from '@/core'
+import { DEFAULT_AUTOSCALE, autoOf, cloudName, EDGE_TRAFFIC_LABEL, HIT, MAX_INSTANCES, MAX_RETRIES, behaviorOf, defaultCapacity, hasCapacity, hasHitRate, failReason, instancesOf, isNarrow, liveLine, liveRole, nodeLive, ownership } from '@/core'
 import { ConnectPicker } from './ConnectPicker'
 import { miniMap, panForMapPoint } from './minimap'
 import { edgeShown, stickyShown } from './layers'
@@ -367,7 +369,7 @@ function nodeSig(ctrl: BoardController, n: BoardNode, near: boolean): string {
   const live = ctrl.cards && ctrl.showUtil && !n.visualOnly ? nodeLive(ctrl.liveAn, n.id, client) : null
   const pin = ctrl.pins[n.id]
   return [
-    n.id, n.type, n.label, n.x, n.y, n.w, n.h, n.visualOnly ? 1 : 0, instancesOf(n),
+    n.id, n.type, n.label, n.x, n.y, n.w, n.h, n.visualOnly ? 1 : 0, instancesOf(n), JSON.stringify(n.autoscale), n.retries, n.timeoutMs, n.rateLimit, n.breaker ? 1 : 0, n.region, n.cacheMode,
     d.label, ctrl.cloud, d.en, d.cat, d.icon, d.fixed ? 1 : 0,
     ctrl.mode, ctrl.cards ? 1 : 0, ctrl.selN.has(n.id) ? 1 : 0, ctrl.popped.has(n.id) ? 1 : 0, ctrl.hot.has(n.id) ? 1 : 0,
     near ? 1 : 0, ctrl.linkFrom === n.id ? 1 : 0,
@@ -490,7 +492,13 @@ function NodeCardView({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; 
           <i style={{ width: clamp(m.u * 100, 0, 100) + '%', background: barColor }} />
         </div>
       )}
-      {instancesOf(n) > 1 && !n.visualOnly && <span className="inst latin" data-testid="node-instances" title={instancesOf(n) + ' نسخ شغالة جنب بعض'}>×{instancesOf(n)}</span>}
+      {!n.visualOnly && autoOf(n) && <span className="inst latin" data-testid="node-instances" title={'Autoscaling: من ' + autoOf(n)!.min + ' لـ ' + autoOf(n)!.max + ' نسخة'}>×{autoOf(n)!.min}–{autoOf(n)!.max}</span>}
+      {!n.visualOnly && !autoOf(n) && instancesOf(n) > 1 && <span className="inst latin" data-testid="node-instances" title={instancesOf(n) + ' نسخ شغالة جنب بعض'}>×{instancesOf(n)}</span>}
+      {!n.visualOnly && (n.retries || n.timeoutMs || n.rateLimit || n.breaker || n.cacheMode) && (
+        <span className="tags latin" data-testid="node-resilience" title="Retries / timeout / Rate Limiter / Circuit Breaker">
+          {[n.retries ? '↻' + n.retries : '', n.timeoutMs ? '⏱' + n.timeoutMs : '', n.rateLimit ? 'RL ' + n.rateLimit : '', n.breaker ? 'CB' : '', n.cacheMode === 'through' ? 'WT' : n.cacheMode === 'behind' ? 'WB' : ''].filter(Boolean).join(' · ')}
+        </span>
+      )}
       {edit && ctrl.cards && HANDLES.map((c) => (
         <i key={c} className={'nrz ' + c} data-c={c} title="اسحب علشان تكبّر الكارت (دبل كليك يرجّعه)" />
       ))}
@@ -634,18 +642,23 @@ function NodeBar({ ctrl, n, info, onInfo }: { ctrl: BoardController; n: BoardNod
  */
 function NodeConfig({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
   const def = defaultCapacity(n.type, registry.comp)
+  const auto = n.autoscale ? autoOf(n) : null
+  const [more, setMore] = useState(!!(n.cacheMode || n.autoscale || n.retries || n.timeoutMs || n.rateLimit || n.breaker))
+  const scalable = hasCapacity(n.type, registry.comp) && !['cdn', 'storage'].includes(registry.comp[n.type]?.base || n.type) && !!n.type
   return (
     <div className="nb-cfg" data-testid="node-config">
-      <CfgField
-        key={"i" + instancesOf(n)}
-        label="نسخ"
-        title="كام نسخة من الـ component ده شغالة جنب بعض. الـ capacity والتكلفة بيتضربوا فيها، ولو واحدة وقعت الباقي بيكمّل"
-        testid="cfg-instances"
-        value={instancesOf(n)}
-        min={1}
-        max={MAX_INSTANCES}
-        onSave={(v) => ctrl.setNodeConfig(n.id, { instances: v })}
-      />
+      {!auto && (
+        <CfgField
+          key={"i" + instancesOf(n)}
+          label="نسخ"
+          title="كام نسخة من الـ component ده شغالة جنب بعض. الـ capacity والتكلفة بيتضربوا فيها، ولو واحدة وقعت الباقي بيكمّل"
+          testid="cfg-instances"
+          value={instancesOf(n)}
+          min={1}
+          max={MAX_INSTANCES}
+          onSave={(v) => ctrl.setNodeConfig(n.id, { instances: v })}
+        />
+      )}
       {hasCapacity(n.type, registry.comp) && (
         <CfgField
           key={"c" + (n.capacity ?? def)}
@@ -670,6 +683,70 @@ function NodeConfig({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
           max={100}
           onSave={(v) => ctrl.setNodeConfig(n.id, { hitRate: v / 100 })}
         />
+      )}
+      <button type="button" className={'nb-auto' + (more ? ' on' : '')} data-testid="cfg-more" aria-expanded={more} title="إعدادات أكتر: Autoscaling، retries، timeout، Rate Limiter، Circuit Breaker" onClick={() => setMore(!more)}>⚙</button>
+      {more && (
+        <div className="nb-more" data-testid="node-config-more">
+          {(registry.comp[n.type]?.base || n.type) === 'cache' && (
+            <label className="nb-f" title="Cache-aside: التطبيق بيكتب في الـ DB والكاش بيتملي من القراءة. Write-through: كل كتابة بتعدّي على الكاش وبعدها الـ DB. Write-behind: الكاش بيرد على الكتابة ويكتب في الـ DB بعدين على دفعات (أسرع، بس لو وقع الكتابات بتضيع)">
+              <span className="latin">write</span>
+              <select className="nb-num wide" data-testid="cfg-cachemode" value={n.cacheMode ?? 'aside'} onPointerDown={(e) => e.stopPropagation()} onChange={(e) => ctrl.setNodeConfig(n.id, { cacheMode: e.target.value === 'aside' ? null : (e.target.value as CacheMode) })}>
+                <option value="aside">cache-aside</option>
+                <option value="through">write-through</option>
+                <option value="behind">write-behind</option>
+              </select>
+            </label>
+          )}
+      {scalable && (
+        <button
+          type="button"
+          className={'nb-auto' + (auto ? ' on' : '')}
+          data-testid="cfg-autoscale"
+          aria-pressed={!!auto}
+          title="Autoscaling: النسخ بتزيد وتقل مع الحمل بين min و max، والنسخة الجديدة بتستنى الـ warmup قبل ما تشتغل"
+          onClick={() => ctrl.setNodeConfig(n.id, auto ? { autoscale: null } : { autoscale: { ...DEFAULT_AUTOSCALE, min: instancesOf(n), max: Math.max(DEFAULT_AUTOSCALE.max, instancesOf(n)) } })}
+        >
+          Auto
+        </button>
+      )}
+      {auto && (
+        <>
+          <CfgField key={"amin" + auto.min} label="min" title="أقل عدد نسخ بيقعد شغال" testid="cfg-as-min" value={auto.min} min={1} max={MAX_INSTANCES} onSave={(v) => ctrl.setNodeConfig(n.id, { autoscale: { ...auto, min: v, max: Math.max(v, auto.max) } })} />
+          <CfgField key={"amax" + auto.max} label="max" title="أكتر عدد نسخ مسموح (سقف التكلفة)" testid="cfg-as-max" value={auto.max} min={1} max={MAX_INSTANCES} onSave={(v) => ctrl.setNodeConfig(n.id, { autoscale: { ...auto, max: v, min: Math.min(v, auto.min) } })} />
+          <CfgField key={"atg" + auto.target} label="target %" title="نسبة الاستخدام اللي بيحاول يثبّت عندها" testid="cfg-as-target" value={Math.round(auto.target * 100)} min={20} max={95} onSave={(v) => ctrl.setNodeConfig(n.id, { autoscale: { ...auto, target: v / 100 } })} />
+          <CfgField key={"awm" + auto.warmup} label="warmup s" title="الثواني من طلب النسخة لحد ما تبدأ تخدم" testid="cfg-as-warmup" value={auto.warmup} min={0} max={3600} onSave={(v) => ctrl.setNodeConfig(n.id, { autoscale: { ...auto, warmup: v } })} />
+        </>
+      )}
+      <CfgField key={"rt" + (n.retries ?? 0)} label="retries" title="لو الـ call اللي بيعمله فشل، يعيده لحد كام مرة (0 = من غير). الـ retries الكتير بتعمل retry storm على اللي وراه" testid="cfg-retries" value={n.retries ?? 0} min={0} max={MAX_RETRIES} onSave={(v) => ctrl.setNodeConfig(n.id, { retries: v || null })} />
+      <CfgField key={"to" + (n.timeoutMs ?? 0)} label="timeout ms" title="يسيب الـ call لو خد أكتر من كده، ويعتبره فشل (0 = يستنى للأبد)" testid="cfg-timeout" value={n.timeoutMs ?? 0} min={0} max={600000} wide onSave={(v) => ctrl.setNodeConfig(n.id, { timeoutMs: v || null })} />
+      <CfgField key={"rl" + (n.rateLimit ?? 0)} label="limit/s" title="Rate Limiter: بيعدّي الرقم ده بس في الثانية ويرفض الباقي (429) علشان يحمي اللي وراه (0 = من غير)" testid="cfg-ratelimit" value={n.rateLimit ?? 0} min={0} max={1e9} wide onSave={(v) => ctrl.setNodeConfig(n.id, { rateLimit: v || null })} />
+      <button
+        type="button"
+        className={'nb-auto' + (n.breaker ? ' on' : '')}
+        data-testid="cfg-breaker"
+        aria-pressed={!!n.breaker}
+        title="Circuit Breaker: لو اللي بيندهله فشل أكتر من النص، يبطّل يندهله (يجرّب شوية بس) علشان يلحق يرجع"
+        onClick={() => ctrl.setNodeConfig(n.id, { breaker: n.breaker ? null : true })}
+      >
+        CB
+      </button>
+          <label className="nb-f" title="الـ region اللي الـ component شغال فيه: الندا على region تاني بيزود الـ latency (us-east ← أوروبا 80ms ← آسيا 180ms)، وتجربة الفشل تقدر توقّع region كامل">
+            <span className="latin">region</span>
+            <input
+              key={'rg' + (n.region ?? '')}
+              className="nb-num wide"
+              data-testid="cfg-region"
+              list="cfg-regions"
+              maxLength={24}
+              placeholder="—"
+              defaultValue={n.region ?? ''}
+              onPointerDown={(e) => e.stopPropagation()}
+              onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur() }}
+              onBlur={(e) => { const v = e.currentTarget.value.trim(); if (v !== (n.region ?? '')) ctrl.setNodeConfig(n.id, { region: v || null }) }}
+            />
+            <datalist id="cfg-regions">{REGIONS.map((r) => <option key={r.id} value={r.id} label={r.label} />)}</datalist>
+          </label>
+        </div>
       )}
     </div>
   )

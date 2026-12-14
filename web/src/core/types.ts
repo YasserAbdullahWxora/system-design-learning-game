@@ -79,8 +79,35 @@ export interface GraphNode {
   capacity?: number;
   /** C3: share of requests a CDN / Cache answers itself, 0..1, instead of HIT (missing = the default). */
   hitRate?: number;
+  /** C16: the component adds and removes instances by itself with the load (`instances` is then ignored: min..max). */
+  autoscale?: Autoscale;
+  /** C17: when a call this component makes fails, it tries again up to this many more times (missing = 0). */
+  retries?: number;
+  /** C17: it gives up on a call that takes longer than this (ms, missing = waits for ever). */
+  timeoutMs?: number;
+  /** C17 Rate Limiter: requests/sec it lets through; the rest are turned away with a 429 (missing = no limit). */
+  rateLimit?: number;
+  /** C17 Circuit Breaker: when what it calls fails more than half the time it stops calling (a few probes only), so that one can recover. */
+  breaker?: boolean;
+  /** C12 / C20: the region it runs in («us-east»، «eu»، «asia»…); a region can go down. */
+  region?: string;
+  /** C18: how a Cache takes writes: write-through (every write passes through it to the Database), write-behind (it answers the write and hands it to the Database later, batched). Missing = cache-aside (the app writes to the Database, the cache only fills on reads). */
+  cacheMode?: CacheMode;
   /** A note attached to the card (D12): drawn next to it, moves with it, is in the exported picture; the engine ignores it. */
   note?: string;
+}
+
+/** C18: a Cache's write mode (`aside` is the default and is never saved). */
+export type CacheMode = 'aside' | 'through' | 'behind';
+
+/** C16: autoscaling: keep the busiest instance near `target` utilization, between `min` and `max` instances; a new instance serves only after `warmup` seconds. */
+export interface Autoscale {
+  min: number;
+  max: number;
+  /** utilization it aims for, 0.2..0.95 */
+  target: number;
+  /** seconds from asking for an instance to it serving */
+  warmup: number;
 }
 
 /** C2: what an arrow carries. `all` (the default) = every kind of request; `async` = only work handed on in the background. */
@@ -114,6 +141,10 @@ export interface AnalyzeOptions {
   cronBurst?: boolean;
   /** C3: node id → how many of its instances are down (the rest keep serving, with less capacity). */
   lose?: Record<string, number>;
+  /** C16: node id → exactly this many instances run (what is running right now), instead of autoscaling to the load. */
+  fixed?: Record<string, number>;
+  /** C15: how much of its usual hit rate a CDN / Cache has right now (0 = cold, just started or flushed; missing = 1). */
+  hitScale?: number;
 }
 
 /** A node as the engine sees it: `type` is the behavior (custom → base), `kind` is the real catalog type. */
@@ -134,6 +165,8 @@ export type FlowAction =
       /** the kind of work handed on (default 'upload', the queue's) */
       asyncType?: TrafficType;
       fanout?: boolean;
+      /** the share of the work that is handed on (a write-behind cache batches: not every write reaches the Database) */
+      asyncFactor?: number;
     };
 
 export interface TraversalStats {
@@ -146,6 +179,8 @@ export interface TraversalStats {
   paths: [number, number][];
   typeTot: Traffic;
   typeOk: Traffic;
+  /** C17: for each component with retries / a breaker: [requests that came back ok, requests it sent on] since the call below it. */
+  retryQ: Record<string, [number, number]>;
   fails: Record<string, number>;
   /** C9: the same failures by the card they got stuck at: node id → reason → requests per second. */
   failAt: Record<string, Record<string, number>>;
@@ -162,6 +197,15 @@ export interface Analysis {
   /** C4: the slow tail (95% of the successful requests are faster), by queueing: each hop's time ÷ (1 − utilization). */
   p95: number;
   util: Record<string, number>;
+  /** C16: how many instances of each node run in this analysis (autoscaled ones: what the load asks for). */
+  instances: Record<string, number>;
+  /** C19: for each Queue: messages/sec arriving, messages/sec its Workers can take (those that are up), and who they are. In > drain means a backlog that grows. */
+  queues: Record<string, { in: number; drain: number; workers: string[] }>;
+  /** C17: how many times each component with retries tries a call, on average (1 = no retries needed; more = a retry storm builds). */
+  attempts: Record<string, number>;
+  /** C17: requests/sec a Rate Limiter turned away, and how much of the time a Circuit Breaker is open (0..1). */
+  limited: Record<string, number>;
+  breakerOpen: Record<string, number>;
   units: Record<string, number>;
   load: Record<string, Traffic>;
   nsurv: Record<string, number>;
@@ -188,6 +232,24 @@ export interface Warning {
   sev: Severity;
   ids: string[];
   text: string;
+}
+
+/** C16: one autoscaled component: how many instances at the normal load and at the spike, and what the warmup costs. */
+export interface ScalingReport {
+  id: string;
+  min: number;
+  max: number;
+  /** instances the normal load asks for / the spike asks for (capped at max) */
+  base: number;
+  peak: number;
+  /** the spike needs more than `max`: the cap, not the scaling, is what limits it */
+  capped: boolean;
+  warmup: number;
+  /** success in the first seconds of the spike, while the instances that were running are all there is */
+  warmupSuccess: number;
+  /** USD per month at the normal load / at the spike */
+  costBase: number;
+  costPeak: number;
 }
 
 export interface Concern {
@@ -217,6 +279,8 @@ export interface Evaluation {
   concerns: Concern[];
   base: Analysis;
   peak: Analysis;
+  /** C16: what each autoscaled component does between the normal load and the spike (empty with none). */
+  scaling: ScalingReport[];
   success: number;
   counts: Record<string, number>;
   dbUtil: number;
