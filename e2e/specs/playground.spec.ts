@@ -150,6 +150,35 @@ test.describe('Playground: simulation', () => {
     expect(Math.round((await pg.savedBoard()).traffic.read)).toBe(104);
   });
 
+  test('React: «وافق وابني» adds the missing cards and instances, the board then passes the simulation at the peak (A5), and the estimate sits beside the simulation (A6)', async ({ pg, page }) => {
+    test.skip(target.name !== 'react', 'the estimator is React only');
+    await pg.loadUseCase('blog');
+    await page.getByTestId('pg-tab-estimate').click();
+    const est = page.getByTestId('pg-estimator');
+    await est.locator('[data-testid="est-preset"][data-id="social"]').click();
+    const before = (await pg.savedBoard()).nodes.length;
+    const plan = est.getByTestId('est-plan');
+    await expect(plan).toBeVisible();
+    await expect(plan.getByTestId('est-plan-step').first()).toBeVisible();
+    await expect(plan.getByTestId('est-plan-after')).toContainText('بتعدّي الذروة');
+    // A6: every row either agrees or explains itself as requirement / assumption / observed
+    const cmp = est.getByTestId('est-compare');
+    await expect(cmp).toBeVisible();
+    await expect(cmp.getByTestId('est-compare-row').first()).toContainText('حسبت');
+    // approving builds: more cards, and the load is the estimate's
+    await plan.getByTestId('est-build').click();
+    await expect.poll(async () => (await pg.savedBoard()).nodes.length).toBeGreaterThan(before);
+    const saved = await pg.savedBoard();
+    expect(saved.nodes.some((n: { type: string }) => n.type === 'cache')).toBe(true);
+    expect(saved.nodes.some((n: { instances?: number }) => (n.instances || 1) > 1)).toBe(true);
+    expect(saved.spike).toBe(3);
+    // the planned board already passes: nothing left to add
+    await expect(plan.getByTestId('est-plan-none')).toContainText('بتعدّي');
+    // and the simulation at the peak agrees
+    await pg.openSim();
+    await expect(pg.metric('نجاح الطلبات')).toHaveText(/^(99|100)%$/);
+  });
+
   test('React: the «تقدير» tab shows storage over the years with the 2 TB warning, and the tiered monthly cost', async ({ pg, page }) => {
     test.skip(target.name !== 'react', 'the estimator is React only');
     await pg.loadUseCase('blog');
