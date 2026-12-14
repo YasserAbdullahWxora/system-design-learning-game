@@ -626,4 +626,13 @@ test.describe('Real tool: share link and design doc (docs/plan-playground-produc
     await page.getByTestId('pg-shared-bad').getByRole('button').click();
     await expect(page.getByTestId('pg-shell')).toBeVisible();
   });
+
+  test('Export PDF is a design doc: the drawing, then more pages (D2)', async ({ pg, page }) => {
+    await pg.loadUseCase('shortener');
+    await page.getByTestId('pg-export-image').click();
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('pg-export-pdf').click()]);
+    const pdf = (await readFile(await download.path())).toString('latin1');
+    expect(pdf.startsWith('%PDF')).toBe(true);
+    expect((pdf.match(/\/Type\s*\/Page\b/g) || []).length).toBeGreaterThanOrEqual(2);
+  });
 });

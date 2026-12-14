@@ -30,7 +30,7 @@ export type ExportFormat = 'svg' | 'png' | 'pdf'
 const FORMATS: [ExportFormat, string, string, string][] = [
   ['png', 'PNG', 'صورة', 'صورة عادية، تتبعت في أي حتة'],
   ['svg', 'SVG', 'بتكبر', 'بتكبر من غير ما تبوظ، وتتفتح في Figma'],
-  ['pdf', 'PDF', 'صفحة', 'صفحة واحدة على مقاس التصميم'],
+  ['pdf', 'PDF', 'design doc', 'الرسمة وبعدها الـ requirements والأرقام والتقدير'],
 ]
 
 /** An inline name field: Enter saves, Escape or leaving it cancels. */
