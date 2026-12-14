@@ -27,11 +27,16 @@ import { ImportDialog } from './ImportDialog'
 import { Library } from './Library'
 import { SimPanel } from './SimPanel'
 import { type SimSettings } from './traffic'
-import { CATS, USECASES, allTemplates, checkRequirements, designDoc, estimate as runEstimate, evaluate, fileSlug, makeTemplate, readTemplates, requirementsFor, shareLink, simGraph, templateRequirements, toMermaid, writeTemplates, type ImportedDiagram, type Traffic, type BoardData, type Graph, type EstimateInput, type DocSection, type Template } from '@/core'
+import { CATS, CLOUDS, USECASES, cloudName, parseCloud, allTemplates, checkRequirements, designDoc, estimate as runEstimate, evaluate, fileSlug, makeTemplate, readTemplates, requirementsFor, shareLink, simGraph, templateRequirements, toMermaid, writeTemplates, type ImportedDiagram, type Traffic, type BoardData, type Graph, type EstimateInput, type DocSection, type Template } from '@/core'
 import { downloadBlob, downloadText } from '@/app/files'
 import { boardToSVG, svgToPDF, svgToPNG } from '@/features/board/exportImage'
 import { UseCases, type SaveTemplateInput } from './UseCases'
 import { ViewControls } from './ViewControls'
+import { Presenter } from './Presenter'
+import { CommandPalette } from './CommandPalette'
+import type { Command } from './commands'
+import { LAYERS, toggleLayer } from '@/features/board/layers'
+import { slidesOf } from '@/features/board/slides'
 import { parseView, type ViewMode } from './viewMode'
 import type { LayerId } from '@/features/board/layers'
 import { spread } from './cards'
@@ -81,6 +86,10 @@ export function Playground() {
   // the use case on the board (null = the student's own design)
   const [uc, setUc] = useState<string | null>(initial.uc)
   const [full, setFull] = useState(false)
+  // D10: presenting the frames as slides
+  const [presenting, setPresenting] = useState(false)
+  // D15: the Ctrl+K command palette
+  const [cmdk, setCmdk] = useState(false)
   // the student's own templates (B5), next to the shipped ones in the Use cases tab
   const [mine, setMine] = useState<Template[]>(() => readTemplates(safeStorage()))
   const templates = useMemo(() => allTemplates(mine), [mine])
@@ -88,7 +97,7 @@ export function Playground() {
   const [sim, setSim] = useState<SimSettings>(initial.sim)
   // the board's «تقدير» numbers (A2: saved with the board, so each board keeps its own)
   const [est, setEst] = useState<EstimateInput>(initial.estimate)
-  const [design, setDesign] = useState<Graph | null>(null)
+  const [design, setDesign] = useState<ReturnType<BoardApi['getGraph']> | null>(null)
   const simOpen = ui.sim
   // D13 / D9: design or simulation mode, the hidden layers and the minimap (saved with the drawer state)
   const view = useMemo(() => parseView(ui), [ui])
@@ -205,6 +214,12 @@ export function Playground() {
   useEffect(() => {
     const onFs = () => !document.fullscreenElement && setFull(false)
     const onKey = (e: KeyboardEvent) => {
+      // Ctrl/Cmd+K opens the command palette from anywhere (even from a text field); the palette's own box closes it
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyK') {
+        e.preventDefault()
+        if (!document.querySelector('.overlay:not(.cmdk-wrap)')) setCmdk((o) => !o)
+        return
+      }
       if (typing(e.target) || document.querySelector('.overlay')) return
       if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
         e.preventDefault()
@@ -288,6 +303,15 @@ export function Playground() {
     sfx('unlock')
     const total = Math.round(t.static + t.read + t.write + t.upload)
     toast('الحمل بقى ' + total + ' req/s، والذروة x' + peak + '. شغّل الـ traffic وشوف التصميم يستحمل؟', 'good')
+  }
+  /* A5: the student approved the estimate's build plan: the board becomes the planned one (one undo step) and takes the estimate's load */
+  const buildFromEstimate = (g: Graph, traffic: Traffic, peak: number) => {
+    const b = board.current
+    if (!b || b.running) return
+    b.setGraph({ nodes: g.nodes, edges: g.edges }, true)
+    b.changed()
+    applyEstimate(traffic, peak)
+    toast('اتبنى البورد على الحسبة. Ctrl+Z يرجّع اللي كان.', 'good')
   }
   /* ---------- custom components ---------- */
   const saveCustom = (c: CustomComponent) => {
@@ -398,7 +422,7 @@ export function Playground() {
     const m = evaluate(G, { goals: [], stars: [], spike: sim.spike }, registry.comp)
     const nameOf = (id: string | null | undefined) => {
       const n = G.nodes.find((x) => x.id === id)
-      return n ? registry.comp[n.type]?.label || n.type : null
+      return n ? cloudName(n.type, b.cloud, registry.comp[n.type]?.label || n.type) : null
     }
     return designDoc({
       useCase: USECASES.find((u) => u.id === uc)?.title,
@@ -410,7 +434,7 @@ export function Playground() {
           }
         : null,
       estimate: runEstimate(est, registry.comp),
-      nameOf: (t) => registry.comp[t]?.label || t,
+      nameOf: (t) => cloudName(t, b.cloud, registry.comp[t]?.label || t),
     })
   }
   /** D3: copy a link with this board (and its «تقدير» numbers) in it. */
@@ -477,9 +501,54 @@ export function Playground() {
     }
   }
   const head = TABS[tab]
+  // D11: the cloud whose names the board shows (it lives in the saved design)
+  const cloud = parseCloud(design?.cloud)
+  const slideCount = useMemo(() => slidesOf(design?.stickies || []).length, [design])
+  const present = useCallback(() => {
+    const b = board.current
+    if (!b || b.running || !slidesOf(b.getGraph().stickies || []).length) return
+    b.setSelection([], [])
+    setPresenting(true)
+  }, [])
+  const stopPresent = useCallback(() => setPresenting(false), [])
+  /** D15: every command of the Playground, by name (built when the palette opens) */
+  const commands = (): Command[] => {
+    const b = board.current
+    const idle = !!b && !b.running
+    const list: Command[] = []
+    const add = (id: string, group: string, title: string, run: () => void, extra: Partial<Command> = {}) => list.push({ id, group, title, run, ...extra })
+    add('mode-design', 'مود', 'مود التصميم', () => setView({ mode: 'design' }), { words: 'design' })
+    add('mode-sim', 'مود', 'مود Simulation', () => setView({ mode: 'sim' }), { words: 'تشغيل' })
+    for (const l of LAYERS) add('layer-' + l.id, 'طبقات', (view.hidden.includes(l.id) ? 'أظهر ' : 'اخفي ') + l.label, () => setView({ hidden: toggleLayer(view.hidden, l.id) }), { words: 'layer' })
+    add('minimap', 'عرض', view.minimap ? 'اقفل الخريطة الصغيرة' : 'افتح الخريطة الصغيرة', () => setView({ minimap: !view.minimap }), { words: 'minimap' })
+    add('present', 'عرض', 'اعرض التصميم (Presentation)', present, { enabled: idle && slideCount > 0, words: 'slides frames' })
+    add('full', 'عرض', full ? 'اخرج من Full screen' : 'Full screen', toggleFull, { keys: 'F' })
+    add('fit', 'عرض', 'اعرض كل التصميم', () => b?.fit(), { keys: 'Shift+1', words: 'fit zoom' })
+    for (const t of Object.keys(TABS) as Tab[]) add('tab-' + t, 'الدرج', 'افتح ' + TABS[t].title, () => openTab(t), { words: TABS[t].label })
+    add('undo', 'تعديل', 'تراجع', () => b?.undo(), { keys: 'Ctrl+Z', enabled: idle, words: 'undo' })
+    add('redo', 'تعديل', 'إعادة', () => b?.redo(), { keys: 'Ctrl+Shift+Z', enabled: idle, words: 'redo' })
+    add('tidy', 'تعديل', 'رتّب البورد', () => b?.tidy(), { keys: 'Shift+L', enabled: idle, words: 'tidy layout' })
+    add('clear', 'تعديل', 'امسح البورد', clear, { enabled: idle })
+    add('blank', 'بورد', 'بورد فاضية', blank, { enabled: idle })
+    add('new-board', 'بورد', 'بورد جديدة', newBoard, { enabled: idle })
+    add('copy-board', 'بورد', 'اعمل نسخة من البورد دي', copyBoard, { enabled: idle, words: 'duplicate' })
+    add('share', 'بورد', 'انسخ لينك المشاركة', () => void shareBoard(), { words: 'share link' })
+    add('import', 'بورد', 'استورد رسمة (Mermaid / draw.io / Excalidraw)', () => setImporting(true), { enabled: idle })
+    add('exp-svg', 'Export', 'نزّل SVG', () => void exportAs('svg'), { words: 'export صورة' })
+    add('exp-png', 'Export', 'نزّل PNG', () => void exportAs('png'), { words: 'export صورة' })
+    add('exp-pdf', 'Export', 'نزّل PDF', () => void exportAs('pdf'), { words: 'export' })
+    add('exp-mmd', 'Export', 'نزّل Mermaid', exportMermaid, { words: 'export mmd' })
+    add('keys', 'مساعدة', 'اختصارات الكيبورد', () => b?.toggleKeys(true), { keys: '?', words: 'shortcuts keyboard' })
+    for (const k of CLOUDS) add('cloud-' + k.id, 'الأسماء', k.id === 'generic' ? 'أسماء عامة للـ components' : 'أسماء ' + k.label + ' للـ components', () => b?.setCloud(k.id), { enabled: cloud !== k.id, words: 'cloud aws gcp azure' })
+    for (const [type, c] of Object.entries(registry.comp)) {
+      if (type === 'client' || c.fixed) continue
+      add('add-' + type, 'ضيف', 'ضيف ' + cloudName(type, cloud, c.label), () => b?.addNode(type), { enabled: idle, words: [type, c.label, c.en].filter(Boolean).join(' ') })
+    }
+    return list
+  }
 
   return (
-    <div ref={shell} className={'pg-shell' + (libOpen ? '' : ' lib-closed') + (simOpen ? ' sim-open' : '') + (full ? ' is-full' : '') + (view.mode === 'design' ? ' mode-design' : '')} style={{ top: 0 }} data-testid="pg-shell">
+    <div ref={shell} className={'pg-shell' + (libOpen ? '' : ' lib-closed') + (simOpen ? ' sim-open' : '') + (full ? ' is-full' : '') + (view.mode === 'design' ? ' mode-design' : '') + (presenting ? ' presenting' : '')} style={{ top: 0 }} data-testid="pg-shell">
       <Board
         className="pg-canvas"
         testId="pg-board"
@@ -534,6 +603,10 @@ export function Playground() {
         onHidden={(h: LayerId[]) => setView({ hidden: h })}
         minimap={view.minimap}
         onMinimap={(on) => setView({ minimap: on })}
+        cloud={cloud}
+        onCloud={(c) => inst?.setCloud(c)}
+        slides={slideCount}
+        onPresent={present}
       />
 
       <nav ref={rail} className="pg-rail fl" aria-label="Playground">
@@ -588,6 +661,11 @@ export function Playground() {
               const b = board.current
               if (b && !b.running) paletteDrag(e, type, b)
             }}
+            cloud={cloud}
+            onAdd={(t) => {
+              const b = board.current
+              if (b && !b.running) b.addNode(t)
+            }}
             onNew={(name) => setCc({ existing: null, name })}
             onEdit={(id) => setCc({ existing: registry.custom.find((c) => c.id === id) || null })}
             onDelete={deleteCustom}
@@ -609,7 +687,7 @@ export function Playground() {
         )}
         {tab === 'calc' && (
           <div className="lib-body">
-            <Estimator design={design} input={est} onInput={setEst} onApply={applyEstimate} />
+            <Estimator design={design} input={est} onInput={setEst} onApply={applyEstimate} onBuild={buildFromEstimate} />
           </div>
         )}
         {tab === 'help' && (
@@ -619,6 +697,8 @@ export function Playground() {
         )}
       </aside>
 
+      {cmdk && <CommandPalette build={commands} onClose={() => setCmdk(false)} />}
+      {presenting && inst && <Presenter board={inst} onExit={stopPresent} />}
       {importing && <ImportDialog onImport={applyImport} onClose={() => setImporting(false)} />}
       {cc && <CustomComponentModal existing={cc.existing} presetName={cc.name} onSave={saveCustom} onClose={() => setCc(null)} />}
     </div>

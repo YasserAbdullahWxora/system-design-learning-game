@@ -5,7 +5,7 @@ import { getToasts, subscribe } from './toast'
 export function Toasts() {
   const list = useSyncExternalStore(subscribe, getToasts)
   return (
-    <div className="toast-wrap">
+    <div className="toast-wrap" role="status" aria-live="polite">
       {list.map((t) => (
         <div key={t.id} className={'toast ' + (t.kind || '')}>
           {t.text}

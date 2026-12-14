@@ -154,3 +154,106 @@ test.describe('Playground: notes on components (D12)', () => {
     expect(await exportSvg()).not.toContain('ملاحظة-للتصدير');
   });
 });
+
+test.describe('Playground: top bars do not overlap', () => {
+  for (const width of [800, 1440]) {
+    test(`the file bar and the view toolbar do not intersect at ${width}px`, async ({ pg, page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.reload();
+      await expect(pg.shell).toBeVisible();
+      const a = (await page.getByTestId('pg-filebar').boundingBox())!;
+      const b = (await page.getByTestId('pg-view').boundingBox())!;
+      const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+      expect(apart, JSON.stringify({ a, b })).toBe(true);
+    });
+  }
+});
+
+test.describe('Playground: presentation mode (D10)', () => {
+  const design = {
+    nodes: [{ id: 'client', type: 'client', x: 0, y: 0 }, { id: 'a1', type: 'app', x: 400, y: 0 }, { id: 'd1', type: 'db', x: 400, y: 500 }],
+    edges: [{ from: 'client', to: 'a1' }, { from: 'a1', to: 'd1' }],
+    frames: [
+      { id: 'f2', x: 360, y: 440, w: 300, h: 200, text: 'التخزين' },
+      { id: 'f1', x: 360, y: -40, w: 300, h: 200, text: 'الـ API' },
+    ],
+  };
+
+  test('the button needs a frame; frames play as slides in order, and Esc comes back', async ({ pg, page }) => {
+    await expect(page.getByTestId('pg-present-btn')).toBeDisabled();
+    await pg.loadDesign(design);
+    await page.getByTestId('pg-present-btn').click();
+    await expect(page.getByTestId('pg-present-title')).toHaveText('الـ API');
+    await expect(page.getByTestId('pg-filebar')).toBeHidden();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('pg-present-title')).toHaveText('التخزين');
+    await expect(page.getByTestId('pg-present-count')).toHaveText('2 / 2');
+    await expect(page.getByTestId('pg-present-next')).toBeDisabled();
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByTestId('pg-present-title')).toHaveText('الـ API');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('pg-present')).toHaveCount(0);
+    await expect(page.getByTestId('pg-filebar')).toBeVisible();
+  });
+});
+
+test.describe('Playground: keyboard and command palette (D15)', () => {
+  test('Ctrl+K opens the palette, a search narrows it, Enter runs the command, Esc closes', async ({ pg, page }) => {
+    await page.keyboard.press('Control+k');
+    await expect(page.getByTestId('pg-cmdk')).toBeVisible();
+    await expect(page.getByTestId('pg-cmdk-input')).toBeFocused();
+    await page.getByTestId('pg-cmdk-input').fill('design');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('pg-cmdk')).toHaveCount(0);
+    await expect(pg.shell).toHaveClass(/mode-design/);
+    await page.keyboard.press('Control+k');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('pg-cmdk')).toHaveCount(0);
+  });
+
+  test('a command adds a component to the board', async ({ pg, page }) => {
+    const before = await pg.nodes.count();
+    await page.keyboard.press('Control+k');
+    await page.getByTestId('pg-cmdk-input').fill('ضيف database');
+    await page.keyboard.press('Enter');
+    await expect(pg.nodes).toHaveCount(before + 1);
+  });
+
+  test('Tab reaches a library item and Enter adds it; Tab reaches a card and Enter selects it', async ({ pg, page }) => {
+    const before = await pg.nodes.count();
+    const item = page.getByTestId('pg-palette-item').first();
+    await item.focus();
+    await page.keyboard.press('Enter');
+    await expect(pg.nodes).toHaveCount(before + 1);
+    const card = pg.nodes.last();
+    await card.focus();
+    await page.keyboard.press('Enter');
+    await expect(card).toHaveClass(/sel/);
+    await expect(card).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+test.describe('Playground: cloud names (D11)', () => {
+  test('the board shows AWS names, keeps them after a reload, and goes back to generic', async ({ pg, page }) => {
+    await pg.addComponent('lb');
+    await expect(page.locator('.node[data-type="lb"] .nl')).toHaveText('Load Balancer');
+    await page.getByTestId('pg-cloud').selectOption('aws');
+    await expect(page.locator('.node[data-type="lb"] .nl')).toHaveText('ALB');
+    await page.reload();
+    await expect(page.getByTestId('pg-cloud')).toHaveValue('aws');
+    await expect(page.locator('.node[data-type="lb"] .nl')).toHaveText('ALB');
+    await page.getByTestId('pg-cloud').selectOption('generic');
+    await expect(page.locator('.node[data-type="lb"] .nl')).toHaveText('Load Balancer');
+  });
+
+  test('a command sets the names too, and a board saved before this has generic names', async ({ pg, page }) => {
+    await pg.addComponent('queue');
+    await page.keyboard.press('Control+k');
+    await page.getByTestId('pg-cmdk-input').fill('aws');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.node[data-type="queue"] .nl')).toHaveText('SQS');
+    await pg.loadDesign({ nodes: [{ id: 'client', type: 'client', x: 0, y: 0 }, { id: 'q', type: 'queue', x: 300, y: 0 }], edges: [] });
+    await expect(page.getByTestId('pg-cloud')).toHaveValue('generic');
+    await expect(page.locator('.node[data-type="queue"] .nl')).toHaveText('Queue');
+  });
+});
