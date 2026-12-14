@@ -10,6 +10,9 @@ export type { Brief, NewTemplate, PatternId, SizeId, Template, TemplateFilter } 
 export { DB_LIMIT_BYTES, DEFAULT_ESTIMATE, ESTIMATE_PRESETS, SECONDS_PER_DAY, estimate, readEstimate, fmtBits, fmtBytes, fmtCount, type Estimate, type EstimateInput, type EstimateMath, type SizingRow } from './estimate.ts';
 export { DEFAULT_REQUIREMENTS, USECASE_REQUIREMENTS, checkRequirements, requirementLabel, requirementsFor, type Requirement, type RequirementResult } from './requirements.ts';
 export { CRON_BURST, CRON_RPS, EXT_LAT, HIT, SEARCH_SHARE, TYPES, analyze, chaosVictim, findSpofs, evaluate, fullRun, instancesOf, loseOne, practiceCtx, queueFactor, simGraph, tail } from './engine.ts';
+export { downtimeMinutes, fmtDowntime } from './downtime.ts';
+export { BREAK_CAP, BREAK_SUCCESS, breakingPoint, fmtFactor } from './breaking.ts';
+export type { Breaking } from './breaking.ts';
 export { changeOf, compareRuns, summarizeRun } from './compare.ts';
 export type { Comparison, Delta, RunSummary } from './compare.ts';
 export { NODE_SIZE, ownership } from './frames.ts';

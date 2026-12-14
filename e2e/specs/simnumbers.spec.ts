@@ -61,3 +61,31 @@ test.describe('C10: before and after', () => {
     await expect(page.getByTestId('pg-pin')).toBeVisible();
   });
 });
+
+test.describe('C11 and C13: breaking point and a clean panel', () => {
+  test.skip(target.name !== 'react', 'React only');
+
+  test('C11: the panel says how far the load can grow and who falls first', async ({ pg, page }) => {
+    await pg.open();
+    await pg.loadUseCase('blog');
+    await pg.live.click();
+    const box = page.getByTestId('pg-breaking');
+    await expect(box).toContainText('بيستحمل لحد');
+    await expect(box).toContainText(/×\d/);
+    await expect(page.getByTestId('pg-breaking-first')).toHaveText(/App Server|Database/);
+  });
+
+  test('C13: no «التعقيد», no duplicated SPOF tile, and availability is said as downtime', async ({ pg, page }) => {
+    await pg.open();
+    await pg.loadUseCase('shortener'); // it has a SPOF requirement
+    await pg.live.click();
+    await expect(page.getByTestId('pg-metrics')).not.toContainText('التعقيد');
+    await expect(pg.metric('Downtime')).toHaveText(/دقيقة|ساعة|يوم|أقل من دقيقة|الشهر/);
+    await expect(page.getByTestId('pg-metrics').locator('.pm', { hasText: 'SPOF' })).toHaveCount(0);
+    await expect(page.locator('[data-testid="pg-requirement"][data-id="spof"]')).toBeVisible();
+    await pg.stopSim();
+    await pg.loadUseCase('blog'); // no SPOF requirement: the tile is back
+    await pg.live.click();
+    await expect(pg.metric('SPOF')).toBeVisible();
+  });
+});

@@ -9,7 +9,7 @@
  * numbered pins on problem components) and feeds the live simulation.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
-import { CRON_BURST, analyze, chaosVictim, checkRequirements, compareRuns, evaluate, instancesOf, simGraph, summarizeRun, validateDesign, type Evaluation, type Graph, type Requirement, type RunSummary, type TrafficType } from '@/core'
+import { CRON_BURST, analyze, breakingPoint, fmtFactor, chaosVictim, checkRequirements, compareRuns, evaluate, fmtDowntime, instancesOf, simGraph, summarizeRun, validateDesign, type Evaluation, type Graph, type Requirement, type RunSummary, type TrafficType } from '@/core'
 import { Icon } from '@/features/board/Icon'
 import { RING_COLOR_VAR, TRAFFIC_COLOR_VAR } from '@/features/board/liveTraffic'
 import { registry } from '@/features/board/registry'
@@ -83,6 +83,9 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
   const cmp = useMemo(() => (pinned && cur ? compareRuns(pinned, cur, registry.comp) : null), [pinned, cur])
   // the run on the board is the pinned one: nothing to compare yet
   const samePinned = !!pinned && !!cur && JSON.stringify(pinned) === JSON.stringify(cur)
+
+  // C11: how far the load can grow (×1 = the load on the slider, without the peak) and who falls first
+  const brk = useMemo(() => (G && real ? breakingPoint(G, registry.comp) : null), [G, real])
 
   // C8: what is wrong with the drawing itself, said before the student runs it
   const issues = useMemo(() => (design ? validateDesign(design, registry.comp) : []), [design])
@@ -229,6 +232,9 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
   const met = reqs.filter((r) => r.ok).length
   const allMet = met === reqs.length
   const failing = !!p && (p.success < 0.8 || reqs.some((r) => r.id === 'success' && !r.ok))
+  // the SPOF count, when the requirements list already shows it (with a pass / fail)
+  const shownAbove = new Set<string>(real ? reqs.map((r) => r.id) : [])
+  const brkFirst = brk?.first ? G?.nodes.find((n) => n.id === brk.first) : undefined
   const verdictTone: Tone | 'none' = !real ? 'none' : allMet ? 'good' : failing ? 'bad' : 'warn'
 
   return (
@@ -294,14 +300,36 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
           <div className="run-mets" data-testid="pg-metrics">
             {p && m && (
               <>
+                {/* the SPOF count is a requirement above when the use case has one: not shown twice */}
                 <Metric real={real} label="نجاح الطلبات" tone={tone(p.success >= 0.97, p.success >= 0.85)} value={Math.round(p.success * 100) + '%'} />
                 <Metric real={real} label="Latency" tone={tone(p.latency <= 120, p.latency <= 250)} value={p.latency > 9000 ? '--' : Math.round(p.latency) + 'ms'} />
                 <Metric real={real} label="p95" tone={tone(p.p95 <= 300, p.p95 <= 800)} value={p.p95 > 9000 ? '--' : Math.round(p.p95) + 'ms'} />
-                <Metric real={real} label="SPOF" tone={tone(m.spof === 0, m.spof <= 2)} value={m.spof} />
-                <Metric real={real} label="التعقيد" tone={tone(m.complexity <= 35, m.complexity <= 60)} value={m.complexity} />
+                {!shownAbove.has('spof') && <Metric real={real} label="SPOF" tone={tone(m.spof === 0, m.spof <= 2)} value={m.spof} />}
+                <Metric
+                  real={real}
+                  label="Downtime / الشهر"
+                  title="لو الحمل الحالي فضل طول الشهر: الطلبات اللي بتفشل بتتحسب وقت واقع"
+                  tone={tone(m.base.success >= 0.999, m.base.success >= 0.99)}
+                  value={fmtDowntime(m.base.success)}
+                />
               </>
             )}
           </div>
+          {real && brk && !brk.broken && (
+            <div className={'run-bn ' + (brk.factor < 1 ? 'bad' : brk.factor < sim.spike ? 'warn' : 'good')} data-testid="pg-breaking">
+              <span>بيستحمل لحد</span>
+              <b>
+                {brk.unbreakable ? (
+                  'أكتر من ×1000'
+                ) : (
+                  <>
+                    <bdi className="latin">{fmtFactor(brk.factor)}</bdi>
+                    {brkFirst ? <> · أول واحد بيقع <bdi data-testid="pg-breaking-first">{comp[brkFirst.type].label}</bdi></> : null}
+                  </>
+                )}
+              </b>
+            </div>
+          )}
           {real && p && (
             <div className={'run-bn ' + (bn ? 'bad' : 'good')}>
               <span>الاختناق (Bottleneck)</span>
@@ -462,9 +490,9 @@ function TrafficLegend() {
 }
 
 /* One number in the side panel: a small colored dot says good / so-so / bad, the number stays ink. */
-function Metric({ real, label, value, tone }: { real: boolean; label: string; value: ReactNode; tone: Tone }) {
+function Metric({ real, label, value, tone, title }: { real: boolean; label: string; value: ReactNode; tone: Tone; title?: string }) {
   return (
-    <div className={'pm ' + (real ? tone : '')}>
+    <div className={'pm ' + (real ? tone : '')} title={title}>
       <small>
         <i className="tone-dot" />
         {label}

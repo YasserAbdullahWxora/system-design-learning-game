@@ -275,6 +275,7 @@
 .pg-run .run-bn { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; padding: .6rem .1rem .4rem; font-size: .8rem; font-weight: 700; color: hsl(var(--muted-foreground)); }
 .pg-run .run-bn b { font-size: .95rem; font-weight: 800; color: hsl(var(--foreground)); }
 .pg-run .run-bn.bad b { color: hsl(0 70% 42%); }
+.pg-run .run-bn.warn b { color: hsl(30 90% 36%); }
 
 .pg-run .run-cmp { margin: .2rem .85rem .4rem; padding: .55rem .65rem; border: 1.5px solid hsl(var(--foreground) / .5); border-radius: 10px; font-size: .82rem; font-weight: 700; line-height: 1.5; }
 .pg-run .run-cmp h5 { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 0 .3rem; font-size: .8rem; font-weight: 800; color: hsl(var(--muted-foreground)); }
