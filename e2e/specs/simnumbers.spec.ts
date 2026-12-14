@@ -36,3 +36,28 @@ test.describe('Simulation numbers', () => {
     await expect(page.getByTestId('node-fail')).toHaveCount(0);
   });
 });
+
+test.describe('C10: before and after', () => {
+  test.skip(target.name !== 'react', 'React only');
+
+  test('pin a run, add a Cache, and the panel says what it did', async ({ pg, page }) => {
+    await pg.open();
+    await pg.loadUseCase('blog');
+    await pg.live.click();
+    await expect(page.getByTestId('pg-compare')).toBeVisible();
+    await page.getByTestId('pg-pin').click();
+    await expect(page.getByTestId('pg-compare-same')).toBeVisible();
+    // edit while stopped: a Cache between the App and the Database
+    await pg.stopSim();
+    await pg.addComponent('cache');
+    await pg.connect(pg.node('app'), pg.node('cache'));
+    await pg.connect(pg.node('cache'), pg.node('db'));
+    await pg.live.click();
+    await expect(page.getByTestId('pg-compare-change')).toHaveText('+ Cache');
+    const db = page.locator('[data-testid="pg-compare-delta"][data-key="db"]');
+    await expect(db).toHaveText(/DB −\d+%/);
+    await expect(page.locator('[data-testid="pg-compare-delta"][data-key="cost"]')).toHaveText(/التكلفة \+\$\d+/);
+    await page.getByTestId('pg-unpin').click();
+    await expect(page.getByTestId('pg-pin')).toBeVisible();
+  });
+});

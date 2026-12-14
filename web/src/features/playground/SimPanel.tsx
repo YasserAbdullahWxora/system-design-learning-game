@@ -9,12 +9,13 @@
  * numbered pins on problem components) and feeds the live simulation.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
-import { CRON_BURST, analyze, chaosVictim, checkRequirements, evaluate, simGraph, validateDesign, type Evaluation, type Graph, type Requirement, type TrafficType } from '@/core'
+import { CRON_BURST, analyze, chaosVictim, checkRequirements, compareRuns, evaluate, instancesOf, simGraph, summarizeRun, validateDesign, type Evaluation, type Graph, type Requirement, type RunSummary, type TrafficType } from '@/core'
 import { Icon } from '@/features/board/Icon'
 import { RING_COLOR_VAR, TRAFFIC_COLOR_VAR } from '@/features/board/liveTraffic'
 import { registry } from '@/features/board/registry'
 import { sfx } from '@/features/board/legacyHelpers'
 import type { BoardApi } from '@/features/board/types'
+import { usdOf } from './pricing'
 import { TR, type SimSettings } from './traffic'
 import { toast } from './toast'
 
@@ -72,6 +73,16 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
   const real = !!G && !!m && G.nodes.length > 1 && m.base.success > 0.01
   const warns = useMemo(() => (m ? m.warnings.map((x, i) => ({ ...x, n: i + 1 })) : []), [m])
   const reqs = useMemo(() => (G && m ? checkRequirements(m, G, requirements, registry.comp) : []), [G, m, requirements])
+
+  // C10: a pinned run to compare the next one to, and this run's numbers (cost = the monthly price of the design)
+  const [pinned, setPinned] = useState<RunSummary | null>(null)
+  const cur = useMemo(
+    () => (G && m ? summarizeRun(G, m, G.nodes.reduce((s, n) => s + usdOf(n.type, registry.comp) * instancesOf(n), 0)) : null),
+    [G, m],
+  )
+  const cmp = useMemo(() => (pinned && cur ? compareRuns(pinned, cur, registry.comp) : null), [pinned, cur])
+  // the run on the board is the pinned one: nothing to compare yet
+  const samePinned = !!pinned && !!cur && JSON.stringify(pinned) === JSON.stringify(cur)
 
   // C8: what is wrong with the drawing itself, said before the student runs it
   const issues = useMemo(() => (design ? validateDesign(design, registry.comp) : []), [design])
@@ -298,6 +309,39 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
             </div>
           )}
         </div>
+
+        {real && cur && (
+          <section className="run-cmp" data-testid="pg-compare">
+            <h5>
+              <span>قبل وبعد</span>
+              {pinned ? (
+                <button className="cmp-btn" data-testid="pg-unpin" onClick={() => setPinned(null)}>شيل التثبيت</button>
+              ) : (
+                <button className="cmp-btn" data-testid="pg-pin" onClick={() => setPinned(cur)}>ثبّت النتيجة دي</button>
+              )}
+            </h5>
+            {!pinned ? (
+              <span>ثبّت النتيجة، وبعدين وقّف الـ traffic وعدّل التصميم وشغّله تاني: هتشوف الفرق.</span>
+            ) : samePinned || !cmp ? (
+              <span data-testid="pg-compare-same">النتيجة متثبتة. عدّل التصميم وشغّله تاني وهتشوف الفرق.</span>
+            ) : (
+              <>
+                <span className="cmp-change" data-testid="pg-compare-change" dir="auto">{cmp.change}</span>
+                <div className="cmp-deltas">
+                  {cmp.deltas.length ? (
+                    cmp.deltas.map((d) => (
+                      <span key={d.key} className={'cmp-d ' + d.tone} data-testid="pg-compare-delta" data-key={d.key} dir="auto">
+                        {d.text}
+                      </span>
+                    ))
+                  ) : (
+                    <span>مفيش فرق في الأرقام.</span>
+                  )}
+                </div>
+              </>
+            )}
+          </section>
+        )}
 
         <section className="run-notes">
           <button className="run-notes-head" data-testid="pg-sim-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
