@@ -565,3 +565,74 @@ test.describe('Real tool: estimation (docs/plan-playground-product.md, A1)', () 
     await expect(page.getByTestId('est-peak')).toHaveValue('4');
   });
 });
+
+test.describe('Real tool: share link and design doc (docs/plan-playground-product.md, D3 and D2)', () => {
+  test.skip(target.name !== 'react', 'share and the design doc are React only');
+
+  test('a share link opens the board read-only, with its numbers, and forks into the reader\'s boards (D3)', async ({ pg, page, browser, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await pg.loadUseCase('shortener');
+    await pg.openTab('pg-tab-estimate');
+    await page.getByTestId('est-dau').fill('4321');
+    const nodes = await pg.nodes.count();
+    const edges = await pg.edges.count();
+    await page.getByTestId('pg-boards').click();
+    await page.getByTestId('pg-board-rename').first().click();
+    await page.getByTestId('pg-board-rename-input').fill('Shop v2');
+    await page.getByTestId('pg-board-rename-input').press('Enter');
+
+    await page.getByTestId('pg-export-image').click();
+    await expect(page.getByTestId('pg-share-link')).toBeEnabled();
+    await page.getByTestId('pg-share-link').click();
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    expect(link).toContain('#/playground/s1.');
+
+    // a fresh browser context: nothing saved there, so everything on screen comes from the link
+    const other = await browser.newContext({ locale: 'ar-EG', viewport: { width: 1440, height: 900 } });
+    try {
+      const p = await other.newPage();
+      await p.goto(link);
+      await expect(p.getByTestId('pg-shared')).toBeVisible();
+      await expect(p.getByTestId('pg-shared-name')).toHaveText('Shop v2');
+      const shown = new PlaygroundPage(p);
+      await expect(shown.nodes).toHaveCount(nodes);
+      await expect(shown.edges).toHaveCount(edges);
+      // read-only: no editing chrome, and Delete on a selected card does nothing
+      await expect(p.getByTestId('pg-filebar')).toHaveCount(0);
+      await expect(p.getByTestId('pg-library')).toHaveCount(0);
+      await shown.nodes.nth(1).click({ force: true });
+      await p.keyboard.press('Delete');
+      await expect(shown.nodes).toHaveCount(nodes);
+
+      await p.getByTestId('pg-shared-fork').click();
+      await expect(p.getByTestId('pg-shell')).toBeVisible();
+      expect(p.url()).not.toContain('s1.');
+      await expect(p.getByTestId('pg-board-name')).toHaveText('Shop v2');
+      await expect(shown.nodes).toHaveCount(nodes);
+      await shown.openTab('pg-tab-estimate');
+      await expect(p.getByTestId('est-dau')).toHaveValue('4321');
+      // it is theirs now: editable
+      await p.getByTestId('pg-clear').click();
+      await expect(shown.nodes).toHaveCount(1);
+    } finally {
+      await other.close();
+    }
+  });
+
+  test('a broken share link says so and offers the way back (D3)', async ({ page }) => {
+    await seedReturningLearner(page);
+    await page.goto(target.paths.playground + '/s1.not-a-real-board');
+    await expect(page.getByTestId('pg-shared-bad')).toBeVisible();
+    await page.getByTestId('pg-shared-bad').getByRole('button').click();
+    await expect(page.getByTestId('pg-shell')).toBeVisible();
+  });
+
+  test('Export PDF is a design doc: the drawing, then more pages (D2)', async ({ pg, page }) => {
+    await pg.loadUseCase('shortener');
+    await page.getByTestId('pg-export-image').click();
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('pg-export-pdf').click()]);
+    const pdf = (await readFile(await download.path())).toString('latin1');
+    expect(pdf.startsWith('%PDF')).toBe(true);
+    expect((pdf.match(/\/Type\s*\/Page\b/g) || []).length).toBeGreaterThanOrEqual(2);
+  });
+});

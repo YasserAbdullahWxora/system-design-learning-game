@@ -19,19 +19,22 @@ import type { BoardApi } from '@/features/board/types'
 import type { CustomComponent } from '@/core'
 import { registry } from '@/features/board/registry'
 import { CustomComponentModal } from './CustomComponentModal'
-import { blankBoard, fromSaved, usePlaygroundStore, type BoardDesign, type Opened } from './usePlaygroundStore'
+import { blankBoard, fromSaved, toSaved, usePlaygroundStore, type BoardDesign, type Opened } from './usePlaygroundStore'
 import { FileBar, type ExportFormat } from './FileBar'
 import { Estimator } from './Estimator'
 import { Help } from './Help'
+import { ImportDialog } from './ImportDialog'
 import { Library } from './Library'
 import { SimPanel } from './SimPanel'
 import { type SimSettings } from './traffic'
-import { CATS, allTemplates, fileSlug, makeTemplate, readTemplates, templateRequirements, writeTemplates, type Traffic, type BoardData, type Graph, type EstimateInput, type Template } from '@/core'
+import { CATS, USECASES, allTemplates, checkRequirements, designDoc, estimate as runEstimate, evaluate, fileSlug, makeTemplate, readTemplates, requirementsFor, shareLink, simGraph, templateRequirements, toMermaid, writeTemplates, type ImportedDiagram, type Traffic, type BoardData, type Graph, type EstimateInput, type DocSection, type Template } from '@/core'
 import { downloadBlob, downloadText } from '@/app/files'
 import { boardToSVG, svgToPDF, svgToPNG } from '@/features/board/exportImage'
 import { UseCases, type SaveTemplateInput } from './UseCases'
 import { spread } from './cards'
 import { toast } from './toast'
+import { StorageBanner } from './StorageBanner'
+import { setStorageStatus } from '@/app/storageStatus'
 
 /** The empty board: a small faded «+» mark, no sentence (the drawer and Use cases are right there). */
 const EMPTY_TEXT =
@@ -317,6 +320,20 @@ export function Playground() {
     setBoardsRev((n) => n + 1)
     requestAnimationFrame(() => b.fit())
   }
+  /** D6: another tab saved this board. Take its version, or keep ours and save over it. */
+  const adoptOther = () => {
+    show(boards.adopt())
+    setStorageStatus({ conflict: false })
+    toast('اتفتحت النسخة اللي اتحفظت في التاب التانية', 'good')
+  }
+  const keepMine = () => {
+    const b = board.current
+    if (!b) return
+    boards.overwrite(toSaved(b.getGraph() as unknown as BoardDesign, sim, uc, est) as unknown as BoardData)
+    setStorageStatus({ conflict: false })
+    setSaves((n) => n + 1)
+    setBoardsRev((n) => n + 1)
+  }
   const switchBoard = (id: string) => {
     if (board.current?.running) return
     show(boards.switchTo(id))
@@ -360,6 +377,70 @@ export function Playground() {
     setBoardsRev((n) => n + 1)
     toast('اتحفظت النسخة: ' + v.name, 'good')
   }
+  /** D2: what follows the drawing in the PDF: requirements, the simulation at the board's load, the estimate with its formulas. */
+  const buildDoc = (b: BoardApi): DocSection[] => {
+    const G = simGraph({ ...b.getGraph(), traffic: sim.traffic, farMs: sim.farMs })
+    const real = G.nodes.length > 1
+    const m = evaluate(G, { goals: [], stars: [], spike: sim.spike }, registry.comp)
+    const nameOf = (id: string | null | undefined) => {
+      const n = G.nodes.find((x) => x.id === id)
+      return n ? registry.comp[n.type]?.label || n.type : null
+    }
+    return designDoc({
+      useCase: USECASES.find((u) => u.id === uc)?.title,
+      requirements: real ? checkRequirements(m, G, requirementsFor(uc), registry.comp) : [],
+      sim: real
+        ? {
+            traffic: sim.traffic, spike: sim.spike, success: m.peak.success, latencyMs: m.peak.latency, spof: m.spof, complexity: m.complexity,
+            bottleneck: nameOf(m.peak.bottleneck), components: G.nodes.length - 1, warnings: m.warnings,
+          }
+        : null,
+      estimate: runEstimate(est, registry.comp),
+      nameOf: (t) => registry.comp[t]?.label || t,
+    })
+  }
+  /** D3: copy a link with this board (and its «تقدير» numbers) in it. */
+  const shareBoard = async () => {
+    try {
+      const link = await shareLink({ name: boards.current.name, data: boards.load() }, location.href)
+      if (link.length > 100_000) return toast('البورد كبيرة على لينك. نزّلها PDF أو PNG وابعتها.', 'bad')
+      try {
+        await navigator.clipboard.writeText(link)
+        toast('اللينك اتنسخ. اللي هيفتحه هيشوف البورد للقراية، ومعاه «اعمل نسخة عندي».', 'good')
+      } catch {
+        window.prompt('انسخ اللينك:', link)
+      }
+    } catch (err) {
+      console.error(err)
+      toast('معرفناش نعمل اللينك. جرّب تاني.', 'bad')
+    }
+  }
+  /* ---------- D4/D5: import from Mermaid / draw.io / Excalidraw, export Mermaid ---------- */
+  const [importing, setImporting] = useState(false)
+  const applyImport = (d: ImportedDiagram) => {
+    const b = board.current
+    if (!b || b.running) return
+    b.setGraph({ nodes: d.nodes, edges: d.edges }, true)
+    b.changed()
+    b.fit()
+    setUc(null)
+    setImporting(false)
+    sfx('unlock')
+    const shapes = d.nodes.filter((n) => n.visualOnly).length
+    toast(
+      'اتفتحت الرسمة: ' + d.nodes.length + ' شكل و' + d.edges.length + ' سهم.' + (shapes ? ' ' + shapes + ' منهم «رسم بس»: دوس على الشكل وحوّله لـ component.' : '') + ' Ctrl+Z يرجّع بوردك.',
+      'good',
+    )
+  }
+  const exportMermaid = () => {
+    const b = board.current
+    if (!b) return
+    const g = b.getGraph()
+    const text = toMermaid(g, registry.comp)
+    downloadText(fileSlug(boards.current.name) + '.mmd', text, 'text/plain')
+    void navigator.clipboard?.writeText(text).catch(() => {})
+    toast('نزل ملف Mermaid واتنسخ. الصقه في README أو GitHub.', 'good')
+  }
   const exporting = useRef(false)
   const exportAs = async (format: ExportFormat) => {
     const b = board.current
@@ -372,7 +453,7 @@ export function Playground() {
       // one SVG drawn from the board as it looks; PNG and PDF are made from it (features/board/exportImage.ts)
       const svg = await boardToSVG(b, name)
       if (format === 'svg') downloadText(file, svg, 'image/svg+xml')
-      else downloadBlob(file, format === 'png' ? await svgToPNG(svg) : await svgToPDF(svg, name))
+      else downloadBlob(file, format === 'png' ? await svgToPNG(svg) : await svgToPDF(svg, name, buildDoc(b)))
       toast('اتحفظت الصورة (' + format.toUpperCase() + ').', 'good')
     } catch (err) {
       console.error(err)
@@ -400,6 +481,7 @@ export function Playground() {
         onToast={toast}
       />
 
+      <StorageBanner onAdopt={adoptOther} onKeepMine={keepMine} />
       <FileBar
         boards={boards}
         rev={boardsRev}
@@ -412,6 +494,9 @@ export function Playground() {
         onRestore={restoreVersion}
         onNameVersion={nameVersion}
         onExport={exportAs}
+        onShare={shareBoard}
+        onImport={() => !board.current?.running && setImporting(true)}
+        onExportMermaid={exportMermaid}
       />
 
       <SimPanel
@@ -510,6 +595,7 @@ export function Playground() {
         )}
       </aside>
 
+      {importing && <ImportDialog onImport={applyImport} onClose={() => setImporting(false)} />}
       {cc && <CustomComponentModal existing={cc.existing} presetName={cc.name} onSave={saveCustom} onClose={() => setCc(null)} />}
     </div>
   )

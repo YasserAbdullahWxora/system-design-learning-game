@@ -9,6 +9,8 @@ export interface BoardOptions {
   mode?: 'edit' | 'mini'
   /** 'full' = tldraw-style toolbox with shortcuts (the Playground) */
   tools?: 'full' | 'basic'
+  /** a board to look at: drag to pan, wheel to zoom, nothing to edit (shared links) */
+  readOnly?: boolean
   /** plain wheel pans (full-screen canvas); otherwise only Ctrl+wheel zooms */
   wheelPan?: boolean
   /** wide Ink & Paper cards with rounded right-angle arrows (the Playground) */
@@ -91,6 +93,7 @@ export interface BoardApi {
   burst(x: number, y: number, color: string, n: number): void
   /** `keepHistory` = keep the undo stack; the caller calls changed() so the previous design is one Ctrl+Z away */
   setGraph(g: BoardInput, keepHistory?: boolean): void
+  convertTo(id: string, type: string): void
   changed(): void
   clear(): void
   setSelection(nodeIds: string[], stickyIds: string[]): void
