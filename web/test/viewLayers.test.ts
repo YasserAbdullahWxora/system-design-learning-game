@@ -66,3 +66,22 @@ describe('saved view settings', () => {
     expect(parseView({ mode: 'design', hidden: ['notes'], minimap: true })).toEqual({ mode: 'design', hidden: ['notes'], minimap: true })
   })
 })
+
+import { annoBox, cleanNote, NOTE_MAX } from '@/features/board/annotations'
+describe('notes on components (D12)', () => {
+  it('keeps one trimmed line, cut at the limit; empty means no note', () => {
+    expect(cleanNote('  شغّال   على\nأكتر من  سيرفر ')).toBe('شغّال على أكتر من سيرفر')
+    expect(cleanNote('   ')).toBe('')
+    expect(cleanNote('x'.repeat(NOTE_MAX + 50))).toHaveLength(NOTE_MAX)
+  })
+  it('sits under its card, at the card left, so it moves with it', () => {
+    const size = { w: 200, h: 60 }
+    const a = annoBox({ x: 100, y: 50 }, size), b = annoBox({ x: 400, y: 300 }, size)
+    expect(a).toEqual({ x: 100, y: 118, w: 200 })
+    expect({ dx: b.x - a.x, dy: b.y - a.y }).toEqual({ dx: 300, dy: 250 })
+  })
+  it('is never narrower than readable or wider than a note should be', () => {
+    expect(annoBox({ x: 0, y: 0 }, { w: 80, h: 40 }).w).toBe(150)
+    expect(annoBox({ x: 0, y: 0 }, { w: 600, h: 40 }).w).toBe(260)
+  })
+})

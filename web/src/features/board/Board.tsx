@@ -15,6 +15,7 @@ import { behaviorOf, liveLine, liveRole, nodeLive, ownership } from '@/core'
 import { ConnectPicker } from './ConnectPicker'
 import { miniMap, panForMapPoint } from './minimap'
 import { edgeShown, stickyShown } from './layers'
+import { annoBox, NOTE_MAX } from './annotations'
 import { EdgeInspector } from './EdgeInspector'
 import { Icon } from './Icon'
 import { iconHtml, sfx } from './legacyHelpers'
@@ -174,6 +175,14 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
             {ctrl.nodes.filter((n) => !(n.visualOnly && ctrl.hidden.has('visual'))).map((n) => (
               <NodeCard key={n.id} ctrl={ctrl} n={n} near={near.has(n.id)} />
             ))}
+            {!ctrl.hidden.has('notes') && ctrl.nodes.filter((n) => n.note && !(n.visualOnly && ctrl.hidden.has('visual'))).map((n) => {
+              const b = annoBox(n, ctrl.sizeOf(n))
+              return (
+                <div key={'a' + n.id} className="anno" data-testid="node-anno" data-for={n.id} dir="auto" style={{ left: b.x, top: b.y, width: b.w }}>
+                  {n.note}
+                </div>
+              )
+            })}
             {!ctrl.hidden.has('notes') && ctrl.labels.map((l, i) => (
               <div key={'l' + i} className="bnote" style={{ left: l.x, top: l.y }}>
                 {l.text}
@@ -502,6 +511,7 @@ function NodeBar({ ctrl, n, info, onInfo }: { ctrl: BoardController; n: BoardNod
         </svg>
         رسم بس
       </button>
+      <NodeNote key={'note' + n.id} ctrl={ctrl} n={n} />
       <span className="nb-sep" aria-hidden="true" />
       <button
         className={cx('nb-info', info && 'on')}
@@ -520,6 +530,36 @@ function NodeBar({ ctrl, n, info, onInfo }: { ctrl: BoardController; n: BoardNod
         <Icon name="trash" size={14} />
       </button>
     </div>
+  )
+}
+
+/** The note attached to the selected component (D12): it moves with the card and shows in the exported picture. */
+function NodeNote({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
+  const [v, setV] = useState(n.note || '')
+  const skip = useRef(false)
+  const save = () => {
+    if (skip.current) { skip.current = false; setV(n.note || ''); return }
+    ctrl.setNote(n.id, v)
+  }
+  return (
+    <input
+      className="nb-name nb-note"
+      data-testid="node-note"
+      aria-label="ملاحظة على الـ component"
+      dir="auto"
+      maxLength={NOTE_MAX}
+      placeholder="ملاحظة على الكارت…"
+      value={v}
+      onChange={(e) => setV(e.target.value)}
+      onFocus={(e) => e.target.select()}
+      onBlur={save}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation()
+        if (e.key === 'Enter') e.currentTarget.blur()
+        if (e.key === 'Escape') { skip.current = true; e.currentTarget.blur() }
+      }}
+    />
   )
 }
 

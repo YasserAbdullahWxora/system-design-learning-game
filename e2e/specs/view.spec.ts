@@ -1,5 +1,6 @@
 import { test, expect } from '../support/fixtures';
 import { target } from '../support/targets';
+import { readFile } from 'node:fs/promises';
 
 // D13 / D9 / D12: the view controls (mode, layers, minimap) and notes on components exist in the React app only.
 test.skip(target.name !== 'react', 'React app only');
@@ -97,5 +98,59 @@ test.describe('Playground: layers (D9)', () => {
     await expect(notes).toHaveCount(0);
     await layer(page, 'notes').check();
     await expect(notes).toHaveCount(1);
+  });
+});
+
+test.describe('Playground: notes on components (D12)', () => {
+  const addNote = async (pg: import('../pages/playground').PlaygroundPage, page: import('@playwright/test').Page, type: string, text: string) => {
+    await pg.node(type).click();
+    await page.getByTestId('node-note').fill(text);
+    await page.getByTestId('node-note').press('Enter');
+  };
+
+  test('a note is drawn next to its card, follows it when it moves, and is saved', async ({ pg, page }) => {
+    await pg.addComponent('app');
+    await addNote(pg, page, 'app', 'بيشتغل على 3 سيرفرات');
+    const anno = page.getByTestId('node-anno');
+    await expect(anno).toHaveText('بيشتغل على 3 سيرفرات');
+    const card = pg.node('app');
+    const c0 = (await card.boundingBox())!, a0 = (await anno.boundingBox())!;
+    // drag the card; the note keeps its place relative to it
+    await page.mouse.move(c0.x + c0.width / 2, c0.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(c0.x + c0.width / 2 + 120, c0.y + 90, { steps: 8 });
+    await page.mouse.up();
+    const c1 = (await card.boundingBox())!, a1 = (await anno.boundingBox())!;
+    expect(c1.x - c0.x).toBeGreaterThan(80);
+    expect(a1.x - a0.x).toBeCloseTo(c1.x - c0.x, 0);
+    expect(a1.y - a0.y).toBeCloseTo(c1.y - c0.y, 0);
+    await page.reload();
+    await expect(page.getByTestId('node-anno')).toHaveText('بيشتغل على 3 سيرفرات');
+  });
+
+  test('clearing the text removes the note, and Ctrl+Z brings it back', async ({ pg, page }) => {
+    await pg.addComponent('app');
+    await addNote(pg, page, 'app', 'قديمة');
+    await pg.node('app').click();
+    await page.getByTestId('node-note').fill('');
+    await page.getByTestId('node-note').press('Enter');
+    await expect(page.getByTestId('node-anno')).toHaveCount(0);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(page.getByTestId('node-anno')).toHaveText('قديمة');
+  });
+
+  test('the note is in the exported picture, unless the notes layer is hidden', async ({ pg, page }) => {
+    await pg.addComponent('app');
+    await addNote(pg, page, 'app', 'ملاحظة-للتصدير');
+    const exportSvg = async () => {
+      await page.getByTestId('pg-export-image').click();
+      const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('pg-export-svg').click()]);
+      return readFile(await download.path(), 'utf8');
+    };
+    expect(await exportSvg()).toContain('ملاحظة-للتصدير');
+    await page.getByTestId('pg-layers-btn').click();
+    await page.getByTestId('pg-layer-notes').uncheck();
+    await expect(page.getByTestId('node-anno')).toHaveCount(0);
+    expect(await exportSvg()).not.toContain('ملاحظة-للتصدير');
   });
 });

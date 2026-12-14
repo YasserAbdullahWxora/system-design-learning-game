@@ -52,6 +52,7 @@ const typing = (t: EventTarget | null) => {
   return !!el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName || '') || el.isContentEditable)
 }
 const closest = (t: EventTarget | null, sel: string) => ((t as Element | null)?.closest?.(sel) as HTMLElement | null) ?? null
+import { cleanNote } from './annotations'
 /** A node as saved: «رسم بس» only when on, so a board without it saves exactly as before. */
 const nodeShape = (n: BoardNode) => ({
   id: n.id, type: n.type, x: n.x, y: n.y,
@@ -59,6 +60,7 @@ const nodeShape = (n: BoardNode) => ({
   ...(n.w ? { w: n.w } : {}),
   ...(n.h ? { h: n.h } : {}),
   ...(n.visualOnly ? { visualOnly: true } : {}),
+  ...(n.note ? { note: n.note } : {}),
 })
 const stickyShape = (t: Sticky): Sticky =>
   t.kind === 'rect' ? { id: t.id, kind: 'rect', x: t.x, y: t.y, w: t.w, h: t.h, text: t.text } : { id: t.id, x: t.x, y: t.y, text: t.text }
@@ -528,6 +530,16 @@ export class BoardController implements BoardApi {
     this.redraw()
     this.changed()
   }
+  /** Attach a note to a component (D12), or clear it with empty text. One undo step. */
+  setNote(id: string, text: string) {
+    const n = this.nodeById(id)
+    const v = cleanNote(text)
+    if (!n || (n.note || '') === v) return
+    if (v) n.note = v
+    else delete n.note
+    this.emit()
+    this.changed()
+  }
   deleteEdge(key: string) {
     const i = this.edges.findIndex((e) => e.from + '>' + e.to === key)
     if (i >= 0) this.removeEdge(i)
@@ -618,6 +630,7 @@ export class BoardController implements BoardApi {
       const c: BoardNode = { id: 'n' + this.nextNode++, type: n.type, x: n.x + 30, y: n.y + 30 }
       if (n.visualOnly) c.visualOnly = true
       if (n.label) c.label = n.label
+      if (n.note) c.note = n.note
       map[n.id] = c.id
       return c
     })

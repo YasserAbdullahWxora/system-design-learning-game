@@ -404,3 +404,7 @@
 .pg-view .pv-badge { min-width: 16px; padding: 0 3px; border-radius: 8px; background: hsl(var(--accent)); color: #0d0d0d; font-size: .68rem; line-height: 16px; text-align: center; }
 /* D9: the «التفاصيل» layer hidden: the line under each card's name (and its live meter) goes, the card stays */
 .board.hide-details .node .sub, .board.hide-details .node .meter { display: none; }
+
+/* D12: a note attached to a component. It sits under its card, so it moves with it; it is drawn on the board and in the export. */
+.anno { position: absolute; z-index: 2; box-sizing: border-box; padding: .3rem .5rem; border: 2px solid #000; border-radius: 4px; background: #fde68a; color: #0d0d0d; font-size: .76rem; font-weight: 700; line-height: 1.35; pointer-events: none; box-shadow: 0 2px 0 #000; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nbar .nb-note { width: 170px; }
