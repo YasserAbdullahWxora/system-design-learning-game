@@ -10,13 +10,13 @@
  * Contract: render the same data-testids as legacy/js/playground.js (see e2e/pages/playground.ts)
  * and read/write the same localStorage keys (see e2e/support/fixtures.ts → STORAGE).
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Board } from '@/features/board/Board'
 import { Icon } from '@/features/board/Icon'
 import { paletteDrag } from '@/features/board/paletteDrag'
 import { sfx } from '@/features/board/legacyHelpers'
 import type { BoardApi } from '@/features/board/types'
-import type { CustomComponent, UseCase } from '@/core'
+import type { CustomComponent } from '@/core'
 import { registry } from '@/features/board/registry'
 import { CustomComponentModal } from './CustomComponentModal'
 import { blankBoard, fromSaved, usePlaygroundStore, type BoardDesign, type Opened } from './usePlaygroundStore'
@@ -26,10 +26,10 @@ import { Help } from './Help'
 import { Library } from './Library'
 import { SimPanel } from './SimPanel'
 import { type SimSettings } from './traffic'
-import { CATS, fileSlug, type Traffic, type BoardData, type Graph, type EstimateInput } from '@/core'
+import { CATS, allTemplates, fileSlug, makeTemplate, readTemplates, templateRequirements, writeTemplates, type Traffic, type BoardData, type Graph, type EstimateInput, type Template } from '@/core'
 import { downloadBlob, downloadText } from '@/app/files'
 import { boardToSVG, svgToPDF, svgToPNG } from '@/features/board/exportImage'
-import { UseCases } from './UseCases'
+import { UseCases, type SaveTemplateInput } from './UseCases'
 import { spread } from './cards'
 import { toast } from './toast'
 
@@ -37,6 +37,14 @@ import { toast } from './toast'
 const EMPTY_TEXT =
   '<div class="pg-empty-icon" role="img" aria-label="البورد فاضية"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>'
 const TOUR_KEY = 'sd2:tour:pg:v2'
+
+const safeStorage = (): Storage | null => {
+  try {
+    return localStorage
+  } catch {
+    return null
+  }
+}
 
 type Tab = 'comps' | 'uc' | 'calc' | 'help'
 const TABS: Record<Tab, { title: string; hint: string; icon: string; label: string; testId?: string }> = {
@@ -67,6 +75,9 @@ export function Playground() {
   // the use case on the board (null = the student's own design)
   const [uc, setUc] = useState<string | null>(initial.uc)
   const [full, setFull] = useState(false)
+  // the student's own templates (B5), next to the shipped ones in the Use cases tab
+  const [mine, setMine] = useState<Template[]>(() => readTemplates(safeStorage()))
+  const templates = useMemo(() => allTemplates(mine), [mine])
   // the load the student simulates, and the design as of the last board change (both re-run the analysis)
   const [sim, setSim] = useState<SimSettings>(initial.sim)
   // the board's «تقدير» numbers (A2: saved with the board, so each board keeps its own)
@@ -217,17 +228,40 @@ export function Playground() {
     toast('بورد فاضية. Ctrl+Z يرجّع اللي كان موجود.', 'good')
   }
   /* Load a prebuilt design with its own traffic; the previous board goes on the undo stack. */
-  const loadUc = (u: UseCase) => {
+  const loadUc = (u: Template) => {
     const b = board.current
     if (!b || b.running) return
     // a use case brings its own load (per kind, so the usage mix becomes «مخصص»)
     setSim((s) => ({ ...s, traffic: { ...u.traffic }, mix: 'custom', farMs: u.farMs || 0, spike: u.spike || 1.3 }))
+    // B1: and its «تقدير» numbers (the board keeps its own, A2)
+    setEst({ ...u.estimate })
     b.setGraph({ nodes: spread(u.nodes), edges: u.edges }, true)
     b.changed()
     b.fit()
     setUc(u.id)
     sfx('unlock')
     toast('اتفتح: ' + u.title + '. Ctrl+Z يرجّع تصميمك القديم.', 'good')
+  }
+  /* B5: the board as it is now (drawing, load, «تقدير» numbers) with the requirements the student picked becomes a template */
+  const saveTemplate = (input: SaveTemplateInput) => {
+    const b = board.current
+    if (!b) return
+    const g = b.getGraph()
+    const t = makeTemplate({ ...input, nodes: g.nodes, edges: g.edges, traffic: sim.traffic, farMs: sim.farMs, spike: sim.spike, estimate: est }, templates.map((x) => x.id))
+    const next = [...mine, t]
+    writeTemplates(safeStorage(), next)
+    setMine(next)
+    setUc(t.id)
+    sfx('unlock')
+    toast('اتحفظ الـ template: ' + t.title + '. هتلاقيه في Use cases.', 'good')
+  }
+  const deleteTemplate = (id: string) => {
+    const t = mine.find((x) => x.id === id)
+    if (!t || !window.confirm('تمسح الـ template "' + t.title + '"؟ البورد اللي مفتوحة مش هتتأثر.')) return
+    const next = mine.filter((x) => x.id !== id)
+    writeTemplates(safeStorage(), next)
+    setMine(next)
+    toast('اتمسح ' + t.title + '.')
   }
   /* «جرّب الحمل ده على البورد»: the estimate becomes the load (per kind, so the mix is «مخصص») and its peak */
   const applyEstimate = (traffic: Traffic, peak: number) => {
@@ -385,6 +419,8 @@ export function Playground() {
         design={design}
         sim={sim}
         useCase={uc}
+        requirements={templateRequirements(uc, mine)}
+        title={templates.find((t) => t.id === uc)?.title}
         open={simOpen}
         setOpen={setSimOpen}
         scoreRef={score}
@@ -450,7 +486,16 @@ export function Playground() {
         )}
         {tab === 'uc' && (
           <div className="lib-body">
-            <UseCases current={uc} onLoad={loadUc} onBlank={blank} />
+            <UseCases
+              current={uc}
+              templates={templates}
+              boardRequirements={templateRequirements(uc, mine)}
+              canSave={!!design && design.nodes.length > 1}
+              onLoad={loadUc}
+              onBlank={blank}
+              onSave={saveTemplate}
+              onDelete={deleteTemplate}
+            />
           </div>
         )}
         {tab === 'calc' && (

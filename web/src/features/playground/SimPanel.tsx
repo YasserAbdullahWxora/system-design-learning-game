@@ -9,7 +9,7 @@
  * numbered pins on problem components) and feeds the live simulation.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
-import { CRON_BURST, USECASES, analyze, chaosVictim, checkRequirements, evaluate, requirementsFor, simGraph, type Evaluation, type Graph, type TrafficType } from '@/core'
+import { CRON_BURST, analyze, chaosVictim, checkRequirements, evaluate, simGraph, type Evaluation, type Graph, type Requirement, type TrafficType } from '@/core'
 import { Icon } from '@/features/board/Icon'
 import { RING_COLOR_VAR, TRAFFIC_COLOR_VAR } from '@/features/board/liveTraffic'
 import { registry } from '@/features/board/registry'
@@ -36,6 +36,10 @@ type Props = {
   sim: SimSettings
   /** the use case on the board (null = the student's own design): picks the requirements */
   useCase: string | null
+  /** what the design has to meet (the template's own, or the defaults) */
+  requirements: Requirement[]
+  /** the template on the board, for the panel's heading */
+  title?: string
   /** the notes in the side panel are open; the shell carries `sim-open` */
   open: boolean
   setOpen: (open: boolean) => void
@@ -44,7 +48,7 @@ type Props = {
   dockRef?: Ref<HTMLDivElement>
 }
 
-export function SimPanel({ board, design, sim, useCase, open, setOpen, scoreRef, dockRef }: Props) {
+export function SimPanel({ board, design, sim, requirements, title: ucTitle, open, setOpen, scoreRef, dockRef }: Props) {
   // live traffic runs; the side panel only shows then
   const [live, setLive] = useState(false)
   const scn = useRef<Scenario>(CALM)
@@ -65,8 +69,7 @@ export function SimPanel({ board, design, sim, useCase, open, setOpen, scoreRef,
   const m = useMemo<Evaluation | null>(() => (G ? evaluate(G, { goals: [], stars: [], spike: sim.spike }, registry.comp) : null), [G, sim.spike])
   const real = !!G && !!m && G.nodes.length > 1 && m.base.success > 0.01
   const warns = useMemo(() => (m ? m.warnings.map((x, i) => ({ ...x, n: i + 1 })) : []), [m])
-  const reqs = useMemo(() => (G && m ? checkRequirements(m, G, requirementsFor(useCase), registry.comp) : []), [G, m, useCase])
-  const ucTitle = USECASES.find((u) => u.id === useCase)?.title
+  const reqs = useMemo(() => (G && m ? checkRequirements(m, G, requirements, registry.comp) : []), [G, m, requirements])
 
   const crons = useMemo(() => idsLike(G, 'cron'), [G])
   /** The analysis the live traffic shows: the load, plus whatever the scenario says. */
