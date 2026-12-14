@@ -47,14 +47,17 @@ type Props = {
   setOpen: (open: boolean) => void
   /** measured by the Playground layout (fit padding, tools position) */
   scoreRef?: Ref<HTMLElement>
+  /** Tells the page when live traffic starts or stops (on a tablet the side drawer closes to make room). */
+  onLive?: (live: boolean) => void
   dockRef?: Ref<HTMLDivElement>
   /** design mode (D13): the scoreboard and dock are hidden, so the traffic stops */
   off?: boolean
 }
 
-export function SimPanel({ board, design, sim, requirements, title: ucTitle, open, setOpen, scoreRef, dockRef, off }: Props) {
+export function SimPanel({ board, design, sim, requirements, title: ucTitle, open, setOpen, scoreRef, dockRef, off, onLive }: Props) {
   // live traffic runs; the side panel only shows then
   const [live, setLive] = useState(false)
+  useEffect(() => onLive?.(live), [live, onLive])
   const scn = useRef<Scenario>(CALM)
   // the scenario as the buttons show it, and the design it was set on (a board edit brings everything back)
   const [shown, setShown] = useState<{ on: Graph | null; s: Scenario }>({ on: null, s: CALM })
