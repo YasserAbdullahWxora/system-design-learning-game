@@ -73,6 +73,9 @@ export const BREAKER_PROBE = 0.1;
 export const BREAKER_AT = 0.5;
 /** Expected tries of one call with `r` retries when one try works with probability `q` (the retry storm's multiplier). */
 export const attemptsFor = (q: number, r: number): number => (q > 1e-9 ? (1 - Math.pow(1 - q, r + 1)) / q : r + 1);
+/** C19: Workers needed to take `inRate` messages/sec and also work off `backlog` messages within `drainSec`, at `target` utilization. */
+export const workersNeeded = (inRate: number, perWorker: number, backlog = 0, drainSec = 60, target = 0.8): number =>
+  perWorker > 0 ? Math.max(1, Math.ceil((inRate + backlog / Math.max(1, drainSec)) / (perWorker * target) - 1e-9)) : 0;
 /** C3: how many copies of a component run (a whole number ≥ 1; a missing or bad value is 1). */
 export const instancesOf = (n: { instances?: number; autoscale?: Autoscale }): number => {
   const a = autoOf(n);
@@ -491,6 +494,10 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
     latency: res.okMass > 0 ? res.latMass / res.okMass : 9999,
     p95: res.okMass > 0 ? tail(res.paths, 0.95) : 9999,
     util, instances: inst,
+    queues: Object.fromEntries(nodes.filter((n) => n.type === 'queue' && !dead.has(n.id)).map((q) => {
+      const ws = outs[q.id].filter((id) => byId[id].type === 'worker' && !dead.has(id));
+      return [q.id, { in: TYPES.reduce((x, t) => x + res.load[q.id][t], 0), drain: ws.reduce((x, id) => x + capOf(byId[id], comp, lose[id] || 0, inst[id]), 0), workers: ws }];
+    })),
     attempts: Object.fromEntries(nodes.filter((n) => retriesOf(n) > 0).map((n) => [n.id, attemptsFor(qd[n.id], retriesOf(n))])),
     limited: Object.fromEntries(nodes.filter((n) => limitOf(n) > 0).map((n) => [n.id, TYPES.reduce((x, t) => x + res.load[n.id][t], 0) * (1 - limF[n.id])])),
     breakerOpen: Object.fromEntries(nodes.filter((n) => n.breaker).map((n) => [n.id, brk[n.id]])),
@@ -632,6 +639,14 @@ export function evaluate(G: Graph, level: EvalLevel, comp: ComponentCatalog = AL
     warnings.push({ sev: 'bad', ids: [], text: 'الرفع بيروح لـ Queue من غير Worker.' });
   if (peak.bottleneck && peak.util[peak.bottleneck] > 1.02)
     warnings.push({ sev: 'bad', ids: [peak.bottleneck], text: comp[byId[peak.bottleneck].type].label + ' هو الـ bottleneck: شغال على ' + Math.round(peak.util[peak.bottleneck] * 100) + '% وقت الذروة.' });
+  // C19: a Queue whose Workers cannot keep up: the backlog grows, by how much, and how many Workers it needs
+  G.nodes.filter((n) => n.type === 'queue').forEach((q) => {
+    const b = base.queues[q.id], p = peak.queues[q.id];
+    if (b && b.workers.length && b.in > b.drain * 1.001)
+      warnings.push({ sev: 'warn', ids: [q.id, ...b.workers], text: 'الـ Workers مش لاحقين: الرسايل بتيجي ' + Math.round(b.in) + '/ث والـ Workers بيخلّصوا ' + Math.round(b.drain) + '/ث، فالـ backlog بيكبر ' + Math.round(b.in - b.drain) + ' رسالة كل ثانية.' });
+    else if (p && p.workers.length && p.in > p.drain * 1.001)
+      warnings.push({ sev: 'warn', ids: [q.id, ...p.workers], text: 'وقت الذروة الـ backlog بيكبر ' + Math.round(p.in - p.drain) + ' رسالة كل ثانية (الـ Workers بيخلّصوا ' + Math.round(p.drain) + '/ث من ' + Math.round(p.in) + '). زوّد الـ Workers أو خليهم autoscale.' });
+  });
   // C17: retries that pile load on what is already short (a retry storm), a Rate Limiter turning requests away, a breaker that opened
   const retriers = G.nodes.filter((n) => retriesOf(n) > 0);
   if (retriers.length) {

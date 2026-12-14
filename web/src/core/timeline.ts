@@ -7,6 +7,8 @@
  */
 import { ALL_COMP } from './data.ts';
 import { analyze, autoOf, simGraph } from './engine.ts';
+/** C19: a scaling Worker aims to work off the backlog it sees within this many seconds. */
+export const BACKLOG_DRAIN_SEC = 60;
 import type { AnalyzeOptions, ComponentCatalog, Graph } from './types.ts';
 
 export type ProfileId = 'spike' | 'ramp' | 'day' | 'herd';
@@ -73,6 +75,8 @@ export interface Point {
   instances: Record<string, number>;
   /** something was broken at this moment (a fault) */
   faulty: boolean;
+  /** C19: messages waiting in each Queue (the Workers could not keep up) */
+  backlog: Record<string, number>;
 }
 
 const optsOf = (m: Moment): AnalyzeOptions => ({
@@ -95,6 +99,7 @@ export function runTimeline(G: Graph, schedule: (t: number) => Moment, duration:
   const pending: Record<string, { ready: number; n: number }[]> = {};
   const dt = duration / steps;
   const out: Point[] = [];
+  const backlog: Record<string, number> = {};
   for (let i = 0; i <= steps; i++) {
     const t = i * dt;
     const m = schedule(t);
@@ -107,7 +112,15 @@ export function runTimeline(G: Graph, schedule: (t: number) => Moment, duration:
         const release = () => { for (let k = q.length - 1; k >= 0; k--) if (q[k].ready <= t) { run[n.id] += q[k].n; q.splice(k, 1); } };
         release();
         const coming = q.reduce((x, p) => x + p.n, 0);
-        const need = want.instances[n.id];
+        let need = want.instances[n.id];
+        // C19: a Worker that scales also looks at what is waiting in its Queue, not only at how busy it is
+        if ((comp[n.type]?.base || n.type) === 'worker') {
+          const a0 = autoOf(n)!;
+          const per = typeof n.capacity === 'number' && n.capacity > 0 ? n.capacity : comp[n.type].cap;
+          let load = 0;
+          for (const [qid, q] of Object.entries(want.queues)) if (q.workers.includes(n.id)) load += (q.in + (backlog[qid] || 0) / BACKLOG_DRAIN_SEC) / q.workers.length;
+          need = Math.min(a0.max, Math.max(need, Math.ceil(load / (per * a0.target) - 1e-9)));
+        }
         if (need < run[n.id] + coming) {
           // the load fell: what was asked for and not here yet is cancelled first, then what runs is let go
           let over = run[n.id] + coming - need;
@@ -120,9 +133,11 @@ export function runTimeline(G: Graph, schedule: (t: number) => Moment, duration:
       }
       a = analyze(G, { ...optsOf(m), fixed: { ...run } }, comp);
     }
+    for (const [qid, q] of Object.entries(a.queues)) backlog[qid] = Math.max(0, (backlog[qid] || 0) + (q.in - q.drain) * dt);
     out.push({
       t, mult: m.mult, success: a.success, latency: a.latency, p95: a.p95, hitScale: m.hitScale ?? 1,
       instances: Object.fromEntries(scalers.map((n) => [n.id, a.instances[n.id]])),
+      backlog: { ...backlog },
       faulty: !!(m.dead?.length || (m.lose && Object.keys(m.lose).length) || m.cronBurst),
     });
   }
@@ -142,6 +157,9 @@ export interface TimelineSummary {
   peakMult: number;
   /** instances each autoscaled component reached at most */
   maxInstances: Record<string, number>;
+  /** C19: the biggest backlog in any Queue (messages), and the seconds from its peak until it is empty (null = not empty by the end) */
+  maxBacklog: number;
+  drainSec: number | null;
 }
 
 export function summarizeTimeline(points: Point[], threshold = 0.95): TimelineSummary {
@@ -155,7 +173,12 @@ export function summarizeTimeline(points: Point[], threshold = 0.95): TimelineSu
     peak = Math.max(peak, p.mult);
     for (const [id, v] of Object.entries(p.instances)) maxI[id] = Math.max(maxI[id] || 0, v);
   }
-  return { minSuccess: minS, minAt, secondsBelow: below, threshold, worstP95: p95, peakMult: peak, maxInstances: maxI };
+  const tot = (p: Point) => Object.values(p.backlog).reduce((x, v) => x + v, 0);
+  let maxB = 0, at = 0;
+  points.forEach((p, i) => { if (tot(p) > maxB) { maxB = tot(p); at = i; } });
+  let drain: number | null = null;
+  if (maxB >= 1) { for (let i = at; i < points.length; i++) if (tot(points[i]) < 1) { drain = points[i].t - points[at].t; break; } } else drain = 0;
+  return { minSuccess: minS, minAt, secondsBelow: below, threshold, worstP95: p95, peakMult: peak, maxInstances: maxI, maxBacklog: maxB, drainSec: drain };
 }
 
 /** 45 ثانية، 3 دقايق، 6 ساعات: a duration the way a person says it. */
@@ -177,4 +200,11 @@ export function describeTimeline(s: TimelineSummary, id: ProfileId): string {
   const pct = Math.round(s.minSuccess * 100);
   if (s.minSuccess >= s.threshold) return 'استحمل كل الوقت: أقل نجاح ' + pct + '%.';
   return 'أقل نجاح ' + pct + '% عند ' + (id === 'day' ? 'الساعة ' : '') + at + '، وفضل تحت ' + Math.round(s.threshold * 100) + '% لمدة ' + fmtSeconds(s.secondsBelow) + '.';
+}
+
+/** The backlog in one sentence, or '' when no Queue ever fell behind: «أكبر backlog 4,200 رسالة، واتفضى بعد دقيقتين». */
+export function describeBacklog(s: TimelineSummary): string {
+  if (s.maxBacklog < 1) return '';
+  const n = Math.round(s.maxBacklog).toLocaleString('en-US');
+  return 'أكبر backlog ' + n + ' رسالة، ' + (s.drainSec == null ? 'ولسه ماتفضاش في آخر التجربة.' : 'واتفضى بعد ' + fmtSeconds(s.drainSec) + '.');
 }

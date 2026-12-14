@@ -199,6 +199,8 @@ export interface Analysis {
   util: Record<string, number>;
   /** C16: how many instances of each node run in this analysis (autoscaled ones: what the load asks for). */
   instances: Record<string, number>;
+  /** C19: for each Queue: messages/sec arriving, messages/sec its Workers can take (those that are up), and who they are. In > drain means a backlog that grows. */
+  queues: Record<string, { in: number; drain: number; workers: string[] }>;
   /** C17: how many times each component with retries tries a call, on average (1 = no retries needed; more = a retry storm builds). */
   attempts: Record<string, number>;
   /** C17: requests/sec a Rate Limiter turned away, and how much of the time a Circuit Breaker is open (0..1). */

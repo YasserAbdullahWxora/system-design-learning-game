@@ -118,4 +118,15 @@ test.describe('Real system', () => {
     await page.getByTestId('cfg-cachemode').selectOption('aside');
     expect((await pg.savedBoard()).nodes.find((n: { type: string }) => n.type === 'cache').cacheMode).toBeUndefined();
   });
+
+  test('C19: a Queue says what comes in and what its Workers take, how many Workers it needs, and the backlog on a spike', async ({ pg, page }) => {
+    await pg.open();
+    await pg.loadUseCase('video');
+    await pg.live.click();
+    const row = page.getByTestId('pg-queue-row');
+    await expect(row.first()).toBeVisible();
+    await expect(page.getByTestId('pg-queue-need').first()).toContainText('Worker');
+    await page.locator('[data-testid="pg-timeline-profile"][data-id="spike"]').click();
+    await expect(page.getByTestId('pg-timeline-sum')).toBeVisible();
+  });
 });

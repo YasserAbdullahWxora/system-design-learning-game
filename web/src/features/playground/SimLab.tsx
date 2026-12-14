@@ -4,7 +4,7 @@
  */
 import { registry } from '@/features/board/registry'
 import { useMemo, useState } from 'react'
-import { FAULT_LABEL, PROFILES, availableFaults, faultKey, runExperiment, SURGE_MULT, type Fault, describeTimeline, profileMoment, profileOf, runTimeline, summarizeTimeline, type Evaluation, type Graph, type Point, type ProfileId } from '@/core'
+import { workersNeeded, FAULT_LABEL, describeBacklog, PROFILES, availableFaults, faultKey, runExperiment, SURGE_MULT, type Fault, describeTimeline, profileMoment, profileOf, runTimeline, summarizeTimeline, type Evaluation, type Graph, type Point, type ProfileId } from '@/core'
 
 const label = (G: Graph, id: string) => {
   const n = G.nodes.find((x) => x.id === id)
@@ -115,6 +115,7 @@ export function TimelineBlock({ G, peak }: { G: Graph; peak: number }) {
         <>
           <TimelineChart pts={pts} testid="pg-timeline-chart" />
           <span data-testid="pg-timeline-sum" dir="auto">{describeTimeline(sum, id)}</span>
+          {describeBacklog(sum) && <span className="lab-note" data-testid="pg-timeline-backlog" dir="auto">{describeBacklog(sum)}</span>}
           {Object.entries(sum.maxInstances).map(([nid, v]) => (
             <span key={nid} className="lab-note" dir="auto">{label(G, nid)}: وصل لحد <bdi className="latin">{v}</bdi> نسخة</span>
           ))}
@@ -156,6 +157,38 @@ export function FaultsBlock({ G }: { G: Graph }) {
           {!exp.unhurt && <span className="lab-note">أسوأ لحظة: <bdi className="latin">{Math.round(exp.worst * 100)}%</bdi> · قبل الفشل: <bdi className="latin">{Math.round(exp.baseline * 100)}%</bdi></span>}
         </>
       )}
+    </section>
+  )
+}
+
+/** C19: each Queue: what comes in, what its Workers take, and how many Workers it needs (also to work a backlog off). */
+export function QueuesBlock({ G, m }: { G: Graph; m: Evaluation }) {
+  const rows = Object.entries(m.peak.queues).filter(([, q]) => q.workers.length > 0 || q.in > 0)
+  if (!rows.length) return null
+  return (
+    <section className="run-cmp" data-testid="pg-queues">
+      <h5><span>الـ Queue والـ Workers</span></h5>
+      {rows.map(([qid, q]) => {
+        const w = G.nodes.find((n) => n.id === q.workers[0])
+        const per = w ? (w.capacity && w.capacity > 0 ? w.capacity : registry.comp[w.type]?.cap ?? 0) : 0
+        const have = q.workers.reduce((x, id) => x + (m.peak.instances[id] ?? 1), 0)
+        const need = per > 0 ? workersNeeded(q.in, per, 0, 60, 0.8) : 0
+        const behind = q.in > q.drain * 1.001
+        return (
+          <div key={qid} className="lab-row" data-testid="pg-queue-row" data-id={qid}>
+            <b dir="auto">{label(G, qid)}</b>
+            <span>
+              بيوصل <bdi className="latin">{Math.round(q.in)}/s</bdi> والـ Workers بيخلّصوا <bdi className="latin">{Math.round(q.drain)}/s</bdi>
+              {behind ? <> · <span className="bad">الـ backlog بيكبر <bdi className="latin">{Math.round(q.in - q.drain)}</bdi> رسالة كل ثانية</span></> : null}
+            </span>
+            {need > 0 && (
+              <span className={'lab-note' + (have < need ? ' bad' : '')} data-testid="pg-queue-need">
+                محتاج حوالي <bdi className="latin">{need}</bdi> Worker علشان يلحق وقت الذروة (عندك <bdi className="latin">{have}</bdi>)
+              </span>
+            )}
+          </div>
+        )
+      })}
     </section>
   )
 }

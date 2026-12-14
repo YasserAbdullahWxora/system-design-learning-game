@@ -13,7 +13,7 @@ export type { KindId, Brief, NewTemplate, PatternId, SizeId, Template, TemplateF
 export { compareWithSim, neededInstances, passesPeak, planBuild, type BuildPlan, type BuildStep, type CompareRow, type PeakSummary, type Reason } from './estimatePlan.ts';
 export { DB_LIMIT_BYTES, DEFAULT_ESTIMATE, ESTIMATE_PRESETS, SECONDS_PER_DAY, estimate, readEstimate, fmtBits, fmtBytes, fmtCount, type Estimate, type EstimateInput, type EstimateMath, type SizingRow } from './estimate.ts';
 export { DEFAULT_REQUIREMENTS, USECASE_REQUIREMENTS, checkRequirements, requirementLabel, requirementsFor, type Requirement, type RequirementResult } from './requirements.ts';
-export { CRON_BURST, CRON_RPS, EXT_LAT, HIT, SEARCH_SHARE, TYPES, analyze, chaosVictim, findSpofs, evaluate, WRITE_BEHIND_SHARE, BREAKER_AT, BREAKER_PROBE, attemptsFor, autoOf, limitOf, retriesOf, timeoutOf, fullRun, instancesOf, loseOne, practiceCtx, queueFactor, simGraph, tail } from './engine.ts';
+export { CRON_BURST, CRON_RPS, EXT_LAT, HIT, SEARCH_SHARE, TYPES, analyze, chaosVictim, findSpofs, evaluate, WRITE_BEHIND_SHARE, workersNeeded, BREAKER_AT, BREAKER_PROBE, attemptsFor, autoOf, limitOf, retriesOf, timeoutOf, fullRun, instancesOf, loseOne, practiceCtx, queueFactor, simGraph, tail } from './engine.ts';
 export { downtimeMinutes, fmtDowntime } from './downtime.ts';
 export { BREAK_CAP, BREAK_SUCCESS, breakingPoint, fmtFactor } from './breaking.ts';
 export type { Breaking } from './breaking.ts';
@@ -41,7 +41,7 @@ export type { SharedBoard } from './share.ts';
 export { designDoc } from './designDoc.ts';
 export type { DesignDocInput, DocRow, DocSection, SimSummary } from './designDoc.ts';
 export * from './diagramImport.ts';
-export { PROFILES, describeTimeline, fmtClock, fmtSeconds, profileMoment, profileOf, runTimeline, summarizeTimeline } from './timeline.ts';
+export { BACKLOG_DRAIN_SEC, PROFILES, describeBacklog, describeTimeline, fmtClock, fmtSeconds, profileMoment, profileOf, runTimeline, summarizeTimeline } from './timeline.ts';
 export type { Moment, Point, Profile, ProfileId, TimelineSummary } from './timeline.ts';
 export { EXPERIMENT, FAULT_LABEL, SURGE_MULT, applyFaults, availableFaults, faultKey, runExperiment } from './faults.ts';
 export type { Experiment, Fault, FaultKind } from './faults.ts';
