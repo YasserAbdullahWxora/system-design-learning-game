@@ -2,7 +2,9 @@
  * Back-of-the-envelope estimation: the textbook numbers, the split by kind, sizing with the engine's capacities.
  */
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ESTIMATE, ESTIMATE_PRESETS, estimate, readEstimate, fmtBits, fmtBytes, fmtCount, type EstimateInput } from '@/core';
+import { estimateCost, egressUsd, tierOf, DB_TIERS, STORAGE_USD_GB } from '../src/features/playground/pricing';
+import { registry } from '../src/features/board/registry';
+import { DB_LIMIT_BYTES, DEFAULT_ESTIMATE, ESTIMATE_PRESETS, estimate, readEstimate, fmtBits, fmtBytes, fmtCount, type EstimateInput } from '@/core';
 
 const only = (p: Partial<EstimateInput>): EstimateInput => ({
   ...DEFAULT_ESTIMATE, readsPerUser: 0, writesPerUser: 0, uploadsPerUser: 0, staticPerRead: 0, ...p,
@@ -137,6 +139,84 @@ describe('estimate ↔ simulation', () => {
       const e = readEstimate({ dau: 'many', peak: null, readKB: Infinity, extra: 1 }) as unknown as Record<string, unknown>;
       expect(e).toEqual(DEFAULT_ESTIMATE);
       expect('extra' in e).toBe(false);
+    });
+  });
+
+  describe('A3: storage over the years', () => {
+    // 12 GB a day: 12M writes × 1 KB
+    const e = estimate(only({ dau: 6_000_000, writesPerUser: 2, writeKB: 1, years: 3, replication: 3, uploadsPerUser: 0.01, uploadMB: 1 }));
+    it('12 GB a day with 3 copies is about 13 TB a year', () => {
+      expect(e.storage.dbPerDay).toBe(12e9);
+      expect(e.storage.dbPerDayCopies).toBe(36e9);
+      expect(e.storage.dbPerYear).toBe(36e9 * 365);
+      expect(e.math.dbPerYear).toBe('36 GB/day × 365 = 13.1 TB/year');
+    });
+    it('the textbook 4.3 TB: 12 GB a day × 365 is one year of one copy set', () => {
+      expect(e.storage.dbSingle / 3).toBeCloseTo(12e9 * 365, 0);
+      expect(estimate(only({ dau: 6_000_000, writesPerUser: 2, years: 1, replication: 1 })).storage.dbPerYear).toBeCloseTo(4.38e12, -10);
+    });
+    it('uploads are kept once, in Object Storage, apart from the database', () => {
+      expect(e.storage.filesPerYear).toBe(60_000 * 1e6 * 365);
+      expect(e.storage.filesTotal).toBe(60_000 * 1e6 * 365 * 3);
+      expect(e.storage.dbTotal + e.storage.filesTotal).toBeCloseTo(e.storage.total, 0);
+    });
+    it('lists the end of every year', () => {
+      expect(e.storage.byYear.map((y) => y.year)).toEqual([1, 2, 3]);
+      expect(e.storage.byYear[2].db).toBeCloseTo(e.storage.dbTotal, 0);
+    });
+    it('warns when ONE database (one copy, not the replicas) passes ~2 TB', () => {
+      expect(e.storage.dbSingle).toBeGreaterThan(DB_LIMIT_BYTES); // 3 years × 4.4 TB
+      expect(e.storage.dbOverLimit).toBe(true);
+      expect(e.storage.dbLimitYear).toBe(1);
+      expect(e.math.dbLimit).toBe('2 TB ÷ (4.4 TB/year) = 0.5 years');
+    });
+    it('does not warn for a small system, and says nothing when nothing is written', () => {
+      const s = estimate(only({ dau: 10_000, writesPerUser: 1, years: 5 }));
+      expect(s.storage.dbOverLimit).toBe(false);
+      expect(s.storage.dbLimitYear).toBeGreaterThan(5);
+      const none = estimate(only({ dau: 1000, readsPerUser: 3 }));
+      expect(none.storage.dbLimitYear).toBeNull();
+      expect(none.math.dbLimit).toBe('');
+    });
+    it('3 replicas do not trigger the warning by themselves', () => {
+      const r = estimate(only({ dau: 1_000_000, writesPerUser: 1, writeKB: 1, years: 1, replication: 5 })); // 1 GB/day, 365 GB per copy
+      expect(r.storage.dbOverLimit).toBe(false);
+    });
+  });
+
+  describe('A4: monthly cost, count × price, in tiers', () => {
+    const cost = (p: Partial<EstimateInput>) => estimateCost(estimate(only(p), registry.comp), registry.comp);
+    const row = (c: ReturnType<typeof cost>, t: string) => c.rows.find((r) => r.type === t)!;
+    it('multiplies how many are needed by the price of one', () => {
+      const c = cost({ dau: 86_400 * 50, readsPerUser: 1, peak: 2 }); // 100 reads/s → 2 App Servers
+      expect(row(c, 'app').count).toBe(2);
+      expect(row(c, 'app').total).toBe(140);
+      expect(row(c, 'app').calc).toBe('2 × $70 = $140');
+      expect(c.total).toBeCloseTo(c.rows.reduce((s, r) => s + r.total, 0) + 1, 5);
+    });
+    it('picks a bigger (pricier) Database for more data', () => {
+      expect(tierOf(DB_TIERS, 100e9).mult).toBe(1);
+      expect(tierOf(DB_TIERS, 800e9).mult).toBe(3);
+      expect(tierOf(DB_TIERS, 5e12).mult).toBe(12);
+    });
+    it('twice the users costs more than twice (the Database tier steps up)', () => {
+      const a = cost({ dau: 1_000_000, writesPerUser: 1, writeKB: 1, readsPerUser: 10 }); // 365 GB: small
+      const b = cost({ dau: 2_000_000, writesPerUser: 1, writeKB: 1, readsPerUser: 10 }); // 730 GB: medium
+      expect(row(a, 'db').unit).toBe(130);
+      expect(row(b, 'db').unit).toBe(390);
+      expect(b.total).toBeGreaterThan(2 * a.total);
+    });
+    it('charges Object Storage by GB and egress progressively', () => {
+      const c = cost({ dau: 100_000, uploadsPerUser: 1, uploadMB: 10 }); // 1 TB of uploads a day → 365 TB
+      expect(row(c, 'storage').total).toBeCloseTo(365_000 * STORAGE_USD_GB, 1);
+      expect(egressUsd(10_000)).toBeCloseTo(900, 5);
+      expect(egressUsd(20_000)).toBeCloseTo(900 + 10_000 * 0.085, 5);
+      expect(egressUsd(20_000) / 20_000).toBeLessThan(egressUsd(10_000) / 10_000);
+    });
+    it('costs only the domain when nobody uses it', () => {
+      const c = cost({ dau: 0 });
+      expect(c.rows).toEqual([]);
+      expect(c.total).toBe(1);
     });
   });
 });

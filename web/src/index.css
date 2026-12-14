@@ -381,3 +381,10 @@
 .nbar .nb-del:hover { background: hsl(var(--destructive) / .1); }
 .nbar .nb-info { padding: .15rem .3rem; }
 .nbar .nb-info.on { background: hsl(var(--primary) / .12); color: hsl(var(--primary)); }
+
+/* A3 / A4: storage by year, and the monthly bill */
+.est-years { width: 100%; margin-top: .5rem; border-collapse: collapse; font-size: .72rem; text-align: left; }
+.est-years th, .est-years td { padding: .2rem .35rem; border-bottom: 1px solid hsl(var(--foreground) / .08); }
+.est-years th { font-weight: 700; color: hsl(var(--muted-foreground)); }
+.est-total { margin: .5rem 0 .2rem; font-size: .84rem; font-weight: 800; }
+.est-total b { font-size: 1.15rem; }

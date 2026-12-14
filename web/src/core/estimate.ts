@@ -16,6 +16,8 @@ import { HIT } from './engine.ts';
 import type { ComponentCatalog, Traffic } from './types.ts';
 
 export const SECONDS_PER_DAY = 86_400;
+/** One database that holds more than this (~2 TB) gets slow to back up, restore and index: time to split it. */
+export const DB_LIMIT_BYTES = 2e12;
 
 export interface EstimateInput {
   /** daily active users */
@@ -105,6 +107,15 @@ export interface EstimateMath {
   filesPerDay: string;
   storageTotal: string;
   cacheBytes: string;
+  /** A3: the day's database writes with all the copies (the "12 GB a day with 3 copies") */
+  dbPerDayCopies: string;
+  /** A3: a year of that, database and uploads each */
+  dbPerYear: string;
+  filesPerYear: string;
+  /** A3: what ONE database holds at the end (one copy of the records, no replicas) */
+  dbSingle: string;
+  /** A3: when one database reaches the ~2 TB line (empty when it never does) */
+  dbLimit: string;
   bwOut: string;
   bwIn: string;
 }
@@ -125,6 +136,22 @@ export interface Estimate {
     filesPerDay: number;
     /** everything kept for `years`, with `replication` copies of the database, bytes */
     total: number;
+    /** database records a day with all `replication` copies, bytes */
+    dbPerDayCopies: number;
+    /** a year of the database (with copies) and a year of uploads, bytes: uploads live in Object Storage, kept once */
+    dbPerYear: number;
+    filesPerYear: number;
+    /** the Database part of `total` (with copies) and the Object Storage part, bytes */
+    dbTotal: number;
+    filesTotal: number;
+    /** what one Database holds at the end: one copy of the records, bytes */
+    dbSingle: number;
+    /** end of each year: the Database (with copies), Object Storage, and one Database alone, bytes */
+    byYear: { year: number; db: number; files: number; single: number }[];
+    /** one Database passes ~2 TB within `years` */
+    dbOverLimit: boolean;
+    /** the year one Database reaches ~2 TB (null when it never does at this rate) */
+    dbLimitYear: number | null;
   };
   /** at the peak, bits per second */
   bandwidth: { out: number; in: number };
@@ -204,6 +231,19 @@ export function estimate(raw: EstimateInput, comp: ComponentCatalog = ALL_COMP):
   });
 
   const storageTotal = days * (dbPerDay * i.replication + filesPerDay);
+  // A3: storage over the years. Uploads sit in Object Storage once (the service keeps its own copies); the database
+  // holds `replication` copies, and one Database server holds just one of them, so it is the one that hits ~2 TB.
+  const dbPerDayCopies = dbPerDay * i.replication;
+  const dbPerYear = dbPerDayCopies * 365;
+  const filesPerYear = filesPerDay * 365;
+  const dbSingle = dbPerDay * days;
+  const dbSingleYear = dbPerDay * 365;
+  const dbLimitYear = dbSingleYear > 0 ? Math.ceil(DB_LIMIT_BYTES / dbSingleYear) : null;
+  const dbOverLimit = dbSingle > DB_LIMIT_BYTES;
+  const byYear = Array.from({ length: Math.min(10, Math.ceil(i.years)) }, (_, k) => {
+    const y = k + 1;
+    return { year: y, db: dbPerYear * y, files: filesPerYear * y, single: dbSingleYear * y };
+  });
   const bwOut = (pk('read') * i.readKB * KB + pk('static') * i.staticKB * KB) * 8;
   const bwIn = (pk('write') * i.writeKB * KB + pk('upload') * i.uploadMB * MB) * 8;
   const cacheBytes = perDay.read * i.readKB * KB * 0.2;
@@ -223,6 +263,11 @@ export function estimate(raw: EstimateInput, comp: ComponentCatalog = ALL_COMP):
     filesPerDay: fmtCount(perDay.upload) + ' uploads/day × ' + num(i.uploadMB) + ' MB = ' + fmtBytes(filesPerDay),
     storageTotal: num(days) + ' days × (' + fmtBytes(dbPerDay) + ' × ' + num(i.replication) + ' copies + ' + fmtBytes(filesPerDay) + ') = ' + fmtBytes(storageTotal),
     cacheBytes: fmtCount(perDay.read) + ' reads/day × ' + num(i.readKB) + ' KB × 20% = ' + fmtBytes(cacheBytes),
+    dbPerDayCopies: fmtBytes(dbPerDay) + '/day × ' + num(i.replication) + ' copies = ' + fmtBytes(dbPerDayCopies) + '/day',
+    dbPerYear: fmtBytes(dbPerDayCopies) + '/day × 365 = ' + fmtBytes(dbPerYear) + '/year',
+    filesPerYear: fmtBytes(filesPerDay) + '/day × 365 = ' + fmtBytes(filesPerYear) + '/year',
+    dbSingle: fmtBytes(dbPerDay) + '/day × ' + num(days) + ' days = ' + fmtBytes(dbSingle),
+    dbLimit: dbLimitYear ? fmtBytes(DB_LIMIT_BYTES) + ' ÷ (' + fmtBytes(dbSingleYear) + '/year) = ' + num(+(DB_LIMIT_BYTES / dbSingleYear).toFixed(1)) + ' years' : '',
     bwOut: '(' + fmtCount(pk('read')) + ' reads/s × ' + num(i.readKB) + ' KB + ' + fmtCount(pk('static')) + ' files/s × ' + num(i.staticKB) + ' KB) × 8 bits = ' + fmtBits(bwOut),
     bwIn: '(' + fmtCount(pk('write')) + ' writes/s × ' + num(i.writeKB) + ' KB + ' + fmtCount(pk('upload')) + ' uploads/s × ' + num(i.uploadMB) + ' MB) × 8 bits = ' + fmtBits(bwIn),
   };
@@ -234,7 +279,10 @@ export function estimate(raw: EstimateInput, comp: ComponentCatalog = ALL_COMP):
     avgTotal,
     peakTotal: avgTotal * i.peak,
     readWrite,
-    storage: { dbPerDay, filesPerDay, total: storageTotal },
+    storage: {
+      dbPerDay, filesPerDay, total: storageTotal, dbPerDayCopies, dbPerYear, filesPerYear,
+      dbTotal: days * dbPerDayCopies, filesTotal: days * filesPerDay, dbSingle, byYear, dbOverLimit, dbLimitYear,
+    },
     bandwidth: { out: bwOut, in: bwIn },
     cacheBytes,
     sizing: rows,
