@@ -73,11 +73,22 @@ export interface GraphNode {
   h?: number;
   /** «رسم بس» (R4): drawn on the board, left out of the simulation (see simGraph in engine.ts). */
   visualOnly?: boolean;
+  /** C3: how many copies of this component run side by side (missing = 1). Capacity and cost multiply by it. */
+  instances?: number;
+  /** C3: units/sec ONE instance handles, instead of the catalog's `cap` (missing = the catalog's). */
+  capacity?: number;
+  /** C3: share of requests a CDN / Cache answers itself, 0..1, instead of HIT (missing = the default). */
+  hitRate?: number;
 }
+
+/** C2: what an arrow carries. `all` (the default) = every kind of request; `async` = only work handed on in the background. */
+export type EdgeTraffic = 'all' | 'read' | 'write' | 'upload' | 'async';
 
 export interface GraphEdge {
   from: string;
   to: string;
+  /** C2: what the arrow carries (missing = all). */
+  carries?: EdgeTraffic;
 }
 
 export type TrafficType = 'static' | 'read' | 'write' | 'upload';
@@ -99,6 +110,8 @@ export interface AnalyzeOptions {
   mult?: number;
   /** The Scheduler runs its whole batch now («شغّل الـ cron دلوقتي»), not its usual trickle. */
   cronBurst?: boolean;
+  /** C3: node id → how many of its instances are down (the rest keep serving, with less capacity). */
+  lose?: Record<string, number>;
 }
 
 /** A node as the engine sees it: `type` is the behavior (custom → base), `kind` is the real catalog type. */
@@ -127,6 +140,8 @@ export interface TraversalStats {
   total: number;
   okMass: number;
   latMass: number;
+  /** C4: [path time by queueing (ms), requests] for every finished path: the p95 is read off it. */
+  paths: [number, number][];
   typeTot: Traffic;
   typeOk: Traffic;
   fails: Record<string, number>;
@@ -140,6 +155,8 @@ export interface TraversalStats {
 export interface Analysis {
   success: number;
   latency: number;
+  /** C4: the slow tail (95% of the successful requests are faster), by queueing: each hop's time ÷ (1 − utilization). */
+  p95: number;
   util: Record<string, number>;
   units: Record<string, number>;
   load: Record<string, Traffic>;
@@ -153,7 +170,7 @@ export interface Analysis {
   stats: TraversalStats;
   traffic: Traffic;
   /** Per-node routing decision, used by the visual simulation sampler. */
-  resolve: (n: { id: string; type?: ComponentType }, type: TrafficType, parent?: string | null) => FlowAction[];
+  resolve: (n: { id: string; type?: ComponentType }, type: TrafficType, parent?: string | null, isAsync?: boolean) => FlowAction[];
   dead: Set<string>;
   /** Jobs per second each Scheduler sends in this analysis (background work, not users). Only with a Scheduler. */
   cronRate?: number;

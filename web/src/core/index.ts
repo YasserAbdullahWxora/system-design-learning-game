@@ -7,7 +7,7 @@ export { LEVELS } from './levels.ts';
 export { USECASES } from './usecases.ts';
 export { DEFAULT_ESTIMATE, ESTIMATE_PRESETS, SECONDS_PER_DAY, estimate, readEstimate, fmtBits, fmtBytes, fmtCount, type Estimate, type EstimateInput, type EstimateMath, type SizingRow } from './estimate.ts';
 export { DEFAULT_REQUIREMENTS, USECASE_REQUIREMENTS, checkRequirements, requirementLabel, requirementsFor, type Requirement, type RequirementResult } from './requirements.ts';
-export { CRON_BURST, CRON_RPS, EXT_LAT, HIT, SEARCH_SHARE, TYPES, analyze, chaosVictim, findSpofs, evaluate, fullRun, practiceCtx, simGraph } from './engine.ts';
+export { CRON_BURST, CRON_RPS, EXT_LAT, HIT, SEARCH_SHARE, TYPES, analyze, chaosVictim, findSpofs, evaluate, fullRun, instancesOf, loseOne, practiceCtx, queueFactor, simGraph, tail } from './engine.ts';
 export { NODE_SIZE, ownership } from './frames.ts';
 export type { FrameBox, Ownership } from './frames.ts';
 export type { PracticeCtx } from './engine.ts';

@@ -21,7 +21,7 @@
 import { ALL_COMP } from './data.ts';
 import type {
   Analysis, AnalyzeOptions, ComponentCatalog, ComponentType, Concern, EvalLevel, Evaluation, FlowAction, FullRun,
-  Graph, GraphNode, RunLevel, SimNode, Traffic, TrafficType, TraversalStats, Warning,
+  EdgeTraffic, Graph, GraphNode, RunLevel, SimNode, Traffic, TrafficType, TraversalStats, Warning,
 } from './types.ts';
 
 export const TYPES: TrafficType[] = ['static', 'read', 'write', 'upload'];
@@ -50,6 +50,38 @@ export function simGraph<G extends Graph>(G: G): G {
   const nodes = G.nodes.filter((n) => !n.visualOnly);
   const ids = new Set(nodes.map((n) => n.id));
   return { ...G, nodes, edges: G.edges.filter((e) => ids.has(e.from) && ids.has(e.to)) };
+}
+/** C3: how many copies of a component run (a whole number ≥ 1; a missing or bad value is 1). */
+export const instancesOf = (n: { instances?: number }): number => {
+  const v = n.instances;
+  return typeof v === 'number' && Number.isFinite(v) && v >= 1 ? Math.min(1000, Math.floor(v)) : 1;
+};
+/** C3: how much of the requests a CDN / Cache answers itself: the node's own hit rate, else the default. */
+const hitOf = (n: { hitRate?: number }, def: number): number =>
+  typeof n.hitRate === 'number' && Number.isFinite(n.hitRate) && n.hitRate >= 0 && n.hitRate <= 1 ? n.hitRate : def;
+/** C3: units/sec of the whole component: one instance's capacity (its own, else the catalog's) × the instances still up. */
+const capOf = (n: SimNode, comp: ComponentCatalog, lost = 0): number => {
+  const per = typeof n.capacity === 'number' && Number.isFinite(n.capacity) && n.capacity > 0 ? n.capacity : comp[n.kind].cap;
+  return per * Math.max(0, instancesOf(n) - lost);
+};
+/** What a node falling would cost: with several instances one of them goes, alone it is the whole component. */
+export function loseOne(G: Graph, id: string): AnalyzeOptions {
+  const n = G.nodes.find((x) => x.id === id);
+  return n && instancesOf(n) > 1 ? { lose: { [id]: 1 } } : { dead: new Set([id]) };
+}
+/** C2: may an arrow carry this kind of request? `async` ones only carry background work (and the hand-off to a queue / topic). */
+const carries = (c: EdgeTraffic | undefined, type: TrafficType, background: boolean): boolean =>
+  !c || c === 'all' || (c === 'async' ? background : c === type);
+
+/**
+ * C4: how many times slower a hop gets at utilization ρ (queueing: time ÷ (1 − ρ)). Soft near the top: from 90% the
+ * curve flattens before it reaches its ceiling, so an overloaded node is slow, not infinite.
+ */
+export function queueFactor(rho: number): number {
+  if (!(rho > 0)) return 1;
+  let r = Math.min(rho, 0.99);
+  if (rho > 0.9) { const t = Math.min(1, (rho - 0.9) / 0.1); r = 0.9 + 0.09 * t * t * (3 - 2 * t); }
+  return 1 / (1 - r);
 }
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const zeroTraffic = (): Traffic => ({ static: 0, read: 0, write: 0, upload: 0 });
@@ -91,22 +123,33 @@ const pen = (u: number) => (u <= 0.6 ? 1 : Math.min(12, 1 + (u - 0.6) * 6));
 export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentCatalog = ALL_COMP): Analysis {
   G = simGraph(G);
   opts = opts || {};
-  const dead = opts.dead || new Set<string>();
   const mult = opts.mult || 1;
   // custom components behave like their `base` type but keep their own capacity (kind = real type)
   const nodes: SimNode[] = G.nodes.map((n) => {
     const c = comp[n.type];
     return c && c.base ? Object.assign({}, n, { kind: n.type, type: c.base }) : Object.assign({ kind: n.type }, n);
   });
+  // C3: a node with every instance down is down
+  const lose = opts.lose || {};
+  const dead = new Set(opts.dead || []);
+  nodes.forEach((n) => { if (lose[n.id] > 0 && lose[n.id] >= instancesOf(n)) dead.add(n.id); });
   const byId: Record<string, SimNode> = {};
   const outs: Record<string, string[]> = {};
   const ins: Record<string, string[]> = {};
   nodes.forEach((n) => { byId[n.id] = n; outs[n.id] = []; ins[n.id] = []; });
+  const lane: Record<string, EdgeTraffic | undefined> = {};
   G.edges.forEach((e) => {
-    if (byId[e.from] && byId[e.to] && e.from !== e.to && !outs[e.from].includes(e.to)) { outs[e.from].push(e.to); ins[e.to].push(e.from); }
+    if (byId[e.from] && byId[e.to] && e.from !== e.to && !outs[e.from].includes(e.to)) {
+      outs[e.from].push(e.to); ins[e.to].push(e.from);
+      if (e.carries && e.carries !== 'all') lane[e.from + '>' + e.to] = e.carries;
+    }
   });
+  /** May the arrow a → b carry this request? (a hand-off to a queue / topic is where background work starts) */
+  const allowed = (a: string, b: string, type: TrafficType, background: boolean) =>
+    carries(lane[a + '>' + b], type, background || byId[b].type === 'queue' || byId[b].type === 'topic');
   const cronRate = opts.cronBurst ? CRON_BURST : CRON_RPS;
-  const outsOfType = (n: SimNode, types: string[]) => outs[n.id].filter((id) => types.includes(byId[id].type));
+  const outsOfType = (n: SimNode, types: string[], type: TrafficType, background: boolean) =>
+    outs[n.id].filter((id) => types.includes(byId[id].type) && allowed(n.id, id, type, background));
   /** A Search Index has something filling it in the background. */
   const fed = (n: SimNode) => ins[n.id].some((id) => FEEDS_SEARCH.has(byId[id].type));
   const traffic = {} as Traffic;
@@ -114,11 +157,13 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
   const clients = nodes.filter((n) => n.type === 'client');
   const hasOut = (n: SimNode, type: ComponentType) => outs[n.id].some((id) => byId[id].type === type);
 
-  function pick(n: SimNode, groups: string[][]): string[] {
+  /** `cx`: what is being routed (the kind of request, and whether it is background work), so an arrow can refuse it (C2). */
+  type Cx = { type: TrafficType; bg: boolean };
+  function pickOf(n: SimNode, groups: string[][], cx: Cx): string[] {
     const aware = !!AWARE[n.type];
     let fallback: string[] | null = null;
     for (const grp of groups) {
-      const ids = outs[n.id].filter((id) => grp.includes(byId[id].type));
+      const ids = outs[n.id].filter((id) => grp.includes(byId[id].type) && allowed(n.id, id, cx.type, cx.bg));
       if (!ids.length) continue;
       if (!aware) return ids;
       const alive = ids.filter((id) => !dead.has(id));
@@ -127,21 +172,25 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
     }
     return fallback || [];
   }
-  const fwd = (n: SimNode, groups: string[][], f: number): FlowAction[] | null => {
-    const ids = pick(n, groups);
+  const fwdOf = (n: SimNode, groups: string[][], f: number, cx: Cx): FlowAction[] | null => {
+    const ids = pickOf(n, groups, cx);
     return ids.length ? ids.map((id) => ({ f: f / ids.length, act: 'fwd' as const, to: id })) : null;
   };
   const FAIL = (why: string, f?: number | null): FlowAction[] => [{ f: f == null ? 1 : f, act: 'fail', why }];
 
-  function resolve(node: { id: string; type?: ComponentType }, type: TrafficType, parent?: string | null): FlowAction[] {
+  function resolve(node: { id: string; type?: ComponentType }, type: TrafficType, parent?: string | null, isAsync = false): FlowAction[] {
     const n = (byId[node.id] || node) as SimNode;
+    const cx: Cx = { type, bg: isAsync || n.type === 'queue' || n.type === 'topic' };
+    const fwd = (nn: SimNode, groups: string[][], f: number) => fwdOf(nn, groups, f, cx);
+    const pick = (nn: SimNode, groups: string[][]) => pickOf(nn, groups, cx);
     switch (n.type) {
       case 'client':
         return fwd(n, type === 'static' ? STATIC_ENTRY : ENTRY, 1) || FAIL('no-path');
       case 'cdn':
         if (type === 'static') {
-          const miss = fwd(n, [['lb', 'app', 'gateway', 'frontend'], ['storage']], 1 - HIT.cdn);
-          return ([{ f: HIT.cdn, act: 'finish', hit: 'cdn' }] as FlowAction[]).concat(miss || [{ f: 1 - HIT.cdn, act: 'finish', origin: true }]);
+          const hit = hitOf(n, HIT.cdn);
+          const miss = fwd(n, [['lb', 'app', 'gateway', 'frontend'], ['storage']], 1 - hit);
+          return ([{ f: hit, act: 'finish', hit: 'cdn' }] as FlowAction[]).concat(miss || [{ f: 1 - hit, act: 'finish', origin: true }]);
         }
         return fwd(n, [['lb', 'app', 'gateway', 'frontend'], ['storage']], 1) || FAIL('cdn-dead-end');
       case 'lb':
@@ -165,9 +214,10 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
         return fwd(n, [['queue', 'topic'], ['storage'], ['db']], 1) || FAIL('no-store');
       case 'cache': {
         if (type !== 'read') return FAIL('cache-write');
-        const miss = fwd(n, [['replica', 'db']], 1 - HIT.cache) ||
-          (parent && byId[parent] ? fwd(byId[parent], [['replica', 'db']], 1 - HIT.cache) : null);
-        return ([{ f: HIT.cache, act: 'finish', hit: 'cache' }] as FlowAction[]).concat(miss || FAIL('cache-miss-dead-end', 1 - HIT.cache));
+        const hit = hitOf(n, HIT.cache);
+        const miss = fwd(n, [['replica', 'db']], 1 - hit) ||
+          (parent && byId[parent] ? fwd(byId[parent], [['replica', 'db']], 1 - hit) : null);
+        return ([{ f: hit, act: 'finish', hit: 'cache' }] as FlowAction[]).concat(miss || FAIL('cache-miss-dead-end', 1 - hit));
       }
       case 'db': return [{ f: 1, act: 'finish' }];
       case 'replica': return type === 'upload' ? FAIL('replica-upload') : [{ f: 1, act: 'finish' }];
@@ -180,7 +230,7 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
       case 'worker':
         return fwd(n, [['storage'], ['db']], 1) || [{ f: 1, act: 'finish' }];
       case 'topic': {
-        const subs = outs[n.id].filter((id) => byId[id].type !== 'client' && !dead.has(id));
+        const subs = outs[n.id].filter((id) => byId[id].type !== 'client' && !dead.has(id) && allowed(n.id, id, type, true));
         if (!subs.length) return FAIL('topic-no-sub');
         return [{ f: 1, act: 'finish', async: subs, asyncType: type, fanout: true }];
       }
@@ -198,12 +248,12 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
   /** penUtil: utilization from the previous pass, used for the latency penalty (legacy: nsurv.__util). */
   function traverse(nsurv: Record<string, number>, penUtil: Record<string, number> | null): TraversalStats {
     const out: TraversalStats = {
-      units: {}, load: {}, total: 0, okMass: 0, latMass: 0, typeTot: zeroTraffic(), typeOk: zeroTraffic(),
+      units: {}, load: {}, total: 0, okMass: 0, latMass: 0, paths: [], typeTot: zeroTraffic(), typeOk: zeroTraffic(),
       fails: {}, hits: { cdn: 0, cache: 0 }, staticAtApp: 0, uploadViaQueue: 0, readOffloaded: 0, edge: {},
     };
     nodes.forEach((n) => { out.units[n.id] = 0; out.load[n.id] = zeroTraffic(); });
 
-    function visit(id: string, type: TrafficType, amt: number, surv: number, lat: number, parent: string | null, depth: number, path: Set<string>, isAsync: boolean): void {
+    function visit(id: string, type: TrafficType, amt: number, surv: number, lat: number, lat95: number, parent: string | null, depth: number, path: Set<string>, isAsync: boolean): void {
       const n = byId[id];
       if (depth > 14 || path.has(id)) { if (!isAsync) fail(type, amt, 'cycle'); return; }
       const q = hasOut(n, 'queue');
@@ -211,26 +261,28 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
       out.load[id][type] += amt * surv;
       let s = surv * nsurv[id];
       let l = lat + nodeLat(n, type, q) * (penUtil ? pen(penUtil[id] || 0) : 1);
+      let l95 = lat95 + nodeLat(n, type, q) * (penUtil ? queueFactor(penUtil[id] || 0) : 1);
       // a 3rd-party API this node waits for: every request it handles calls it, and fails when it can't answer
       if (CALLS_EXTERNAL.has(n.type) && type !== 'static') {
-        for (const x of outsOfType(n, ['thirdparty'])) {
+        for (const x of outsOfType(n, ['thirdparty'], type, isAsync)) {
           out.units[x] += amt * s;
           out.load[x][type] += amt * s;
           const lost = s * (1 - nsurv[x]);
           if (!isAsync && lost > 0) out.fails['external-down'] = (out.fails['external-down'] || 0) + amt * lost;
           s *= nsurv[x];
           l += EXT_LAT * (penUtil ? pen(penUtil[x] || 0) : 1);
+          l95 += EXT_LAT * (penUtil ? queueFactor(penUtil[x] || 0) : 1);
         }
       }
       // work handed on in the background, besides the answer: a write lands in the Database, which fills a Search
       // Index; an App publishes its writes on a Topic; a Worker indexes what it made
       const side: string[] = [];
-      if (type === 'write' && (n.type === 'db' || n.type === 'app')) side.push(...outsOfType(n, n.type === 'db' ? ['search', 'topic'] : ['topic']));
-      if (n.type === 'worker') side.push(...outsOfType(n, ['search', 'topic']));
+      if (type === 'write' && (n.type === 'db' || n.type === 'app')) side.push(...outsOfType(n, n.type === 'db' ? ['search', 'topic'] : ['topic'], 'write', true));
+      if (n.type === 'worker') side.push(...outsOfType(n, ['search', 'topic'], 'write', true));
       // (they carry the path, so App → Topic → the same App stops instead of going round)
-      side.forEach((sid) => visit(sid, 'write', amt, s, 0, id, depth + 1, new Set(path).add(id), true));
+      side.forEach((sid) => visit(sid, 'write', amt, s, 0, 0, id, depth + 1, new Set(path).add(id), true));
       path.add(id);
-      const acts = resolve(n, type, parent);
+      const acts = resolve(n, type, parent, isAsync);
       for (const a of acts) {
         const m = amt * a.f;
         if (a.act === 'fail') {
@@ -242,7 +294,9 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
             const ok = m * s;
             out.okMass += ok;
             out.typeOk[type] += ok;
-            out.latMass += ok * (l + (a.hit === 'cdn' ? 0 : (G.farMs || 0)));
+            const far = a.hit === 'cdn' ? 0 : (G.farMs || 0);
+            out.latMass += ok * (l + far);
+            if (ok > 0) out.paths.push([l95 + far, ok]);
             if (a.hit) out.hits[a.hit] += ok;
             if (type === 'static' && n.type === 'app') out.staticAtApp += ok;
             if (type === 'upload' && (n.type === 'queue' || n.type === 'topic')) out.uploadViaQueue += ok;
@@ -250,9 +304,9 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
           }
           const asyncIds = a.async;
           // a queue splits the messages among its workers; a topic gives every subscriber a full copy
-          if (asyncIds) asyncIds.forEach((wid) => visit(wid, a.asyncType || 'upload', a.fanout ? m : m / asyncIds.length, s, 0, id, depth + 1, a.fanout ? new Set(path) : new Set(), true));
+          if (asyncIds) asyncIds.forEach((wid) => visit(wid, a.asyncType || 'upload', a.fanout ? m : m / asyncIds.length, s, 0, 0, id, depth + 1, a.fanout ? new Set(path) : new Set(), true));
         } else {
-          visit(a.to, type, m, s, l, id, depth + 1, path, isAsync);
+          visit(a.to, type, m, s, l, l95, id, depth + 1, path, isAsync);
         }
       }
       path.delete(id);
@@ -264,11 +318,11 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
     }
     clients.forEach((c) => {
       TYPES.forEach((t) => {
-        if (traffic[t] > 0) visit(c.id, t, traffic[t] / clients.length, 1, 0, null, 0, new Set(), false);
+        if (traffic[t] > 0) visit(c.id, t, traffic[t] / clients.length, 1, 0, 0, null, 0, new Set(), false);
       });
     });
     // Schedulers make background work on their own: it loads what it reaches, but no user waits for it
-    nodes.forEach((c) => { if (c.type === 'cron' && !dead.has(c.id)) visit(c.id, 'write', cronRate, 1, 0, null, 0, new Set(), true); });
+    nodes.forEach((c) => { if (c.type === 'cron' && !dead.has(c.id)) visit(c.id, 'write', cronRate, 1, 0, 0, null, 0, new Set(), true); });
     return out;
   }
 
@@ -276,7 +330,7 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
     const next: Record<string, number> = {};
     nodes.forEach((n) => {
       if (dead.has(n.id)) { next[n.id] = 0; return; }
-      const u = res.units[n.id] / comp[n.kind].cap;
+      const u = res.units[n.id] / capOf(n, comp, lose[n.id] || 0);
       next[n.id] = u > 1 ? 1 / u : 1;
     });
     return next;
@@ -286,9 +340,9 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
   let res!: TraversalStats;
   for (let i = 0; i < 6; i++) { res = traverse(nsurv, null); nsurv = survOf(res); }
   const util: Record<string, number> = {};
-  nodes.forEach((n) => (util[n.id] = n.type === 'client' ? 0 : res.units[n.id] / comp[n.kind].cap));
+  nodes.forEach((n) => (util[n.id] = n.type === 'client' ? 0 : res.units[n.id] / capOf(n, comp, lose[n.id] || 0)));
   res = traverse(nsurv, util);
-  nodes.forEach((n) => (util[n.id] = n.type === 'client' ? 0 : res.units[n.id] / comp[n.kind].cap));
+  nodes.forEach((n) => (util[n.id] = n.type === 'client' ? 0 : res.units[n.id] / capOf(n, comp, lose[n.id] || 0)));
 
   let maxU = 0;
   let maxId: string | null = null;
@@ -304,6 +358,7 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
   return {
     success,
     latency: res.okMass > 0 ? res.latMass / res.okMass : 9999,
+    p95: res.okMass > 0 ? tail(res.paths, 0.95) : 9999,
     util, units: res.units, load: res.load, nsurv,
     typeSuccess: TYPES.reduce((o, t) => ((o[t] = res.typeTot[t] > 0 ? res.typeOk[t] / res.typeTot[t] : 1), o), {} as Traffic),
     maxUtil: maxU, bottleneck: maxId,
@@ -314,6 +369,15 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
     // only with a Scheduler on the board, so an analysis of the basics stays exactly the legacy one
     ...(nodes.some((n) => n.type === 'cron') ? { cronRate } : {}),
   };
+}
+
+/** The value that `q` of the requests stay under, from [value, requests] pairs. */
+export function tail(pairs: [number, number][], q: number): number {
+  const sorted = [...pairs].sort((a, b) => a[0] - b[0]);
+  const total = sorted.reduce((s, p) => s + p[1], 0);
+  let cum = 0;
+  for (const [v, m] of sorted) { cum += m; if (cum >= q * total - 1e-12) return v; }
+  return sorted.length ? sorted[sorted.length - 1][0] : 0;
 }
 
 /** Pick the busiest alive non-client node (Chaos Monkey victim). */
@@ -337,7 +401,7 @@ export function findSpofs(G: Graph, base: Analysis, comp: ComponentCatalog = ALL
   if (base.success > 0.05) {
     G.nodes.filter((n) => n.type !== 'client').forEach((n) => {
       if (base.units[n.id] <= 0) return;
-      const r = analyze(G, { dead: new Set([n.id]) }, comp);
+      const r = analyze(G, loseOne(G, n.id), comp);
       if (r.success < base.success * 0.9 - 0.005) spofIds.push(n.id);
     });
   }
@@ -355,7 +419,7 @@ export function evaluate(G: Graph, level: EvalLevel, comp: ComponentCatalog = AL
 
   const edges = G.edges.filter((e) => e.from !== e.to).length;
   const complexity = Math.min(100, Math.round(real.length * 4 + edges * 1.5));
-  const cost = real.reduce((s, n) => s + comp[n.type].cost, 0);
+  const cost = real.reduce((s, n) => s + comp[n.type].cost * instancesOf(n), 0);
   // time to build (person-days): each component has a build time, every wire costs a little, and tangled designs (complexity > 30) slow everyone down
   const buildDays = Math.round((real.reduce((s, n) => s + (comp[n.type].days || 0), 0) + edges * 0.25 + Math.max(0, complexity - 30) * 0.1) * 10) / 10;
 
@@ -466,7 +530,7 @@ export function fullRun(G: Graph, level: RunLevel, comp: ComponentCatalog = ALL_
   const m = evaluate(G, level, comp) as FullRun;
   const victim = level.chaos ? chaosVictim(G, m.peak, level.chaosType) : null;
   m.victim = victim;
-  m.chaos = victim ? analyze(G, { dead: new Set([victim]), mult: 1 }, comp) : null;
+  m.chaos = victim ? analyze(G, { ...loseOne(G, victim), mult: 1 }, comp) : null;
   m.stars = level.stars.map((s) => !!s.test(m));
   m.starCount = m.goalsMet ? m.stars.filter(Boolean).length : 0;
   // 1 star requires goals; the rest only count when goals are met.

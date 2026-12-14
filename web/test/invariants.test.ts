@@ -33,6 +33,8 @@ function checkAnalysis(a: Analysis, label: string) {
   expect(a.success).toBeLessThanOrEqual(1 + 1e-9);
   expect(Number.isNaN(a.latency)).toBe(false);
   expect(a.latency).toBeGreaterThanOrEqual(0);
+  expect(Number.isNaN(a.p95)).toBe(false);
+  expect(a.p95).toBeGreaterThanOrEqual(0);
   finiteNonNeg(a.maxUtil, 'maxUtil');
   expect(Number.isNaN(a.headroom)).toBe(false);
   for (const v of Object.values(a.util)) finiteNonNeg(v, 'util');

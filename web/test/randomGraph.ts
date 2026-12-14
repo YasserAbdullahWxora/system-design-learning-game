@@ -20,13 +20,16 @@ export function randomGraph(seed: number): Graph {
   const int = (n: number) => Math.floor(r() * n);
   const nodes: GraphNode[] = Array.from({ length: 1 + int(2) }, (_, i) => ({ id: 'c' + i, type: 'client' }));
   const count = int(12);
-  for (let i = 0; i < count; i++) nodes.push({ id: 'n' + i, type: TYPES[int(TYPES.length)] });
+  for (let i = 0; i < count; i++) nodes.push({
+      id: 'n' + i, type: TYPES[int(TYPES.length)],
+      ...(r() < 0.25 ? { instances: 1 + int(4) } : {}), ...(r() < 0.1 ? { capacity: 1 + int(500) } : {}), ...(r() < 0.15 ? { hitRate: r() } : {}),
+    });
   const edges: GraphEdge[] = [];
   const m = int(count * 2 + 3);
   for (let i = 0; i < m; i++) {
     // sometimes a dangling id or a self loop on purpose
     const pick = () => (r() < 0.03 ? 'ghost' : nodes[int(nodes.length)].id);
-    edges.push({ from: pick(), to: pick() });
+    edges.push({ from: pick(), to: pick(), ...(r() < 0.3 ? { carries: (['read', 'write', 'upload', 'async', 'all'] as const)[int(5)] } : {}) });
   }
   const t = () => (r() < 0.25 ? 0 : Math.round(r() * r() * 3000));
   return { nodes, edges, traffic: { static: t(), read: t(), write: t(), upload: t() }, farMs: int(3) * 40 };
