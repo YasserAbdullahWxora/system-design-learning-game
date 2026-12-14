@@ -1,0 +1,12 @@
+{"type":"excalidraw","version":2,"source":"https://excalidraw.com","elements":[
+{"id":"b1","type":"rectangle","x":0,"y":100,"width":140,"height":60,"isDeleted":false},
+{"id":"t1","type":"text","x":10,"y":120,"width":50,"height":20,"text":"Client","containerId":"b1"},
+{"id":"b2","type":"ellipse","x":300,"y":100,"width":140,"height":60},
+{"id":"t2","type":"text","x":310,"y":120,"width":50,"height":20,"text":"Payments\nAPI","containerId":"b2"},
+{"id":"b3","type":"diamond","x":300,"y":300,"width":100,"height":100},
+{"id":"t3","type":"text","x":320,"y":340,"width":30,"height":20,"text":"Audit"},
+{"id":"a1","type":"arrow","x":140,"y":130,"width":160,"height":0,"points":[[0,0],[160,0]],"startBinding":{"elementId":"b1"},"endBinding":{"elementId":"b2"}},
+{"id":"a2","type":"arrow","x":370,"y":160,"width":0,"height":140,"points":[[0,0],[0,140]],"startBinding":null,"endBinding":null},
+{"id":"a3","type":"arrow","x":0,"y":0,"width":10,"height":10,"points":[[0,0],[10,10]],"startBinding":null,"endBinding":null},
+{"id":"gone","type":"rectangle","x":900,"y":900,"width":10,"height":10,"isDeleted":true}
+]}

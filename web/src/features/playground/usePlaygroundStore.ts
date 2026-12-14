@@ -10,9 +10,10 @@
  * A2: each board keeps its own «تقدير» numbers (`estimate`). Before A2 there was one set for every board under
  * `sd3:estimate`; a board saved before A2 opens with that set, and keeps its own from its next save on.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { DEFAULT_ESTIMATE, openBoards, readEstimate, type BoardData, type Boards, type ComponentCatalog, type EstimateInput, type GraphEdge, type GraphNode, type Traffic } from '@/core'
 import { readJSON, usePersistedState, writeJSON } from '@/app/usePersistedState'
+import { setStorageStatus } from '@/app/storageStatus'
 import { spread } from './cards'
 import { DEFAULT_SIM, DEFAULT_TRAFFIC, MIXES, mixTraffic, type MixId, type SimSettings } from './traffic'
 import type { Sticky } from '@/features/board/types'
@@ -126,6 +127,8 @@ export const blankBoard = (): BoardData => toSaved(START, DEFAULT_SIM, null, DEF
 
 /** The student's boards. The first time, the board saved under `sd2:playground` (or the old v2 one) becomes the first. */
 export function openPlaygroundBoards(comp: ComponentCatalog): Boards {
+  // D6: a refused write turns the «not saved» banner on; the next write that goes through turns it off
+  const onWrite = (ok: boolean) => setStorageStatus({ full: !ok })
   let storage: Storage | null = null
   try {
     storage = localStorage
@@ -135,7 +138,7 @@ export function openPlaygroundBoards(comp: ComponentCatalog): Boards {
   return openBoards(storage, () => {
     const p = readPlayground(comp)
     return toSaved(p.design, p.sim, p.uc, p.estimate) as unknown as BoardData
-  })
+  }, { onWrite })
 }
 
 export interface PlaygroundUi {
@@ -153,9 +156,21 @@ export function usePlaygroundStore(comp: ComponentCatalog) {
   const [initial] = useState(() => fromSaved(boards.load() as Saved, comp))
   /** Save the board being edited (in its board and in `sd2:playground`). Returns false when nothing changed. */
   const [save] = useState(() => (g: BoardDesign, sim: SimSettings, uc: string | null, estimate: EstimateInput) => {
+    // D6: while another tab owns the board, this one writes nothing (not even the `sd2:playground` copy)
+    if (boards.conflicted()) {
+      setStorageStatus({ conflict: true })
+      return false
+    }
     writePlayground(g, sim, uc, estimate)
     return boards.save(toSaved(g, sim, uc, estimate) as unknown as BoardData)
   })
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key.startsWith('sd3:board')) setStorageStatus({ conflict: boards.conflicted() })
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [boards])
   const [ui, setUi] = usePersistedState<PlaygroundUi>(
     UI_KEY,
     () => ({ lib: window.innerWidth >= 900, sim: false, tab: 'comps' }),

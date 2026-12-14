@@ -23,6 +23,9 @@ type Props = {
   onExport: (format: ExportFormat) => void
   /** copy a link that opens this board (with its numbers) read-only */
   onShare: () => void
+  /** D4/D5: open the import dialog; download the board as a Mermaid flowchart */
+  onImport: () => void
+  onExportMermaid: () => void
 }
 
 export type ExportFormat = 'svg' | 'png' | 'pdf'
@@ -56,7 +59,7 @@ function NameInput({ initial, placeholder, testId, onDone }: { initial: string; 
   )
 }
 
-export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename, onDelete, onRestore, onNameVersion, onExport, onShare }: Props) {
+export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename, onDelete, onRestore, onNameVersion, onExport, onImport, onExportMermaid, onShare }: Props) {
   const [open, setOpen] = useState(false)
   const [exp, setExp] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -132,6 +135,14 @@ export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename,
         <Icon name="chev" size={12} className="fb-chev" />
       </button>
 
+      <button className="fb-btn" data-testid="pg-import" title="هات رسمة من Mermaid أو draw.io أو Excalidraw" onClick={act(onImport)}>
+        <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
+          <path d="M12 15V4m-4 4 4-4 4 4" />
+        </svg>
+        <span className="latin">Import</span>
+      </button>
+
       {exp && (
         <div className="fb-menu fb-export" role="menu" data-testid="pg-export-menu">
           <h6>نزّل {cur.name} كـ</h6>
@@ -143,6 +154,11 @@ export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename,
               </button>
             ))}
           </div>
+          <hr />
+          <button className="fb-act" role="menuitem" data-testid="pg-export-mermaid" title="نص Mermaid يتحط في README أو GitHub أو Notion" onClick={act(onExportMermaid)}>
+            <Icon name="copy" size={16} />
+            <b className="latin">Mermaid</b>
+          </button>
           <hr />
           <button className="fb-share" role="menuitem" data-testid="pg-share-link" title="لينك فيه البورد وأرقام التقدير، يتفتح للقراية بس ومعاه «اعمل نسخة عندي»" onClick={act(onShare)}>
             <Icon name="link" size={16} />

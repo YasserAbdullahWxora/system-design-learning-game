@@ -5,6 +5,8 @@ import { shareFromArg } from '@/core'
 import { Build } from '@/features/build/Build'
 import { Toasts } from '@/features/playground/Toasts'
 import { AppHeader } from './AppHeader'
+import { ErrorBoundary } from './ErrorBoundary'
+import { useState, useEffect } from 'react'
 
 /* Screens move here one at a time. Until a screen is ported, it shows a placeholder
    (the legacy game keeps serving it in production). */
@@ -20,7 +22,10 @@ export default function App() {
   return (
     <main id="app" data-testid="app-root">
       <AppHeader view={view} />
-      {Screen ? <Screen arg={arg} /> : <NotPorted view={view} />}
+      <ErrorBoundary key={view}>
+        <TestCrash />
+        {Screen ? <Screen arg={arg} /> : <NotPorted view={view} />}
+      </ErrorBoundary>
       <Toasts />
     </main>
   )
@@ -35,4 +40,17 @@ function NotPorted({ view }: { view: string }) {
       </p>
     </section>
   )
+}
+
+/** e2e only (dev server): `window.dispatchEvent(new Event('sd:test-crash'))` makes the screen throw, to see the error screen. */
+function TestCrash() {
+  const [boom, setBoom] = useState(false)
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    const on = () => setBoom(true)
+    window.addEventListener('sd:test-crash', on)
+    return () => window.removeEventListener('sd:test-crash', on)
+  }, [])
+  if (boom) throw new Error('test crash')
+  return null
 }

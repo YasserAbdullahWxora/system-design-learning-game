@@ -19,19 +19,22 @@ import type { BoardApi } from '@/features/board/types'
 import type { CustomComponent, UseCase } from '@/core'
 import { registry } from '@/features/board/registry'
 import { CustomComponentModal } from './CustomComponentModal'
-import { blankBoard, fromSaved, usePlaygroundStore, type BoardDesign, type Opened } from './usePlaygroundStore'
+import { blankBoard, fromSaved, toSaved, usePlaygroundStore, type BoardDesign, type Opened } from './usePlaygroundStore'
 import { FileBar, type ExportFormat } from './FileBar'
 import { Estimator } from './Estimator'
 import { Help } from './Help'
+import { ImportDialog } from './ImportDialog'
 import { Library } from './Library'
 import { SimPanel } from './SimPanel'
 import { type SimSettings } from './traffic'
-import { CATS, USECASES, checkRequirements, designDoc, estimate as runEstimate, evaluate, fileSlug, requirementsFor, shareLink, simGraph, type Traffic, type BoardData, type Graph, type EstimateInput, type DocSection } from '@/core'
+import { CATS, USECASES, checkRequirements, designDoc, estimate as runEstimate, evaluate, fileSlug, requirementsFor, shareLink, simGraph, toMermaid, type ImportedDiagram, type Traffic, type BoardData, type Graph, type EstimateInput, type DocSection } from '@/core'
 import { downloadBlob, downloadText } from '@/app/files'
 import { boardToSVG, svgToPDF, svgToPNG } from '@/features/board/exportImage'
 import { UseCases } from './UseCases'
 import { spread } from './cards'
 import { toast } from './toast'
+import { StorageBanner } from './StorageBanner'
+import { setStorageStatus } from '@/app/storageStatus'
 
 /** The empty board: a small faded «+» mark, no sentence (the drawer and Use cases are right there). */
 const EMPTY_TEXT =
@@ -283,6 +286,20 @@ export function Playground() {
     setBoardsRev((n) => n + 1)
     requestAnimationFrame(() => b.fit())
   }
+  /** D6: another tab saved this board. Take its version, or keep ours and save over it. */
+  const adoptOther = () => {
+    show(boards.adopt())
+    setStorageStatus({ conflict: false })
+    toast('اتفتحت النسخة اللي اتحفظت في التاب التانية', 'good')
+  }
+  const keepMine = () => {
+    const b = board.current
+    if (!b) return
+    boards.overwrite(toSaved(b.getGraph() as unknown as BoardDesign, sim, uc, est) as unknown as BoardData)
+    setStorageStatus({ conflict: false })
+    setSaves((n) => n + 1)
+    setBoardsRev((n) => n + 1)
+  }
   const switchBoard = (id: string) => {
     if (board.current?.running) return
     show(boards.switchTo(id))
@@ -364,6 +381,32 @@ export function Playground() {
       toast('معرفناش نعمل اللينك. جرّب تاني.', 'bad')
     }
   }
+  /* ---------- D4/D5: import from Mermaid / draw.io / Excalidraw, export Mermaid ---------- */
+  const [importing, setImporting] = useState(false)
+  const applyImport = (d: ImportedDiagram) => {
+    const b = board.current
+    if (!b || b.running) return
+    b.setGraph({ nodes: d.nodes, edges: d.edges }, true)
+    b.changed()
+    b.fit()
+    setUc(null)
+    setImporting(false)
+    sfx('unlock')
+    const shapes = d.nodes.filter((n) => n.visualOnly).length
+    toast(
+      'اتفتحت الرسمة: ' + d.nodes.length + ' شكل و' + d.edges.length + ' سهم.' + (shapes ? ' ' + shapes + ' منهم «رسم بس»: دوس على الشكل وحوّله لـ component.' : '') + ' Ctrl+Z يرجّع بوردك.',
+      'good',
+    )
+  }
+  const exportMermaid = () => {
+    const b = board.current
+    if (!b) return
+    const g = b.getGraph()
+    const text = toMermaid(g, registry.comp)
+    downloadText(fileSlug(boards.current.name) + '.mmd', text, 'text/plain')
+    void navigator.clipboard?.writeText(text).catch(() => {})
+    toast('نزل ملف Mermaid واتنسخ. الصقه في README أو GitHub.', 'good')
+  }
   const exporting = useRef(false)
   const exportAs = async (format: ExportFormat) => {
     const b = board.current
@@ -404,6 +447,7 @@ export function Playground() {
         onToast={toast}
       />
 
+      <StorageBanner onAdopt={adoptOther} onKeepMine={keepMine} />
       <FileBar
         boards={boards}
         rev={boardsRev}
@@ -417,6 +461,8 @@ export function Playground() {
         onNameVersion={nameVersion}
         onExport={exportAs}
         onShare={shareBoard}
+        onImport={() => !board.current?.running && setImporting(true)}
+        onExportMermaid={exportMermaid}
       />
 
       <SimPanel
@@ -504,6 +550,7 @@ export function Playground() {
         )}
       </aside>
 
+      {importing && <ImportDialog onImport={applyImport} onClose={() => setImporting(false)} />}
       {cc && <CustomComponentModal existing={cc.existing} presetName={cc.name} onSave={saveCustom} onClose={() => setCc(null)} />}
     </div>
   )
