@@ -9,6 +9,8 @@ export interface BoardOptions {
   mode?: 'edit' | 'mini'
   /** 'full' = tldraw-style toolbox with shortcuts (the Playground) */
   tools?: 'full' | 'basic'
+  /** a board to look at: drag to pan, wheel to zoom, nothing to edit (shared links) */
+  readOnly?: boolean
   /** plain wheel pans (full-screen canvas); otherwise only Ctrl+wheel zooms */
   wheelPan?: boolean
   /** wide Ink & Paper cards with rounded right-angle arrows (the Playground) */
@@ -39,6 +41,8 @@ export interface BoardNode {
   instances?: number
   capacity?: number
   hitRate?: number
+  /** a note attached to the card (D12): it moves with the card and is drawn in the exported picture */
+  note?: string
 }
 /**
  * An arrow. `kind` / `protocol` / `auto: false` only when the student chose (core/edges.ts). `bend` (card mode):
@@ -97,6 +101,7 @@ export interface BoardApi {
   burst(x: number, y: number, color: string, n: number): void
   /** `keepHistory` = keep the undo stack; the caller calls changed() so the previous design is one Ctrl+Z away */
   setGraph(g: BoardInput, keepHistory?: boolean): void
+  convertTo(id: string, type: string): void
   changed(): void
   clear(): void
   setSelection(nodeIds: string[], stickyIds: string[]): void
@@ -115,5 +120,9 @@ export interface BoardApi {
   stopLive(): void
   setScenario(an: Analysis): void
   toggleKeys(on?: boolean): void
+  /** hide these layers (D9: 'big' | 'details' | 'notes' | 'visual') */
+  setLayers(hidden: readonly string[]): void
+  /** show or hide the minimap (D13) */
+  setMinimap(on: boolean): void
   destroy(): void
 }

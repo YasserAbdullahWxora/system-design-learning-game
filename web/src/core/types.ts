@@ -79,6 +79,8 @@ export interface GraphNode {
   capacity?: number;
   /** C3: share of requests a CDN / Cache answers itself, 0..1, instead of HIT (missing = the default). */
   hitRate?: number;
+  /** A note attached to the card (D12): drawn next to it, moves with it, is in the exported picture; the engine ignores it. */
+  note?: string;
 }
 
 /** C2: what an arrow carries. `all` (the default) = every kind of request; `async` = only work handed on in the background. */

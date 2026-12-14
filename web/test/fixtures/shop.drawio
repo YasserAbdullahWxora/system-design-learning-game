@@ -1,0 +1,10 @@
+<mxfile host="app.diagrams.net"><diagram id="d1" name="Page-1"><mxGraphModel dx="800" dy="600"><root>
+<mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="u" value="User" style="rounded=1;" vertex="1" parent="1"><mxGeometry x="40" y="120" width="120" height="60" as="geometry"/></mxCell>
+<mxCell id="a" value="Checkout&lt;br&gt;Service" style="rounded=0;" vertex="1" parent="1"><mxGeometry x="240" y="120" width="120" height="60" as="geometry"/></mxCell>
+<UserObject label="Redis" id="r"><mxCell style="shape=cylinder;" vertex="1" parent="1"><mxGeometry x="440" y="40" width="120" height="60" as="geometry"/></mxCell></UserObject>
+<mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;" edge="1" parent="1" source="u" target="a"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="e2" style="dashed=1;" edge="1" parent="1" source="a" target="r"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="e3" value="dangling" edge="1" parent="1" source="a"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="l1" value="label" style="edgeLabel;" vertex="1" connectable="0" parent="e1"><mxGeometry relative="1" as="geometry"/></mxCell>
+</root></mxGraphModel></diagram></mxfile>

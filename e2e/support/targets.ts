@@ -9,7 +9,7 @@ type Target = {
   paths: Record<'home' | 'playground' | 'build' | 'learn', string>;
 };
 
-/** E2E_PORT lets several checkouts run the React e2e side by side (each against its own dev server). */
+/** E2E_PORT lets parallel worktrees (or a dev server already on 5173) run the suite without reusing someone else's server. */
 const REACT_PORT = process.env.E2E_PORT || '5173';
 
 const TARGETS: Record<TargetName, Target> = {

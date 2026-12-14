@@ -52,6 +52,7 @@ const typing = (t: EventTarget | null) => {
   return !!el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName || '') || el.isContentEditable)
 }
 const closest = (t: EventTarget | null, sel: string) => ((t as Element | null)?.closest?.(sel) as HTMLElement | null) ?? null
+import { cleanNote } from './annotations'
 /** A node as saved: «رسم بس» only when on, so a board without it saves exactly as before. */
 const nodeShape = (n: BoardNode) => ({
   id: n.id, type: n.type, x: n.x, y: n.y,
@@ -60,6 +61,7 @@ const nodeShape = (n: BoardNode) => ({
   ...(n.h ? { h: n.h } : {}),
   ...(n.visualOnly ? { visualOnly: true } : {}),
   ...configToSave(n),
+  ...(n.note ? { note: n.note } : {}),
 })
 const stickyShape = (t: Sticky): Sticky =>
   t.kind === 'rect' ? { id: t.id, kind: 'rect', x: t.x, y: t.y, w: t.w, h: t.h, text: t.text } : { id: t.id, x: t.x, y: t.y, text: t.text }
@@ -145,6 +147,9 @@ export class BoardController implements BoardApi {
   bending: string | null = null
   /** An end of the selected arrow being dragged to another side: the card it is on and the side it is over now */
   endDrag: { node: string; side: Side } | null = null
+  /** The hidden layers (D9; features/board/layers.ts) and whether the minimap shows (D13): view settings, not part of the design */
+  hidden: ReadonlySet<string> = new Set()
+  minimap = false
 
   /* ---------- DOM (set by <Board> on mount) ---------- */
   el!: HTMLElement
@@ -222,7 +227,13 @@ export class BoardController implements BoardApi {
       t.addEventListener(type, fn as EventListener, o)
       offs.push(() => t.removeEventListener(type, fn as EventListener, o))
     }
-    if (this.mode === 'edit') {
+    if (this.mode === 'edit' && this.opts.readOnly) {
+      // read-only: look around (drag to pan, wheel to move or zoom), change nothing
+      on(el, 'wheel', (e: WheelEvent) => this.onWheel(e), { passive: false })
+      on(el, 'pointerdown', (e: PointerEvent) => {
+        if (!closest(e.target, '.btools, .tbox, .zbox, .kbd-panel') && (e.button === 0 || e.button === 1)) this.beginPan(e)
+      })
+    } else if (this.mode === 'edit') {
       on(window, 'keydown', (e: KeyboardEvent) => this.onKey(e))
       on(window, 'keydown', (e: KeyboardEvent) => this.onKeyPan(e))
       on(window, 'keyup', (e: KeyboardEvent) => this.onKeyPan(e))
@@ -295,6 +306,16 @@ export class BoardController implements BoardApi {
       this.state = this.snapshot()
     }
     this.redraw()
+  }
+  /** Hide these layers (a hidden thing stays on the board and in the file, it is just not drawn or exported). */
+  setLayers(hidden: readonly string[]) {
+    this.hidden = new Set(hidden)
+    this.emit()
+  }
+  setMinimap(on: boolean) {
+    if (this.minimap === on) return
+    this.minimap = on
+    this.emit()
   }
   getGraph(): Graph {
     return {
@@ -535,6 +556,26 @@ export class BoardController implements BoardApi {
     this.redraw()
     this.changed()
   }
+  /** Attach a note to a component (D12), or clear it with empty text. One undo step. */
+  setNote(id: string, text: string) {
+    const n = this.nodeById(id)
+    const v = cleanNote(text)
+    if (!n || (n.note || '') === v) return
+    if (v) n.note = v
+    else delete n.note
+    this.emit()
+    this.changed()
+  }
+  /** Turn a drawn shape (an import's «رسم بس») into a real component of `type`. One undo step. */
+  convertTo(id: string, type: string) {
+    const n = this.nodeById(id)
+    if (!n || n.type === 'client' || type === 'client' || !registry.comp[type] || this.running) return
+    n.type = type
+    delete n.visualOnly
+    sfx('click')
+    this.redraw()
+    this.changed()
+  }
   deleteEdge(key: string) {
     const i = this.edges.findIndex((e) => e.from + '>' + e.to === key)
     if (i >= 0) this.removeEdge(i)
@@ -626,6 +667,7 @@ export class BoardController implements BoardApi {
       if (n.visualOnly) c.visualOnly = true
       if (n.label) c.label = n.label
       Object.assign(c, cleanConfig(n))
+      if (n.note) c.note = n.note
       map[n.id] = c.id
       return c
     })
@@ -892,7 +934,7 @@ export class BoardController implements BoardApi {
   }
   /** Ctrl/Cmd + wheel (and trackpad pinch) zooms around the cursor; plain wheel pans on full-screen canvases. */
   private onWheel(e: WheelEvent) {
-    if (closest(e.target, '.kbd-panel')) return
+    if (closest(e.target, '.kbd-panel, .minimap')) return
     const r = this.el.getBoundingClientRect()
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault()
@@ -917,14 +959,14 @@ export class BoardController implements BoardApi {
       return
     }
     // tldraw-like: double click on empty canvas drops a note
-    if (this.tools === 'full' && this.tool === 'select' && !closest(e.target, '.node, .tbox, .kbd-panel, .edge-hit, .edge-bend, .eend')) {
+    if (this.tools === 'full' && this.tool === 'select' && !closest(e.target, '.node, .tbox, .kbd-panel, .edge-hit, .edge-bend, .eend, .minimap')) {
       const p = this.local(e)
       this.addSticky(p.x, p.y)
     }
   }
   private onPointerDown(e: PointerEvent) {
     const t = e.target
-    if (closest(t, '.btools, .tbox, .zbox, .kbd-panel, .einsp, .nbar')) return
+    if (closest(t, '.btools, .tbox, .zbox, .kbd-panel, .einsp, .nbar, .minimap')) return
     // anything but an arrow (or its label) closes the arrow inspector
     const onEdge = closest(t, '.edge-hit, .edge-bend, .elab, .eend')
     if (!onEdge && this.selEdge) this.selectEdge(null)

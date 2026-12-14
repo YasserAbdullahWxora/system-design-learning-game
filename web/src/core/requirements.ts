@@ -59,6 +59,16 @@ export const USECASE_REQUIREMENTS: Record<string, Requirement[]> = {
   video: [{ kind: 'success', min: 0.99 }, { kind: 'latency', max: 150 }, { kind: 'background' }, { kind: 'headroom', max: 0.8 }],
   // a flash sale: every order counts, the spike can be bigger than planned, and nothing may take the site down
   shop: [{ kind: 'success', min: 0.999 }, { kind: 'headroom', max: 0.8 }, { kind: 'spof', max: 0 }, { kind: 'background' }],
+  // chat: every message is a write, so the Database is what to protect; media is processed in the background
+  chat: [{ kind: 'success', min: 0.99 }, { kind: 'latency', max: 200 }, { kind: 'db', max: 0.85 }, { kind: 'background' }],
+  // payments: a payment is never lost and never fails; the outside gateway makes every request slower, so the latency target is looser
+  payments: [{ kind: 'success', min: 0.999 }, { kind: 'latency', max: 400 }, { kind: 'db', max: 0.85 }, { kind: 'background' }],
+  // search: reads are the whole story, and the App Servers need room for a busy day
+  search: [{ kind: 'success', min: 0.99 }, { kind: 'latency', max: 150 }, { kind: 'headroom', max: 0.8 }],
+  // notifications: all in the background, so the Workers decide the speed and need room
+  notifications: [{ kind: 'success', min: 0.99 }, { kind: 'background' }, { kind: 'headroom', max: 0.8 }],
+  // ride-hailing: the location writes outgrow one Database
+  ride: [{ kind: 'success', min: 0.99 }, { kind: 'latency', max: 200 }, { kind: 'db', max: 0.85 }, { kind: 'headroom', max: 0.8 }],
 };
 
 /** The requirements for the use case on the board (null = the student's own design). */

@@ -14,6 +14,8 @@
  *   const png = await svgToPNG(svg)              // Blob
  *   const pdf = await svgToPDF(svg, 'My board')  // Blob
  */
+import { PAGE_H, PAGE_W, docPages } from './exportDoc'
+import type { DocSection } from '@/core'
 
 /** The bits of the board's UI that are never part of the picture (handles, buttons, hit areas, the marquee…). */
 const SKIP = ['del', 'port', 'nrz', 'rz', 'rb', 'pin', 'eend', 'eside', 'edge-hit', 'edge-bend', 'temp', 'drawing', 'marquee', 'hud', 'empty-hint']
@@ -154,7 +156,7 @@ class Writer {
     const opacity = parseFloat(cs.opacity)
     const gray = cs.filter.match(/grayscale\(([\d.]+)\)/)
     const g = (opacity < 1 ? attr('opacity', r1(opacity * 100) / 100) : '') + (gray ? attr('filter', `url(#${this.grayFilter(parseFloat(gray[1]))})`) : '')
-    const cls = el.classList.contains('node') ? 'sd-node' : el.classList.contains('srect') ? 'sd-frame' : el.classList.contains('snote') ? 'sd-note' : el.classList.contains('elab') ? 'sd-label' : ''
+    const cls = el.classList.contains('node') ? 'sd-node' : el.classList.contains('srect') ? 'sd-frame' : el.classList.contains('snote') ? 'sd-note' : el.classList.contains('elab') ? 'sd-label' : el.classList.contains('anno') ? 'sd-anno' : ''
     const open = g || cls
     if (open) this.out.push(`<g${attr('class', cls)}${g}>`)
 
@@ -526,13 +528,20 @@ export async function svgToPNG(svg: string, scale = 2): Promise<Blob> {
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('PNG failed'))), 'image/png'))
 }
 
-/** One PDF page the size of the design (1 board px = 0.75 pt, like a browser prints), the picture at 3×. */
-export async function svgToPDF(svg: string, title = 'System design'): Promise<Blob> {
-  const [{ jsPDF }, c] = await Promise.all([import('jspdf'), svgToCanvas(svg, 3)])
+/**
+ * The PDF: page 1 is the design, the size of the design (1 board px = 0.75 pt, like a browser prints), the picture at
+ * 3×. With `doc` (D2) the design doc follows on A4 pages: requirements, the simulation's numbers, the estimate.
+ */
+export async function svgToPDF(svg: string, title = 'System design', doc?: DocSection[]): Promise<Blob> {
+  const [{ jsPDF }, c, extra] = await Promise.all([import('jspdf'), svgToCanvas(svg, 3), doc ? docPages(title, doc) : Promise.resolve([])])
   const W = parseFloat(svg.match(/width="([\d.]+)"/)?.[1] || '0') * 0.75
   const H = parseFloat(svg.match(/height="([\d.]+)"/)?.[1] || '0') * 0.75
   const pdf = new jsPDF({ orientation: W > H ? 'landscape' : 'portrait', unit: 'pt', format: [W, H], compress: true })
   pdf.setProperties({ title, creator: 'System Design Learning Game' })
   pdf.addImage(c, 'PNG', 0, 0, W, H, undefined, 'FAST')
+  for (const p of extra) {
+    pdf.addPage([PAGE_W, PAGE_H], 'portrait')
+    pdf.addImage(p, 'PNG', 0, 0, PAGE_W, PAGE_H, undefined, 'FAST')
+  }
   return pdf.output('blob')
 }
