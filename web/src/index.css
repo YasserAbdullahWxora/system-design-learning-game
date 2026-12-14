@@ -489,3 +489,5 @@
 .est-years th { font-weight: 700; color: hsl(var(--muted-foreground)); }
 .est-total { margin: .5rem 0 .2rem; font-size: .84rem; font-weight: 800; }
 .est-total b { font-size: 1.15rem; }
+.est-steplist { margin: 0 0 .5rem; padding-inline-start: 1.1rem; display: grid; gap: .35rem; font-size: .85rem; }
+.est-steplist .est-why { display: block; }

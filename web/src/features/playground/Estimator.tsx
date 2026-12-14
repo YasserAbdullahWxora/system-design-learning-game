@@ -7,7 +7,7 @@
  * they always match the number; this file only lays them out.
  */
 import { useMemo, useState } from 'react'
-import { DEFAULT_ESTIMATE, ESTIMATE_PRESETS, estimate, fmtBits, fmtBytes, fmtCount, type EstimateInput, type Graph, type Traffic } from '@/core'
+import { DEFAULT_ESTIMATE, ESTIMATE_PRESETS, compareWithSim, estimate, planBuild, fmtBits, fmtBytes, fmtCount, type EstimateInput, type Graph, type Traffic } from '@/core'
 import { Icon } from '@/features/board/Icon'
 import { estimateCost, money } from './pricing'
 import { registry } from '@/features/board/registry'
@@ -49,9 +49,11 @@ type Props = {
   onInput: (next: EstimateInput) => void
   /** make the estimate the board's load: average per second by kind, and the peak multiplier */
   onApply: (traffic: Traffic, peak: number) => void
+  /** A5: the student approved the plan: draw this board (one undo step) and make the estimate its load */
+  onBuild: (graph: Graph, traffic: Traffic, peak: number) => void
 }
 
-export function Estimator({ design, input: inp, onInput, onApply }: Props) {
+export function Estimator({ design, input: inp, onInput, onApply, onBuild }: Props) {
   const [more, setMore] = useState(false)
   const e = useMemo(() => estimate(inp, registry.comp), [inp])
 
@@ -66,6 +68,11 @@ export function Estimator({ design, input: inp, onInput, onApply }: Props) {
     return c
   }, [design])
   const drawn = !!design && design.nodes.length > 1
+  // A5 / A6: what to build so the board stands the peak, and the estimate's counts next to the simulation's
+  const plan = useMemo(() => (drawn && e.avgTotal > 0 ? planBuild(design!, e, registry.comp) : null), [drawn, design, e])
+  const compare = useMemo(() => (plan ? compareWithSim(e, plan.graph, registry.comp) : []), [plan, e])
+  const label = (t: string) => registry.comp[t]?.label || t
+  const pctOf = (v: number) => Math.round(v * 100) + '%'
 
   const set = (k: keyof EstimateInput, v: number) => onInput({ ...inp, [k]: v })
   const field = (f: Field) => (
@@ -265,6 +272,79 @@ export function Estimator({ design, input: inp, onInput, onApply }: Props) {
           </p>
         )}
       </section>
+
+      {plan && (
+        <section className="est-sec" data-testid="est-plan">
+          <h5>
+            البناء المقترح <small>(بيضيف بس، مبيمسحش حاجة رسمتها)</small>
+          </h5>
+          <p className="est-note" data-testid="est-plan-before">
+            البورد دلوقتي وقت الذروة: <b className="latin">{pctOf(plan.before.success)}</b> بتنجح، وأعلى كارت على <b className="latin">{pctOf(plan.before.maxUtil)}</b>.
+          </p>
+          {plan.steps.length ? (
+            <ul className="est-steplist">
+              {plan.steps.map((st) => (
+                <li key={st.id + st.kind} data-testid="est-plan-step" data-kind={st.kind} data-type={st.type}>
+                  {st.kind === 'add' ? (
+                    <>
+                      ضيف <b>{label(st.type)}</b>
+                    </>
+                  ) : (
+                    <>
+                      <b>{label(st.type)}</b>: <b className="latin">{st.from}</b> ← <b className="latin">{st.to}</b> instances
+                    </>
+                  )}
+                  <small className="est-why">{st.why}</small>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="est-note" data-testid="est-plan-none">{plan.passes ? 'البورد بتعدّي الذروة زي ما هي. مفيش حاجة تتضاف.' : 'مفيش حاجة أقدر أضيفها تلقائي.'}</p>
+          )}
+          {plan.notes.map((n, k) => (
+            <p key={k} className="est-warn" data-testid="est-plan-note">{n}</p>
+          ))}
+          {plan.steps.length > 0 && (
+            <>
+              <p className="est-note" data-testid="est-plan-after">
+                بعد التطبيق: <b className="latin">{pctOf(plan.after.success)}</b> بتنجح، وأعلى كارت على <b className="latin">{pctOf(plan.after.maxUtil)}</b>
+                {plan.passes ? ' (بتعدّي الذروة).' : ' (لسه مش بتعدّي).'}
+              </p>
+              <button className="pbtn accent est-apply" data-testid="est-build" onClick={() => onBuild(plan.graph, e.avg, e.input.peak)}>
+                <Icon name="play" size={15} />
+                <span>وافق وابني على البورد</span>
+              </button>
+            </>
+          )}
+        </section>
+      )}
+
+      {plan && compare.length > 0 && (
+        <section className="est-sec" data-testid="est-compare">
+          <h5>
+            الحسبة جنب الـ simulation <small>(على البورد بعد البناء المقترح)</small>
+          </h5>
+          <div className="est-rows">
+            {compare.map((r) => (
+              <div key={r.type} className={'est-row' + (r.estimated === r.simulated ? ' ok' : ' miss')} data-testid="est-compare-row" data-type={r.type}>
+                <span className="est-name">{label(r.type)}</span>
+                <span className="est-have">
+                  حسبت <b className="latin">{r.estimated}</b> · الـ simulation <b className="latin">{r.simulated}</b>
+                </span>
+                {r.reasons.length === 0 ? (
+                  <small className="est-why">الاتنين متفقين.</small>
+                ) : (
+                  r.reasons.map((x, k) => (
+                    <small key={k} className="est-why" data-testid="est-reason">
+                      <b>المطلوب:</b> {x.requirement}. <b>الافتراض:</b> {x.assumption}. <b>اللي اتشاف:</b> {x.observed}.
+                    </small>
+                  ))
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="est-sec" data-testid="est-cost">
         <h5>
