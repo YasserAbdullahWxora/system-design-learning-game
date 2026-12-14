@@ -497,6 +497,21 @@ function NodeBar({ ctrl, n, info, onInfo }: { ctrl: BoardController; n: BoardNod
         </svg>
         رسم بس
       </button>
+      {on && (
+        <select
+          className="nb-conv"
+          data-testid="node-convert"
+          aria-label="حوّله لـ component"
+          title="حوّل الشكل ده لـ component حقيقي يدخل في الـ simulation"
+          value=""
+          onChange={(e) => e.target.value && ctrl.convertTo(n.id, e.target.value)}
+        >
+          <option value="">حوّله لـ…</option>
+          {Object.entries(registry.comp).filter(([k]) => k !== 'client').map(([k, d]) => (
+            <option key={k} value={k}>{d.label}</option>
+          ))}
+        </select>
+      )}
       <span className="nb-sep" aria-hidden="true" />
       <button
         className={cx('nb-info', info && 'on')}

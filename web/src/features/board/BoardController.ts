@@ -515,6 +515,16 @@ export class BoardController implements BoardApi {
     this.redraw()
     this.changed()
   }
+  /** Turn a drawn shape (an import's «رسم بس») into a real component of `type`. One undo step. */
+  convertTo(id: string, type: string) {
+    const n = this.nodeById(id)
+    if (!n || n.type === 'client' || type === 'client' || !registry.comp[type] || this.running) return
+    n.type = type
+    delete n.visualOnly
+    sfx('click')
+    this.redraw()
+    this.changed()
+  }
   deleteEdge(key: string) {
     const i = this.edges.findIndex((e) => e.from + '>' + e.to === key)
     if (i >= 0) this.removeEdge(i)
