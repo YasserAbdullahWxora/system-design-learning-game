@@ -272,7 +272,7 @@ export function Playground() {
     b.fit()
     setUc(u.id)
     sfx('unlock')
-    toast('اتفتح: ' + u.title + '. Ctrl+Z يرجّع تصميمك القديم.', 'good')
+    toast(u.kind === 'incident' ? 'الـ incident اتفتح: ' + u.title + '. شغّل الـ traffic وصلّحه.' : 'اتفتح: ' + u.title + '. Ctrl+Z يرجّع تصميمك القديم.', 'good')
   }
   /* B5: the board as it is now (drawing, load, «تقدير» numbers) with the requirements the student picked becomes a template */
   const saveTemplate = (input: SaveTemplateInput) => {
