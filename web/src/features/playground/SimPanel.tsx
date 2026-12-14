@@ -9,7 +9,7 @@
  * numbered pins on problem components) and feeds the live simulation.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
-import { CRON_BURST, USECASES, analyze, chaosVictim, checkRequirements, evaluate, requirementsFor, simGraph, type Evaluation, type Graph, type TrafficType } from '@/core'
+import { CRON_BURST, USECASES, analyze, chaosVictim, checkRequirements, evaluate, requirementsFor, simGraph, validateDesign, type Evaluation, type Graph, type TrafficType } from '@/core'
 import { Icon } from '@/features/board/Icon'
 import { RING_COLOR_VAR, TRAFFIC_COLOR_VAR } from '@/features/board/liveTraffic'
 import { registry } from '@/features/board/registry'
@@ -68,6 +68,8 @@ export function SimPanel({ board, design, sim, useCase, open, setOpen, scoreRef,
   const reqs = useMemo(() => (G && m ? checkRequirements(m, G, requirementsFor(useCase), registry.comp) : []), [G, m, useCase])
   const ucTitle = USECASES.find((u) => u.id === useCase)?.title
 
+  // C8: what is wrong with the drawing itself, said before the student runs it
+  const issues = useMemo(() => (design ? validateDesign(design, registry.comp) : []), [design])
   const crons = useMemo(() => idsLike(G, 'cron'), [G])
   /** The analysis the live traffic shows: the load, plus whatever the scenario says. */
   const scenarioAn = (s: Scenario = scn.current) =>
@@ -315,6 +317,25 @@ export function SimPanel({ board, design, sim, useCase, open, setOpen, scoreRef,
 
       <div className="pg-dock fl" ref={dockRef}>
         {live && <TrafficLegend />}
+        {!live && issues.length > 0 && (
+          <section className="pg-valid" data-testid="pg-validation" aria-label="قبل ما تشغّل">
+            <h4>قبل ما تشغّل: {issues.length === 1 ? 'في مشكلة' : issues.length + ' مشاكل'}</h4>
+            {issues.map((x, i) => (
+              <button
+                key={x.code + i}
+                className={'vi ' + x.sev}
+                data-testid="pg-validation-item"
+                data-code={x.code}
+                onMouseEnter={() => board?.highlight(x.ids)}
+                onMouseLeave={() => board?.highlight([])}
+                onClick={() => jumpTo(x.ids)}
+              >
+                <span className="vi-t">{x.text}</span>
+                <span className="vi-f">{x.fix}</span>
+              </button>
+            ))}
+          </section>
+        )}
         <button className={'pbtn big ' + (live ? 'danger' : 'accent')} id="pg-live" data-testid="pg-live" onClick={toggleLive}>
           <Icon name={live ? 'stop' : 'play'} size={18} />
           <span>{live ? 'وقّف الـ traffic' : 'شغّل الـ traffic'}</span>

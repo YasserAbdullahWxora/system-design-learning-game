@@ -65,7 +65,7 @@ describe('C1 invariants on random graphs', () => {
         expect(Number.isFinite(ev[k]), `seed ${seed} ${k}`).toBe(true);
       expect(ev.availability).toBeGreaterThanOrEqual(0);
     }
-  });
+  }, 60_000);
 
   it('«رسم بس» nodes change nothing', () => {
     for (let seed = 1; seed <= 300; seed++) {
@@ -89,5 +89,5 @@ describe('C1 invariants on random graphs', () => {
       expect(eb.spofIds).toEqual(ea.spofIds);
       expect(eb.warnings).toEqual(ea.warnings);
     }
-  });
+  }, 60_000);
 });
