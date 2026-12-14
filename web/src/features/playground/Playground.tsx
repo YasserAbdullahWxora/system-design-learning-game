@@ -19,7 +19,7 @@ import type { BoardApi } from '@/features/board/types'
 import type { CustomComponent, UseCase } from '@/core'
 import { registry } from '@/features/board/registry'
 import { CustomComponentModal } from './CustomComponentModal'
-import { blankBoard, fromSaved, usePlaygroundStore, type BoardDesign, type Opened } from './usePlaygroundStore'
+import { blankBoard, fromSaved, toSaved, usePlaygroundStore, type BoardDesign, type Opened } from './usePlaygroundStore'
 import { FileBar, type ExportFormat } from './FileBar'
 import { Estimator } from './Estimator'
 import { Help } from './Help'
@@ -32,6 +32,8 @@ import { boardToSVG, svgToPDF, svgToPNG } from '@/features/board/exportImage'
 import { UseCases } from './UseCases'
 import { spread } from './cards'
 import { toast } from './toast'
+import { StorageBanner } from './StorageBanner'
+import { setStorageStatus } from '@/app/storageStatus'
 
 /** The empty board: a small faded «+» mark, no sentence (the drawer and Use cases are right there). */
 const EMPTY_TEXT =
@@ -283,6 +285,20 @@ export function Playground() {
     setBoardsRev((n) => n + 1)
     requestAnimationFrame(() => b.fit())
   }
+  /** D6: another tab saved this board. Take its version, or keep ours and save over it. */
+  const adoptOther = () => {
+    show(boards.adopt())
+    setStorageStatus({ conflict: false })
+    toast('اتفتحت النسخة اللي اتحفظت في التاب التانية', 'good')
+  }
+  const keepMine = () => {
+    const b = board.current
+    if (!b) return
+    boards.overwrite(toSaved(b.getGraph() as unknown as BoardDesign, sim, uc, est) as unknown as BoardData)
+    setStorageStatus({ conflict: false })
+    setSaves((n) => n + 1)
+    setBoardsRev((n) => n + 1)
+  }
   const switchBoard = (id: string) => {
     if (board.current?.running) return
     show(boards.switchTo(id))
@@ -366,6 +382,7 @@ export function Playground() {
         onToast={toast}
       />
 
+      <StorageBanner onAdopt={adoptOther} onKeepMine={keepMine} />
       <FileBar
         boards={boards}
         rev={boardsRev}
