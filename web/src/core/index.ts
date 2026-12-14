@@ -9,6 +9,7 @@ export { LEVELS } from './levels.ts';
 export { USECASES } from './usecases.ts';
 export { LEVEL_IDS, MY_PREFIX, PATTERNS, SIZES, TEMPLATES, TEMPLATES_KEY, allTemplates, briefNumbers, filterTemplates, makeTemplate, patternLabel, requirementChoices, readTemplates, sizeLabel, sizeOf, templateRequirements, templateSize, writeTemplates } from './templates.ts';
 export type { Brief, NewTemplate, PatternId, SizeId, Template, TemplateFilter } from './templates.ts';
+export { compareWithSim, neededInstances, passesPeak, planBuild, type BuildPlan, type BuildStep, type CompareRow, type PeakSummary, type Reason } from './estimatePlan.ts';
 export { DB_LIMIT_BYTES, DEFAULT_ESTIMATE, ESTIMATE_PRESETS, SECONDS_PER_DAY, estimate, readEstimate, fmtBits, fmtBytes, fmtCount, type Estimate, type EstimateInput, type EstimateMath, type SizingRow } from './estimate.ts';
 export { DEFAULT_REQUIREMENTS, USECASE_REQUIREMENTS, checkRequirements, requirementLabel, requirementsFor, type Requirement, type RequirementResult } from './requirements.ts';
 export { CRON_BURST, CRON_RPS, EXT_LAT, HIT, SEARCH_SHARE, TYPES, analyze, chaosVictim, findSpofs, evaluate, fullRun, instancesOf, loseOne, practiceCtx, queueFactor, simGraph, tail } from './engine.ts';

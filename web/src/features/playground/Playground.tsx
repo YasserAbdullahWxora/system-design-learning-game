@@ -304,6 +304,15 @@ export function Playground() {
     const total = Math.round(t.static + t.read + t.write + t.upload)
     toast('الحمل بقى ' + total + ' req/s، والذروة x' + peak + '. شغّل الـ traffic وشوف التصميم يستحمل؟', 'good')
   }
+  /* A5: the student approved the estimate's build plan: the board becomes the planned one (one undo step) and takes the estimate's load */
+  const buildFromEstimate = (g: Graph, traffic: Traffic, peak: number) => {
+    const b = board.current
+    if (!b || b.running) return
+    b.setGraph({ nodes: g.nodes, edges: g.edges }, true)
+    b.changed()
+    applyEstimate(traffic, peak)
+    toast('اتبنى البورد على الحسبة. Ctrl+Z يرجّع اللي كان.', 'good')
+  }
   /* ---------- custom components ---------- */
   const saveCustom = (c: CustomComponent) => {
     const b = board.current
@@ -678,7 +687,7 @@ export function Playground() {
         )}
         {tab === 'calc' && (
           <div className="lib-body">
-            <Estimator design={design} input={est} onInput={setEst} onApply={applyEstimate} />
+            <Estimator design={design} input={est} onInput={setEst} onApply={applyEstimate} onBuild={buildFromEstimate} />
           </div>
         )}
         {tab === 'help' && (

@@ -515,3 +515,6 @@
 .cmdk-empty { padding: .8rem; text-align: center; color: hsl(var(--muted-foreground)); font-size: .84rem; }
 .pg-shell :is(button, [role='button'], input, select, textarea, .node, .litem):focus-visible { outline: 3px solid hsl(var(--primary)); outline-offset: 2px; }
 .pg-shell .node:focus-visible { border-radius: 10px; }
+
+.est-steplist { margin: 0 0 .5rem; padding-inline-start: 1.1rem; display: grid; gap: .35rem; font-size: .85rem; }
+.est-steplist .est-why { display: block; }
