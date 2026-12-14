@@ -147,6 +147,8 @@ export interface TraversalStats {
   typeTot: Traffic;
   typeOk: Traffic;
   fails: Record<string, number>;
+  /** C9: the same failures by the card they got stuck at: node id → reason → requests per second. */
+  failAt: Record<string, Record<string, number>>;
   hits: { cdn: number; cache: number };
   staticAtApp: number;
   uploadViaQueue: number;
@@ -169,6 +171,8 @@ export interface Analysis {
   headroom: number;
   asyncOk: boolean;
   fails: Record<string, number>;
+  /** C9: the failures by the card they got stuck at (node id → reason → requests per second). */
+  failAt: Record<string, Record<string, number>>;
   stats: TraversalStats;
   traffic: Traffic;
   /** Per-node routing decision, used by the visual simulation sampler. */

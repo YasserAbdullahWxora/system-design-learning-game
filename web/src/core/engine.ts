@@ -249,13 +249,13 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
   function traverse(nsurv: Record<string, number>, penUtil: Record<string, number> | null): TraversalStats {
     const out: TraversalStats = {
       units: {}, load: {}, total: 0, okMass: 0, latMass: 0, paths: [], typeTot: zeroTraffic(), typeOk: zeroTraffic(),
-      fails: {}, hits: { cdn: 0, cache: 0 }, staticAtApp: 0, uploadViaQueue: 0, readOffloaded: 0, edge: {},
+      fails: {}, failAt: {}, hits: { cdn: 0, cache: 0 }, staticAtApp: 0, uploadViaQueue: 0, readOffloaded: 0, edge: {},
     };
     nodes.forEach((n) => { out.units[n.id] = 0; out.load[n.id] = zeroTraffic(); });
 
     function visit(id: string, type: TrafficType, amt: number, surv: number, lat: number, lat95: number, parent: string | null, depth: number, path: Set<string>, isAsync: boolean): void {
       const n = byId[id];
-      if (depth > 14 || path.has(id)) { if (!isAsync) fail(type, amt, 'cycle'); return; }
+      if (depth > 14 || path.has(id)) { if (!isAsync) fail(type, amt, 'cycle', id); return; }
       const q = hasOut(n, 'queue');
       out.units[id] += amt * surv * weight(n, type, q);
       out.load[id][type] += amt * surv;
@@ -268,7 +268,7 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
           out.units[x] += amt * s;
           out.load[x][type] += amt * s;
           const lost = s * (1 - nsurv[x]);
-          if (!isAsync && lost > 0) out.fails['external-down'] = (out.fails['external-down'] || 0) + amt * lost;
+          if (!isAsync && lost > 0) { out.fails['external-down'] = (out.fails['external-down'] || 0) + amt * lost; blame(id, 'external-down', amt * lost); }
           s *= nsurv[x];
           l += EXT_LAT * (penUtil ? pen(penUtil[x] || 0) : 1);
           l95 += EXT_LAT * (penUtil ? queueFactor(penUtil[x] || 0) : 1);
@@ -286,7 +286,7 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
       for (const a of acts) {
         const m = amt * a.f;
         if (a.act === 'fail') {
-          if (!isAsync) fail(type, m, a.why);
+          if (!isAsync) fail(type, m, a.why, id);
         } else if (a.act === 'finish') {
           if (!isAsync) {
             out.typeTot[type] += m;
@@ -311,10 +311,15 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
       }
       path.delete(id);
     }
-    function fail(type: TrafficType, m: number, why: string) {
+    /** C9: who the failed requests are blamed on (the card where the request got stuck), by reason. */
+    function blame(id: string, why: string, m: number) {
+      const at = (out.failAt[id] ||= {});
+      at[why] = (at[why] || 0) + m;
+    }
+    function fail(type: TrafficType, m: number, why: string, id: string) {
       out.typeTot[type] += m;
       out.total += m;
-      if (why) out.fails[why] = (out.fails[why] || 0) + m;
+      if (why) { out.fails[why] = (out.fails[why] || 0) + m; blame(id, why, m); }
     }
     clients.forEach((c) => {
       TYPES.forEach((t) => {
@@ -363,7 +368,7 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
     typeSuccess: TYPES.reduce((o, t) => ((o[t] = res.typeTot[t] > 0 ? res.typeOk[t] / res.typeTot[t] : 1), o), {} as Traffic),
     maxUtil: maxU, bottleneck: maxId,
     headroom: maxU > 0 ? 1 / maxU : 99,
-    asyncOk, fails: res.fails, stats: res, traffic,
+    asyncOk, fails: res.fails, failAt: res.failAt, stats: res, traffic,
     resolve, // for the visual simulation sampler
     dead,
     // only with a Scheduler on the board, so an analysis of the basics stays exactly the legacy one

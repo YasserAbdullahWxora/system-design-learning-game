@@ -88,3 +88,62 @@ export function liveHelp(l: NodeLive, role: LiveRole | boolean = 'node'): { k: s
     { k: `${l.pct}%`, v: `هو مليان قد إيه من طاقته${cap ? ` (يقدر يشيل حوالي \u2068${cap} req/s\u2069)` : ''}: ${how}` },
   ];
 }
+
+/** C9: why requests fail at a card, in plain words: what is wrong, and what to do about it. */
+export interface FailReason {
+  /** Short, fits on the card: «مفيش Worker». */
+  text: string;
+  /** What to do. */
+  fix: string;
+  /** Share of all the requests that die here, in percent. */
+  pct: number;
+}
+
+const FAIL_WHY: Record<string, [string, string]> = {
+  'no-path': ['مفيش طريق للطلب', 'وصّل المستخدم بـ App أو Load Balancer.'],
+  'cdn-dead-end': ['الـ CDN مش موصول بحاجة بعده', 'وصّله بالسيرفر أو الـ Storage اللي هيجيب منه الملفات.'],
+  'lb-dead-end': ['مفيش App بعد الـ Load Balancer', 'وصّله بسيرفر App واحد على الأقل.'],
+  'gateway-dead-end': ['مفيش App بعد الـ Gateway', 'وصّله بالسيرفرات اللي بيوزّع عليها.'],
+  'frontend-no-api': ['مش موصول بـ API', 'وصّله بـ Gateway أو Load Balancer أو App.'],
+  'no-db': ['مفيش Database', 'وصّله بـ Database، أو راجع نوع الطلب اللي الوصلة بتسمح بيه.'],
+  'no-store': ['مفيش مكان للرفع', 'وصّله بـ Queue أو Storage.'],
+  'cache-write': ['الـ Cache مش بياخد كتابة', 'خلّي الكتابة تروح للـ Database مباشرة (الوصلة تبقى read بس).'],
+  'cache-miss-dead-end': ['الـ Cache مش موصول بـ Database', 'وصّل الـ Cache بالـ Database علشان الـ miss يلاقي حاجة.'],
+  'replica-upload': ['الـ Replica مش بتاخد رفع', 'وجّه الرفع لـ Storage أو Queue بدل الـ Replica.'],
+  'queue-no-worker': ['مفيش Worker', 'وصّل الـ Queue بـ Worker يسحب منها.'],
+  'topic-no-sub': ['مفيش مشترك في الـ Topic', 'وصّل الـ Topic بـ Worker أو App يستقبل منه.'],
+  'search-write': ['الـ Search Index مش بياخد الكتابة دي', 'غذّيه بوصلة async من الـ Database.'],
+  'search-empty': ['الـ Search Index فاضي', 'وصّل له وصلة async من الـ Database أو Worker.'],
+  'cron-no-target': ['الـ Scheduler مش موصول بحاجة', 'وصّله بـ Queue أو Worker.'],
+  'external-down': ['الخدمة الخارجية واقعة', 'حط Queue و Worker بين الـ App والخدمة، علشان الطلب ميستناهاش.'],
+  cycle: ['الطلب بيلف في دايرة', 'شيل الوصلة اللي بترجّع الطلب لورا.'],
+  unknown: ['نوع component مش معروف', 'بدّله بـ component من المكتبة.'],
+};
+
+/**
+ * Why a card fails requests, or null when it fails none (or is idle / dead: its own state says that).
+ * A broken connection says what is missing; a card that is simply too small says it is over its capacity.
+ */
+export function failReason(
+  an: Pick<Analysis, 'util' | 'failAt'> & { dead?: Set<string>; stats?: { total: number } } | null | undefined,
+  id: string,
+): FailReason | null {
+  if (!an || an.dead?.has(id)) return null;
+  const total = an.stats?.total || 0;
+  const at = an.failAt?.[id];
+  if (at) {
+    let top: string | null = null;
+    for (const [why, m] of Object.entries(at)) if (m > 1e-9 && (!top || m > at[top])) top = why;
+    if (top) {
+      const [text, fix] = FAIL_WHY[top] || ['الطلبات بتقع هنا', 'راجع وصلات الـ component ده.'];
+      return { text, fix, pct: total > 0 ? Math.round((at[top] / total) * 100) : 0 };
+    }
+  }
+  const u = an.util?.[id] || 0;
+  if (u > OVER_AT) return {
+    text: 'فوق طاقته: ' + Math.round((1 - 1 / u) * 100) + '% بتقع',
+    fix: 'زوّد الـ instances أو الـ capacity، أو شيل عنه حمل بـ Cache أو Queue.',
+    pct: 0,
+  };
+  return null;
+}

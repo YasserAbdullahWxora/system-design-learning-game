@@ -1,0 +1,412 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`golden designs (C6): the numbers of every use case > blog 1`] = `
+{
+  "availability": 40,
+  "bottleneck": "a1",
+  "buildDays": 6.5,
+  "cost": 160,
+  "latency": 59.3,
+  "p95": 132.3,
+  "peakLatency": 72.5,
+  "peakP95": 190.3,
+  "peakSuccess": 1,
+  "peakUtil": {
+    "a1": 0.688,
+    "d1": 0.4,
+  },
+  "requirements": [
+    "success=ok",
+    "latency=ok",
+    "components=ok",
+  ],
+  "spof": [
+    "a1",
+    "d1",
+  ],
+  "success": 1,
+  "warnings": [
+    "warn:App Server نقطة ضعف (SPOF): لو وقع الموقع يقف.",
+    "warn:Database نقطة ضعف (SPOF): لو وقع الموقع يقف.",
+  ],
+}
+`;
+
+exports[`golden designs (C6): the numbers of every use case > chat 1`] = `
+{
+  "availability": 70,
+  "bottleneck": "d1",
+  "buildDays": 50.8,
+  "cost": 770,
+  "latency": 115.8,
+  "p95": 231.5,
+  "peakLatency": 141.9,
+  "peakP95": 613.4,
+  "peakSuccess": 1,
+  "peakUtil": {
+    "a1": 0.625,
+    "a2": 0.625,
+    "a3": 0.625,
+    "a4": 0.625,
+    "a5": 0.625,
+    "c1": 0.105,
+    "d1": 0.933,
+    "d2": 0.933,
+    "l1": 0.125,
+    "q1": 0.002,
+    "r1": 0.093,
+    "s1": 0.011,
+    "w1": 0.747,
+  },
+  "requirements": [
+    "success=ok",
+    "latency=ok",
+    "db=miss",
+    "background=ok",
+  ],
+  "spof": [
+    "l1",
+  ],
+  "success": 1,
+  "warnings": [
+    "info:الـ Cache ممكن يرجع data قديمة بعد الكتابة. لازم تعمل invalidation.",
+    "warn:Load Balancer نقطة ضعف (SPOF): لو وقع الموقع يقف.",
+  ],
+}
+`;
+
+exports[`golden designs (C6): the numbers of every use case > feed 1`] = `
+{
+  "availability": 100,
+  "bottleneck": "d1",
+  "buildDays": 46.4,
+  "cost": 700,
+  "latency": 103.3,
+  "p95": 293.3,
+  "peakLatency": 134.2,
+  "peakP95": 629.2,
+  "peakSuccess": 1,
+  "peakUtil": {
+    "a1": 0.813,
+    "a2": 0.813,
+    "a3": 0.813,
+    "a4": 0.813,
+    "c1": 0.163,
+    "cdn1": 0.02,
+    "d1": 0.91,
+    "l1": 0.13,
+    "q1": 0.003,
+    "r1": 0.217,
+    "s1": 0.033,
+    "w1": 0.433,
+    "w2": 0.433,
+  },
+  "requirements": [
+    "success=ok",
+    "latency=ok",
+    "db=miss",
+    "background=ok",
+  ],
+  "spof": [],
+  "success": 1,
+  "warnings": [
+    "info:الـ Cache ممكن يرجع data قديمة بعد الكتابة. لازم تعمل invalidation.",
+  ],
+}
+`;
+
+exports[`golden designs (C6): the numbers of every use case > notifications 1`] = `
+{
+  "availability": 10,
+  "bottleneck": "w1",
+  "buildDays": 45.7,
+  "cost": 660,
+  "latency": 54.5,
+  "p95": 138.2,
+  "peakLatency": 65.8,
+  "peakP95": 200,
+  "peakSuccess": 1,
+  "peakUtil": {
+    "a1": 0.688,
+    "a2": 0.688,
+    "c1": 0.023,
+    "d1": 0.46,
+    "l1": 0.055,
+    "q1": 0.018,
+    "w1": 1,
+    "w2": 1,
+    "w3": 1,
+    "w4": 1,
+    "w5": 1,
+    "w6": 1,
+    "x1": 0.18,
+  },
+  "requirements": [
+    "success=ok",
+    "background=ok",
+    "headroom=miss",
+  ],
+  "spof": [
+    "l1",
+    "d1",
+    "q1",
+  ],
+  "success": 1,
+  "warnings": [
+    "info:الـ Cache ممكن يرجع data قديمة بعد الكتابة. لازم تعمل invalidation.",
+    "warn:Load Balancer نقطة ضعف (SPOF): لو وقع الموقع يقف.",
+    "warn:Database نقطة ضعف (SPOF): لو وقع الموقع يقف.",
+    "warn:Queue نقطة ضعف (SPOF): لو وقع الموقع يقف.",
+  ],
+}
+`;
+
+exports[`golden designs (C6): the numbers of every use case > payments 1`] = `
+{
+  "availability": 40,
+  "bottleneck": "w1",
+  "buildDays": 37.3,
+  "cost": 560,
+  "latency": 302.4,
+  "p95": 467.8,
+  "peakLatency": 332.6,
+  "peakP95": 857.7,
+  "peakSuccess": 1,
+  "peakUtil": {
+    "a1": 0.325,
+    "a2": 0.325,
+    "a3": 0.325,
+    "a4": 0.325,
+    "d1": 0.93,
+    "l1": 0.052,
+    "q1": 0.003,
+    "r1": 0.25,
+    "w1": 1,
+    "x1": 0.282,
+  },
+  "requirements": [
+    "success=ok",
+    "latency=ok",
+    "db=miss",
+    "background=ok",
+  ],
+  "spof": [
+    "l1",
+    "x1",
+  ],
+  "success": 1,
+  "warnings": [
+    "warn:الـ App مستني الـ 3rd-party API في كل طلب (حوالي 250ms). لو وقع، طلباتك بتقع معاه. حط Queue و Worker بينهم.",
+    "warn:Load Balancer نقطة ضعف (SPOF): لو وقع الموقع يقف.",
+    "warn:3rd-party API نقطة ضعف (SPOF): لو وقع الموقع يقف.",
+  ],
+}
+`;
+
+exports[`golden designs (C6): the numbers of every use case > ride 1`] = `
+{
+  "availability": 70,
+  "bottleneck": "d1",
+  "buildDays": 49.4,
+  "cost": 750,
+  "latency": 105.9,
+  "p95": 239.8,
+  "peakLatency": 152.2,
+  "peakP95": 1157.8,
+  "peakSuccess": 1,
+  "peakUtil": {
+    "a1": 0.737,
+    "a2": 0.737,
+    "a3": 0.737,
+    "a4": 0.737,
+    "a5": 0.737,
+    "c1": 0.14,
+    "d1": 0.964,
+    "d2": 0.964,
+    "l1": 0.147,
+    "q1": 0.002,
+    "r1": 0.124,
+    "w1": 0.56,
+  },
+  "requirements": [
+    "success=ok",
+    "latency=ok",
+    "db=miss",
+    "headroom=miss",
+  ],
+  "spof": [
+    "l1",
+  ],
+  "success": 1,
+  "warnings": [
+    "info:الـ Cache ممكن يرجع data قديمة بعد الكتابة. لازم تعمل invalidation.",
+    "warn:Load Balancer نقطة ضعف (SPOF): لو وقع الموقع يقف.",
+  ],
+}
+`;
+
+exports[`golden designs (C6): the numbers of every use case > search 1`] = `
+{
+  "availability": 10,
+  "bottleneck": "a1",
+  "buildDays": 35.5,
+  "cost": 590,
+  "latency": 63.8,
+  "p95": 171.7,
+  "peakLatency": 90.5,
+  "peakP95": 398.5,
+  "peakSuccess": 1,
+  "peakUtil": {
+    "a1": 0.894,
+    "a2": 0.894,
+    "a3": 0.894,
+    "a4": 0.894,
+    "c1": 0.137,
+    "cdn1": 0.026,
+    "d1": 0.537,
+    "l1": 0.143,
+    "x1": 0.195,
+  },
+  "requirements": [
+    "success=ok",
+    "latency=ok",
+    "headroom=miss",
+  ],
+  "spof": [
+    "l1",
+    "c1",
+    "x1",
+  ],
+  "success": 1,
+  "warnings": [
+    "warn:الـ Worker مش واخد شغل من Queue.",
+    "info:الـ Cache ممكن يرجع data قديمة بعد الكتابة. لازم تعمل invalidation.",
+    "warn:Load Balancer نقطة ضعف (SPOF): لو وقع الموقع يقف.",
+    "warn:Cache (Redis) نقطة ضعف (SPOF): لو وقع الموقع يقف.",
+    "warn:Search Index نقطة ضعف (SPOF): لو وقع الموقع يقف.",
+  ],
+}
+`;
+
+exports[`golden designs (C6): the numbers of every use case > shop 1`] = `
+{
+  "availability": 70,
+  "bottleneck": "a1",
+  "buildDays": 49.7,
+  "cost": 740,
+  "latency": 50.4,
+  "p95": 165.8,
+  "peakLatency": 81.4,
+  "peakP95": 400.5,
+  "peakSuccess": 1,
+  "peakUtil": {
+    "a1": 0.827,
+    "a2": 0.827,
+    "a3": 0.827,
+    "a4": 0.827,
+    "a5": 0.827,
+    "c1": 0.2,
+    "cdn1": 0.032,
+    "d1": 0.8,
+    "l1": 0.165,
+    "q1": 0.005,
+    "r1": 0.267,
+    "w1": 0.8,
+    "w2": 0.8,
+  },
+  "requirements": [
+    "success=ok",
+    "headroom=miss",
+    "spof=miss",
+    "background=ok",
+  ],
+  "spof": [
+    "l1",
+  ],
+  "success": 1,
+  "warnings": [
+    "info:الـ Cache ممكن يرجع data قديمة بعد الكتابة. لازم تعمل invalidation.",
+    "warn:Load Balancer نقطة ضعف (SPOF): لو وقع الموقع يقف.",
+  ],
+}
+`;
+
+exports[`golden designs (C6): the numbers of every use case > shortener 1`] = `
+{
+  "availability": 40,
+  "bottleneck": "a1",
+  "buildDays": 29.4,
+  "cost": 510,
+  "latency": 82.7,
+  "p95": 201,
+  "peakLatency": 125.2,
+  "peakP95": 441.9,
+  "peakSuccess": 1,
+  "peakUtil": {
+    "a1": 0.894,
+    "a2": 0.894,
+    "a3": 0.894,
+    "a4": 0.894,
+    "c1": 0.195,
+    "d1": 0.607,
+    "l1": 0.143,
+    "r1": 0.26,
+  },
+  "requirements": [
+    "success=ok",
+    "latency=ok",
+    "spof=miss",
+  ],
+  "spof": [
+    "l1",
+    "c1",
+  ],
+  "success": 1,
+  "warnings": [
+    "info:الـ Cache ممكن يرجع data قديمة بعد الكتابة. لازم تعمل invalidation.",
+    "warn:Load Balancer نقطة ضعف (SPOF): لو وقع الموقع يقف.",
+    "warn:Cache (Redis) نقطة ضعف (SPOF): لو وقع الموقع يقف.",
+  ],
+}
+`;
+
+exports[`golden designs (C6): the numbers of every use case > video 1`] = `
+{
+  "availability": 70,
+  "bottleneck": "w1",
+  "buildDays": 36.1,
+  "cost": 560,
+  "latency": 68.9,
+  "p95": 198,
+  "peakLatency": 68.9,
+  "peakP95": 222.5,
+  "peakSuccess": 1,
+  "peakUtil": {
+    "a1": 0.56,
+    "a2": 0.56,
+    "a3": 0.56,
+    "c1": 0.078,
+    "cdn1": 0.052,
+    "d1": 0.468,
+    "l1": 0.067,
+    "q1": 0.005,
+    "s1": 0.078,
+    "w1": 0.867,
+    "w2": 0.867,
+  },
+  "requirements": [
+    "success=ok",
+    "latency=ok",
+    "background=ok",
+    "headroom=miss",
+  ],
+  "spof": [
+    "cdn1",
+  ],
+  "success": 1,
+  "warnings": [
+    "info:الـ Cache ممكن يرجع data قديمة بعد الكتابة. لازم تعمل invalidation.",
+    "warn:CDN نقطة ضعف (SPOF): لو وقع الموقع يقف.",
+  ],
+}
+`;

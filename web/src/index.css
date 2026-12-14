@@ -51,6 +51,7 @@
 .board.cards .node .txt { flex: 1; }
 .board.cards .node .sub.live { text-transform: none; letter-spacing: 0; color: hsl(var(--foreground)); }
 .board.cards .node .sub.live.st-over, .board.cards .node .sub.live.st-dead { color: hsl(var(--destructive)); }
+.board.cards .node .sub.fail-why { color: hsl(var(--destructive)); font-weight: 800; text-transform: none; letter-spacing: 0; white-space: normal; line-height: 1.25; }
 .board.cards .node .sub.live.st-idle { color: hsl(var(--muted-foreground)); }
 .board.cards .node .meter { display: block; height: 6px; margin-top: 3px; border: 1.5px solid #000; border-radius: 4px; background: hsl(var(--card)); overflow: hidden; }
 .board.cards .node .meter i { display: block; height: 100%; transition: width .35s ease, background-color .35s ease; }
@@ -274,7 +275,16 @@
 .pg-run .run-bn { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; padding: .6rem .1rem .4rem; font-size: .8rem; font-weight: 700; color: hsl(var(--muted-foreground)); }
 .pg-run .run-bn b { font-size: .95rem; font-weight: 800; color: hsl(var(--foreground)); }
 .pg-run .run-bn.bad b { color: hsl(0 70% 42%); }
+.pg-run .run-bn.warn b { color: hsl(30 90% 36%); }
 
+.pg-run .run-cmp { margin: .2rem .85rem .4rem; padding: .55rem .65rem; border: 1.5px solid hsl(var(--foreground) / .5); border-radius: 10px; font-size: .82rem; font-weight: 700; line-height: 1.5; }
+.pg-run .run-cmp h5 { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 0 .3rem; font-size: .8rem; font-weight: 800; color: hsl(var(--muted-foreground)); }
+.pg-run .run-cmp .cmp-change { font-family: var(--font-en); font-weight: 800; }
+.pg-run .run-cmp .cmp-deltas { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; }
+.pg-run .run-cmp .cmp-d { border: 1.5px solid currentColor; border-radius: 999px; padding: 0 .5rem; font-weight: 800; }
+.pg-run .run-cmp .cmp-d.good { color: hsl(var(--success)); }
+.pg-run .run-cmp .cmp-d.bad { color: hsl(0 70% 42%); }
+.pg-run .run-cmp .cmp-btn { border: 0; background: none; padding: 0; font: inherit; font-size: .75rem; font-weight: 800; text-decoration: underline; cursor: pointer; color: inherit; }
 .pg-run .run-notes { display: flex; flex-direction: column; min-height: 0; border-top: 1px solid hsl(var(--foreground) / .12); margin-top: .2rem; }
 .pg-run .run-notes-head { display: flex; align-items: center; gap: .45rem; width: 100%; border: 0; background: none; color: inherit; padding: .6rem .85rem; font: inherit; font-size: .9rem; font-weight: 800; cursor: pointer; }
 .pg-run .run-notes-head:hover { background: hsl(var(--foreground) / .04); }
@@ -490,6 +500,13 @@
 .est-years th { font-weight: 700; color: hsl(var(--muted-foreground)); }
 .est-total { margin: .5rem 0 .2rem; font-size: .84rem; font-weight: 800; }
 .est-total b { font-size: 1.15rem; }
+
+/* C7: what the simulation computes and what it does not (Help tab) */
+.help-model { margin: .8rem 0 .4rem; border: 1.5px solid hsl(var(--foreground) / .5); border-radius: 10px; padding: .5rem .7rem; font-size: .85rem; line-height: 1.65; }
+.help-model summary { cursor: pointer; font-weight: 800; }
+.help-model h6 { margin: .6rem 0 .2rem; font-size: .8rem; font-weight: 800; color: hsl(var(--muted-foreground)); }
+.help-model ul { margin: 0; padding-inline-start: 1.1rem; }
+
 /* D10: presentation mode. The chrome hides, the board flies from frame to frame, a small bar says which slide. */
 .pg-shell.presenting .pg-filebar, .pg-shell.presenting .pg-rail, .pg-shell.presenting .pg-lib, .pg-shell.presenting .pg-view,
 .pg-shell.presenting .pg-run, .pg-shell.presenting .pg-dock, .pg-shell.presenting .tbox, .pg-shell.presenting .btools,

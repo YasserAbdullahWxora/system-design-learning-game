@@ -1,6 +1,6 @@
 /* The live numbers on a card (core/live.ts) and the tidy layout (core/layout.ts). */
 import { describe, expect, it } from 'vitest';
-import { USECASES, analyze, formatRps, liveHelp, liveLine, liveRole, nodeLive } from '@/core';
+import { USECASES, analyze, failReason, formatRps, liveHelp, liveLine, liveRole, nodeLive } from '@/core';
 import { depthFromClient, tidyLayout } from '@/core/layout.ts';
 
 const T = (n: number) => ({ static: 0, read: n, write: 0, upload: 0 });
@@ -135,5 +135,35 @@ describe('liveHelp: what the card numbers mean', () => {
   });
   it('liveRole goes by what a component behaves like', () => {
     expect(['client', 'cron', 'thirdparty', 'app'].map(liveRole)).toEqual(['client', 'cron', 'external', 'node']);
+  });
+});
+
+describe('C9: why a card fails requests', () => {
+  const T2 = (t: Partial<{ static: number; read: number; write: number; upload: number }>) => ({ static: 0, read: 0, write: 0, upload: 0, ...t });
+  const run = (nodes: [string, string][], edges: [string, string][], traffic = T2({ upload: 50 })) =>
+    analyze({ nodes: nodes.map(([id, type]) => ({ id, type })), edges: edges.map(([from, to]) => ({ from, to })), traffic });
+  it('a Queue with no Worker says «مفيش Worker», with the fix', () => {
+    const an = run([['c', 'client'], ['a', 'app'], ['q', 'queue']], [['c', 'a'], ['a', 'q']]);
+    const why = failReason(an, 'q');
+    expect(why?.text).toBe('مفيش Worker');
+    expect(why?.fix).toContain('Worker');
+    expect(why?.pct).toBe(100);
+    expect(failReason(an, 'a')).toBeNull();
+  });
+  it('an App with no Database says so', () => {
+    const an = run([['c', 'client'], ['a', 'app']], [['c', 'a']], T2({ read: 10 }));
+    expect(failReason(an, 'a')?.text).toBe('مفيش Database');
+  });
+  it('a card over its capacity says how much of the requests it drops', () => {
+    const an = run([['c', 'client'], ['a', 'app'], ['d', 'db']], [['c', 'a'], ['a', 'd']], T2({ read: 100000 }));
+    const why = failReason(an, 'a');
+    expect(why?.text).toContain('فوق طاقته');
+    expect(why?.text).toContain('%');
+  });
+  it('a healthy card and a dead one say nothing', () => {
+    const an = run([['c', 'client'], ['a', 'app'], ['d', 'db']], [['c', 'a'], ['a', 'd']], T2({ read: 10 }));
+    expect(failReason(an, 'a')).toBeNull();
+    expect(failReason(null, 'a')).toBeNull();
+    expect(failReason({ ...an, dead: new Set(['a']) }, 'a')).toBeNull();
   });
 });

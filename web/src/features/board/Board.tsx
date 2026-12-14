@@ -11,7 +11,7 @@ import { Fragment, memo, useEffect, useId, useLayoutEffect, useRef, useState, us
 import { ACTIONS, BoardController, KEY_HELP, TOOLS, type Tool } from './BoardController'
 import { CORNERS, HANDLES, clamp, sideMid, sizeOf, type BendHandle, type Side } from './geometry'
 import { ComponentTip, type TipAt } from './ComponentTip'
-import { cloudName, EDGE_TRAFFIC_LABEL, HIT, MAX_INSTANCES, behaviorOf, defaultCapacity, hasCapacity, hasHitRate, instancesOf, isNarrow, liveLine, liveRole, nodeLive, ownership } from '@/core'
+import { cloudName, EDGE_TRAFFIC_LABEL, HIT, MAX_INSTANCES, behaviorOf, defaultCapacity, hasCapacity, hasHitRate, failReason, instancesOf, isNarrow, liveLine, liveRole, nodeLive, ownership } from '@/core'
 import { ConnectPicker } from './ConnectPicker'
 import { miniMap, panForMapPoint } from './minimap'
 import { edgeShown, stickyShown } from './layers'
@@ -372,7 +372,7 @@ function nodeSig(ctrl: BoardController, n: BoardNode, near: boolean): string {
     ctrl.mode, ctrl.cards ? 1 : 0, ctrl.selN.has(n.id) ? 1 : 0, ctrl.popped.has(n.id) ? 1 : 0, ctrl.hot.has(n.id) ? 1 : 0,
     near ? 1 : 0, ctrl.linkFrom === n.id ? 1 : 0,
     m.u, m.over, m.dead, m.spof, m.warnd,
-    live ? live.state + liveLine(live, client) : '',
+    live ? live.state + liveLine(live, client) + (client ? '' : failReason(ctrl.liveAn, n.id)?.text ?? '') : '',
     pin ? pin.sev + pin.n : '',
   ].join('|')
 }
@@ -414,6 +414,7 @@ function NodeCardView({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; 
   const client = sends(n.type)
   // a «رسم بس» component is only drawn: no live numbers, its card says so instead
   const live = ctrl.cards && ctrl.showUtil && !n.visualOnly ? nodeLive(ctrl.liveAn, n.id, client) : null
+  const why = live && !client ? failReason(ctrl.liveAn, n.id) : null
   const barColor = m.u > 1.02 ? 'hsl(var(--destructive))' : m.u > 0.75 ? 'hsl(var(--accent))' : 'hsl(var(--success))'
   return (
     <div
@@ -465,6 +466,11 @@ function NodeCardView({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; 
               <span className="sub vo" data-testid="node-visual" title="رسم بس: مش بيدخل في الـ simulation">رسم بس</span>
             ) : (
               <span className="sub">{sub}</span>
+            )}
+            {why && (
+              <span className="sub fail-why" data-testid="node-fail" title={why.fix}>
+                {why.text}
+              </span>
             )}
             {live && !client && (
               <span className="meter">
