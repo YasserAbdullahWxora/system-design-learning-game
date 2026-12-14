@@ -41,3 +41,5 @@ export type { SharedBoard } from './share.ts';
 export { designDoc } from './designDoc.ts';
 export type { DesignDocInput, DocRow, DocSection, SimSummary } from './designDoc.ts';
 export * from './diagramImport.ts';
+export { PROFILES, describeTimeline, fmtClock, fmtSeconds, profileMoment, profileOf, runTimeline, summarizeTimeline } from './timeline.ts';
+export type { Moment, Point, Profile, ProfileId, TimelineSummary } from './timeline.ts';

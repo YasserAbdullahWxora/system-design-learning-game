@@ -3,7 +3,8 @@
  * Each one reads the engine's numbers and says them in a sentence; the logic is in core/, not here.
  */
 import { registry } from '@/features/board/registry'
-import type { Evaluation, Graph } from '@/core'
+import { useMemo, useState } from 'react'
+import { PROFILES, describeTimeline, profileMoment, profileOf, runTimeline, summarizeTimeline, type Evaluation, type Graph, type Point, type ProfileId } from '@/core'
 
 const label = (G: Graph, id: string) => {
   const n = G.nodes.find((x) => x.id === id)
@@ -68,6 +69,57 @@ export function ResilienceBlock({ G, m }: { G: Graph; m: Evaluation }) {
           </div>
         )
       })}
+    </section>
+  )
+}
+
+/** The line of success over the time, with the load behind it (and, for a fault experiment, the faulty stretch shaded). */
+export function TimelineChart({ pts, testid }: { pts: Point[]; testid: string }) {
+  const W = 300, H = 86, T = pts[pts.length - 1]?.t || 1
+  const maxM = Math.max(1.0001, ...pts.map((p) => p.mult))
+  const x = (t: number) => (t / T) * W
+  const line = pts.map((p) => x(p.t).toFixed(1) + ',' + (H - 4 - p.success * (H - 8)).toFixed(1)).join(' ')
+  const load = pts.map((p) => x(p.t).toFixed(1) + ',' + (H - (p.mult / maxM) * (H - 8)).toFixed(1)).join(' ')
+  const dt = T / Math.max(1, pts.length - 1)
+  return (
+    <svg className="tl-chart" data-testid={testid} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="النجاح على الوقت">
+      {pts.filter((p) => p.faulty).map((p) => <rect key={p.t} x={x(p.t)} y={0} width={Math.max(1, x(dt))} height={H} className="tl-fault" />)}
+      <polyline points={`0,${H} ${load} ${W},${H}`} className="tl-load" />
+      <line x1={0} x2={W} y1={H - 4 - 0.95 * (H - 8)} y2={H - 4 - 0.95 * (H - 8)} className="tl-goal" />
+      <polyline points={line} className="tl-line" />
+    </svg>
+  )
+}
+
+/** C15: the load changing over the time (spike، ramp، a whole day، a thundering herd) and how the design lives through it. */
+export function TimelineBlock({ G, peak }: { G: Graph; peak: number }) {
+  const [id, setId] = useState<ProfileId | null>(null)
+  const pts = useMemo(() => {
+    if (!id) return null
+    const p = profileOf(id)
+    return runTimeline(G, profileMoment(id, Math.max(2, peak)), p.duration, p.steps, registry.comp)
+  }, [G, id, peak])
+  const sum = useMemo(() => (pts ? summarizeTimeline(pts) : null), [pts])
+  return (
+    <section className="run-cmp" data-testid="pg-timeline">
+      <h5><span>الـ traffic على الوقت</span></h5>
+      <div className="tl-btns">
+        {PROFILES.map((p) => (
+          <button key={p.id} className={'cmp-btn tl-btn' + (id === p.id ? ' on' : '')} data-testid="pg-timeline-profile" data-id={p.id} aria-pressed={id === p.id} title={p.hint} onClick={() => setId(id === p.id ? null : p.id)}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      {!id && <span>اختار شكل الحمل وشوف التصميم بيعيش إزاي.</span>}
+      {id && pts && sum && (
+        <>
+          <TimelineChart pts={pts} testid="pg-timeline-chart" />
+          <span data-testid="pg-timeline-sum" dir="auto">{describeTimeline(sum, id)}</span>
+          {Object.entries(sum.maxInstances).map(([nid, v]) => (
+            <span key={nid} className="lab-note" dir="auto">{label(G, nid)}: وصل لحد <bdi className="latin">{v}</bdi> نسخة</span>
+          ))}
+        </>
+      )}
     </section>
   )
 }

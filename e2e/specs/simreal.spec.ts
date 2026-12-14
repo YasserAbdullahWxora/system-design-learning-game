@@ -55,4 +55,21 @@ test.describe('Real system', () => {
     await page.reload();
     await expect(pg.node('app').first().getByTestId('node-resilience')).toContainText('CB');
   });
+
+  test('C15: pick a traffic shape and the panel draws how the design lives through it', async ({ pg, page }) => {
+    await pg.open();
+    await pg.loadUseCase('blog');
+    await pg.live.click();
+    const block = page.getByTestId('pg-timeline');
+    await expect(block).toBeVisible();
+    await expect(page.getByTestId('pg-timeline-chart')).toHaveCount(0);
+    for (const id of ['spike', 'ramp', 'day', 'herd']) {
+      await block.locator(`[data-testid="pg-timeline-profile"][data-id="${id}"]`).click();
+      await expect(page.getByTestId('pg-timeline-chart')).toBeVisible();
+      await expect(page.getByTestId('pg-timeline-sum')).toContainText('نجاح');
+    }
+    // the day is told in clock time when it fails, in seconds otherwise: either way a sentence
+    await block.locator('[data-testid="pg-timeline-profile"][data-id="day"]').click();
+    await expect(page.getByTestId('pg-timeline-sum')).toHaveText(/%/);
+  });
 });

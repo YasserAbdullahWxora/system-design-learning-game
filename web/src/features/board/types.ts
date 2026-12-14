@@ -48,6 +48,8 @@ export interface BoardNode {
   timeoutMs?: number
   rateLimit?: number
   breaker?: boolean
+  /** C12 / C20: the region it runs in */
+  region?: string
   /** a note attached to the card (D12): it moves with the card and is drawn in the exported picture */
   note?: string
 }

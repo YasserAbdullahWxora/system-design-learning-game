@@ -89,6 +89,8 @@ export interface GraphNode {
   rateLimit?: number;
   /** C17 Circuit Breaker: when what it calls fails more than half the time it stops calling (a few probes only), so that one can recover. */
   breaker?: boolean;
+  /** C12 / C20: the region it runs in («us-east»، «eu»، «asia»…); a region can go down. */
+  region?: string;
   /** A note attached to the card (D12): drawn next to it, moves with it, is in the exported picture; the engine ignores it. */
   note?: string;
 }
@@ -136,6 +138,8 @@ export interface AnalyzeOptions {
   lose?: Record<string, number>;
   /** C16: node id → exactly this many instances run (what is running right now), instead of autoscaling to the load. */
   fixed?: Record<string, number>;
+  /** C15: how much of its usual hit rate a CDN / Cache has right now (0 = cold, just started or flushed; missing = 1). */
+  hitScale?: number;
 }
 
 /** A node as the engine sees it: `type` is the behavior (custom → base), `kind` is the real catalog type. */

@@ -546,3 +546,13 @@
 
 .est-steplist { margin: 0 0 .5rem; padding-inline-start: 1.1rem; display: grid; gap: .35rem; font-size: .85rem; }
 .est-steplist .est-why { display: block; }
+
+/* C15 / C12: the timeline chart */
+.pg-run .tl-btns { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .35rem; }
+.pg-run .tl-btn { border: 1.5px solid currentColor; border-radius: 999px; padding: 0 .5rem; text-decoration: none; }
+.pg-run .tl-btn.on { background: hsl(var(--accent)); color: #0d0d0d; }
+.pg-run .tl-chart { width: 100%; height: auto; display: block; border: 1.5px solid hsl(var(--foreground) / .5); border-radius: 8px; margin: .2rem 0; background: hsl(var(--background)); }
+.pg-run .tl-line { fill: none; stroke: hsl(var(--foreground)); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.pg-run .tl-load { fill: hsl(var(--accent) / .3); stroke: none; }
+.pg-run .tl-goal { stroke: hsl(var(--success)); stroke-dasharray: 3 3; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.pg-run .tl-fault { fill: hsl(0 70% 50% / .18); }

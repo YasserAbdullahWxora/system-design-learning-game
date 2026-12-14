@@ -187,6 +187,7 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
   /** May the arrow a → b carry this request? (a hand-off to a queue / topic is where background work starts) */
   const allowed = (a: string, b: string, type: TrafficType, background: boolean) =>
     carries(lane[a + '>' + b], type, background || byId[b].type === 'queue' || byId[b].type === 'topic');
+  const hs = typeof opts.hitScale === 'number' && Number.isFinite(opts.hitScale) ? clamp(opts.hitScale, 0, 1) : 1;
   const cronRate = opts.cronBurst ? CRON_BURST : CRON_RPS;
   const outsOfType = (n: SimNode, types: string[], type: TrafficType, background: boolean) =>
     outs[n.id].filter((id) => types.includes(byId[id].type) && allowed(n.id, id, type, background));
@@ -228,7 +229,7 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
         return fwd(n, type === 'static' ? STATIC_ENTRY : ENTRY, 1) || FAIL('no-path');
       case 'cdn':
         if (type === 'static') {
-          const hit = hitOf(n, HIT.cdn);
+          const hit = hitOf(n, HIT.cdn) * hs;
           const miss = fwd(n, [['lb', 'app', 'gateway', 'frontend'], ['storage']], 1 - hit);
           return ([{ f: hit, act: 'finish', hit: 'cdn' }] as FlowAction[]).concat(miss || [{ f: 1 - hit, act: 'finish', origin: true }]);
         }
@@ -254,7 +255,7 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
         return fwd(n, [['queue', 'topic'], ['storage'], ['db']], 1) || FAIL('no-store');
       case 'cache': {
         if (type !== 'read') return FAIL('cache-write');
-        const hit = hitOf(n, HIT.cache);
+        const hit = hitOf(n, HIT.cache) * hs;
         const miss = fwd(n, [['replica', 'db']], 1 - hit) ||
           (parent && byId[parent] ? fwd(byId[parent], [['replica', 'db']], 1 - hit) : null);
         return ([{ f: hit, act: 'finish', hit: 'cache' }] as FlowAction[]).concat(miss || FAIL('cache-miss-dead-end', 1 - hit));
