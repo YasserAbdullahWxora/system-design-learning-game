@@ -391,3 +391,10 @@
 .crash-detail { font-family: ui-monospace, monospace; font-size: .85rem; opacity: .7; direction: ltr; text-align: left; }
 .crash-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 .crash-actions button { font: inherit; font-weight: 700; padding: .45rem 1rem; border: 2px solid #1a1a1a; border-radius: 8px; background: #ffd23f; cursor: pointer; }
+
+/* A3 / A4: storage by year, and the monthly bill */
+.est-years { width: 100%; margin-top: .5rem; border-collapse: collapse; font-size: .72rem; text-align: left; }
+.est-years th, .est-years td { padding: .2rem .35rem; border-bottom: 1px solid hsl(var(--foreground) / .08); }
+.est-years th { font-weight: 700; color: hsl(var(--muted-foreground)); }
+.est-total { margin: .5rem 0 .2rem; font-size: .84rem; font-weight: 800; }
+.est-total b { font-size: 1.15rem; }
