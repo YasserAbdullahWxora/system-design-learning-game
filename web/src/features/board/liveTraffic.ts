@@ -230,7 +230,7 @@ export class LiveTraffic {
     // each; when one doesn't answer, the request fails here
     if (d.type !== 'static' && CALLS_EXTERNAL.has(this.baseOf(n))) {
       let lost = false
-      for (const x of this.externalsOf(id)) {
+      for (const x of this.externalsOf(id, d.type, d.async)) {
         const fails = Math.random() > (an.nsurv[x] == null ? 1 : an.nsurv[x])
         this.send({ ...d, side: fails ? 'fails' : 'ok' }, id, x)
         if (fails) lost = true
@@ -240,7 +240,7 @@ export class LiveTraffic {
         return
       }
     }
-    const acts = an.resolve(n, d.type, d.parent)
+    const acts = an.resolve(n, d.type, d.parent, d.async)
     let r = Math.random(), s = 0, a = acts[acts.length - 1]
     for (const x of acts) { s += x.f; if (r <= s) { a = x; break } }
     if (a.act === 'fail') {
@@ -266,10 +266,12 @@ export class LiveTraffic {
   }
 
   /** The 3rd-party APIs a component is linked to (simulated ones only: not «رسم بس», not down for good). */
-  private externalsOf(id: string): string[] {
+  private externalsOf(id: string, type: TrafficType, background: boolean): string[] {
     const out: string[] = []
     for (const e of this.host.edges) {
       if (e.from !== id) continue
+      // an arrow that carries only other kinds of request (C2) is not called for this one
+      if (e.carries && e.carries !== 'all' && (e.carries === 'async' ? !background : e.carries !== type)) continue
       const t = this.host.nodeById(e.to)
       if (t && !t.visualOnly && this.baseOf(t) === 'thirdparty') out.push(t.id)
     }

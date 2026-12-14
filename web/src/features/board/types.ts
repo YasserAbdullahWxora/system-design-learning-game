@@ -3,7 +3,7 @@
  * panels call. Step 2 of the migration defined this surface around the legacy board; step 6 rebuilt the board in
  * React behind the same surface, so the Playground did not change.
  */
-import type { Analysis, Evaluation, Graph, Traffic } from '@/core'
+import type { Analysis, EdgeTraffic, Evaluation, Graph, Traffic } from '@/core'
 
 export interface BoardOptions {
   mode?: 'edit' | 'mini'
@@ -37,6 +37,10 @@ export interface BoardNode {
   h?: number
   /** «رسم بس» (R4): drawn on the board, left out of the simulation */
   visualOnly?: boolean
+  /** C3: how many copies run (missing = 1), what one copy handles, and a CDN / Cache's own hit rate (0..1) */
+  instances?: number
+  capacity?: number
+  hitRate?: number
   /** a note attached to the card (D12): it moves with the card and is drawn in the exported picture */
   note?: string
 }
@@ -57,6 +61,8 @@ export interface BoardEdge {
   /** where along that side (0 = its start: left or top, 1 = its end) the student put the end; missing = the board spreads it */
   fromAt?: number
   toAt?: number
+  /** what the arrow carries (C2); missing = everything */
+  carries?: EdgeTraffic
 }
 /** A card's side: left, right, top, bottom. */
 export type EdgeSide = 'l' | 'r' | 't' | 'b'

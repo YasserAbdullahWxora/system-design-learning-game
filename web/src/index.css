@@ -130,6 +130,11 @@
 .einsp .ei-q { color: hsl(var(--foreground)); font-size: .78rem; font-weight: 800; }
 /* the choices: one per row, the protocol on the left, its kind as a chip on the right */
 .einsp .ei-opts { display: grid; gap: .3rem; }
+.einsp .ei-carries { display: grid; gap: .3rem; border-top: 1.5px dashed hsl(var(--foreground) / .25); padding-top: .5rem; }
+.einsp .ei-opts.row { grid-template-columns: repeat(3, 1fr); }
+.einsp .ei-opts.row .ei-opt { padding: .25rem .35rem; gap: .3rem; }
+.einsp .ei-opts.row .ei-opt b { font-size: .7rem; }
+.elab .ec { font-weight: 900; }
 .einsp .ei-opt { display: flex; align-items: center; gap: .45rem; width: 100%; padding: .3rem .5rem; border: 1.5px solid hsl(var(--foreground) / .25); border-radius: 8px; background: hsl(var(--card)); color: inherit; font: inherit; text-align: start; cursor: pointer; direction: ltr; transition: border-color .1s, background .1s; }
 .einsp .ei-opt b { flex: 1; min-width: 0; font-size: .76rem; font-weight: 800; overflow-wrap: anywhere; }
 .einsp .ei-opt:hover { border-color: hsl(var(--foreground)); }
@@ -383,6 +388,23 @@
 .nbar .nb-info { padding: .15rem .3rem; }
 .nbar .nb-info.on { background: hsl(var(--primary) / .12); color: hsl(var(--primary)); }
 
+/* C3: a component's numbers (copies, capacity, hit rate) in the bar over it */
+.nbar .nb-cfg { display: flex; align-items: center; gap: .35rem; padding-inline: .2rem; }
+.nbar .nb-f { display: inline-flex; align-items: center; gap: .25rem; font-size: .68rem; font-weight: 800; color: hsl(var(--muted-foreground)); white-space: nowrap; cursor: text; }
+.nbar .nb-num { width: 3.1em; padding: .1rem .25rem; border: 1.5px solid #000; border-radius: 6px; background: hsl(var(--background)); color: hsl(var(--foreground)); font: inherit; font-size: .76rem; font-weight: 800; text-align: center; direction: ltr; }
+.nbar .nb-num.wide { width: 4.6em; }
+.nbar .nb-num:focus { outline: 2px solid hsl(var(--accent)); outline-offset: 1px; }
+.node .inst { position: absolute; top: -9px; inset-inline-start: -6px; padding: 0 .35rem; border: 1.5px solid #000; border-radius: 999px; background: hsl(var(--accent)); color: #0d0d0d; font-size: .68rem; font-weight: 900; line-height: 1.4; }
+.pg-run .run-mets > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+/* C8: what is wrong with the drawing, above the run button */
+.pg-dock .pg-valid { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); width: min(460px, 92vw); max-height: 36vh; overflow: auto; display: grid; gap: .3rem; padding: .55rem .6rem; background: hsl(var(--card)); color: hsl(var(--card-foreground)); border: 2px solid #000; border-radius: 12px; box-shadow: 0 4px 0 #000; direction: rtl; text-align: start; }
+.pg-valid h4 { margin: 0; font-size: .8rem; font-weight: 900; }
+.pg-valid .vi { display: grid; gap: .1rem; padding: .3rem .5rem; border: 1.5px solid hsl(var(--foreground) / .25); border-inline-start: 5px solid hsl(var(--destructive)); border-radius: 8px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.pg-valid .vi.warn { border-inline-start-color: hsl(var(--accent)); }
+.pg-valid .vi:hover { background: hsl(var(--muted)); }
+.pg-valid .vi-t { font-size: .76rem; font-weight: 800; line-height: 1.45; }
+.pg-valid .vi-f { font-size: .72rem; color: hsl(var(--muted-foreground)); line-height: 1.4; }
 /* D13: the minimap, and design / simulation mode (design mode: no scoreboard, no dock) */
 .minimap { position: absolute; left: 8px; bottom: 56px; z-index: 12; overflow: hidden; border: 2px solid #000; background: hsl(var(--card)); box-shadow: var(--shadow-sm); cursor: crosshair; touch-action: none; direction: ltr; }
 .minimap .mm-item { position: absolute; background: hsl(var(--foreground) / .45); border-radius: 1px; pointer-events: none; }

@@ -9,7 +9,7 @@
  * numbered pins on problem components) and feeds the live simulation.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
-import { CRON_BURST, analyze, chaosVictim, checkRequirements, evaluate, simGraph, type Evaluation, type Graph, type Requirement, type TrafficType } from '@/core'
+import { CRON_BURST, analyze, chaosVictim, checkRequirements, evaluate, simGraph, validateDesign, type Evaluation, type Graph, type Requirement, type TrafficType } from '@/core'
 import { Icon } from '@/features/board/Icon'
 import { RING_COLOR_VAR, TRAFFIC_COLOR_VAR } from '@/features/board/liveTraffic'
 import { registry } from '@/features/board/registry'
@@ -73,6 +73,8 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
   const warns = useMemo(() => (m ? m.warnings.map((x, i) => ({ ...x, n: i + 1 })) : []), [m])
   const reqs = useMemo(() => (G && m ? checkRequirements(m, G, requirements, registry.comp) : []), [G, m, requirements])
 
+  // C8: what is wrong with the drawing itself, said before the student runs it
+  const issues = useMemo(() => (design ? validateDesign(design, registry.comp) : []), [design])
   const crons = useMemo(() => idsLike(G, 'cron'), [G])
   /** The analysis the live traffic shows: the load, plus whatever the scenario says. */
   const scenarioAn = (s: Scenario = scn.current) =>
@@ -283,6 +285,7 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
               <>
                 <Metric real={real} label="نجاح الطلبات" tone={tone(p.success >= 0.97, p.success >= 0.85)} value={Math.round(p.success * 100) + '%'} />
                 <Metric real={real} label="Latency" tone={tone(p.latency <= 120, p.latency <= 250)} value={p.latency > 9000 ? '--' : Math.round(p.latency) + 'ms'} />
+                <Metric real={real} label="p95" tone={tone(p.p95 <= 300, p.p95 <= 800)} value={p.p95 > 9000 ? '--' : Math.round(p.p95) + 'ms'} />
                 <Metric real={real} label="SPOF" tone={tone(m.spof === 0, m.spof <= 2)} value={m.spof} />
                 <Metric real={real} label="التعقيد" tone={tone(m.complexity <= 35, m.complexity <= 60)} value={m.complexity} />
               </>
@@ -327,6 +330,25 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
 
       <div className="pg-dock fl" ref={dockRef}>
         {live && <TrafficLegend />}
+        {!live && issues.length > 0 && (
+          <section className="pg-valid" data-testid="pg-validation" aria-label="قبل ما تشغّل">
+            <h4>قبل ما تشغّل: {issues.length === 1 ? 'في مشكلة' : issues.length + ' مشاكل'}</h4>
+            {issues.map((x, i) => (
+              <button
+                key={x.code + i}
+                className={'vi ' + x.sev}
+                data-testid="pg-validation-item"
+                data-code={x.code}
+                onMouseEnter={() => board?.highlight(x.ids)}
+                onMouseLeave={() => board?.highlight([])}
+                onClick={() => jumpTo(x.ids)}
+              >
+                <span className="vi-t">{x.text}</span>
+                <span className="vi-f">{x.fix}</span>
+              </button>
+            ))}
+          </section>
+        )}
         <button className={'pbtn big ' + (live ? 'danger' : 'accent')} id="pg-live" data-testid="pg-live" onClick={toggleLive}>
           <Icon name={live ? 'stop' : 'play'} size={18} />
           <span>{live ? 'وقّف الـ traffic' : 'شغّل الـ traffic'}</span>

@@ -1,0 +1,75 @@
+/*
+ * Per-node config (C3): how many copies of a component run (`instances`), what one copy handles (`capacity`) and,
+ * for a CDN / Cache, how much it answers itself (`hitRate`). These fields are saved with the board, so a board
+ * saved before C3 (without them) must open exactly as it was: `migrateDesign` fills nothing in and drops anything
+ * that is not a sane number, so the engine's defaults (1 instance, the catalog's capacity, the default hit rate) apply.
+ * Pure: no React, no DOM.
+ */
+import { ALL_COMP } from './data.ts';
+import { isNarrow } from './edges.ts';
+import type { ComponentCatalog, GraphEdge, GraphNode } from './types.ts';
+
+/** Version of the saved board's shape: 2 = nodes may carry instances / capacity / hitRate, arrows may carry `carries`. */
+export const DESIGN_VERSION = 2;
+export const MAX_INSTANCES = 99;
+
+export interface NodeConfig { instances?: number; capacity?: number; hitRate?: number }
+
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/** The fields of a node's config that are worth saving: a whole number of instances above 1, a capacity above 0, a hit rate in 0..1. */
+export function cleanConfig(c: Partial<Record<keyof NodeConfig, unknown>>): NodeConfig {
+  const out: NodeConfig = {};
+  const i = num(c.instances);
+  if (i != null && Math.floor(i) > 1) out.instances = Math.min(MAX_INSTANCES, Math.floor(i));
+  const cap = num(c.capacity);
+  if (cap != null && cap > 0) out.capacity = Math.round(cap * 100) / 100;
+  const h = num(c.hitRate);
+  if (h != null && h >= 0 && h <= 1) out.hitRate = Math.round(h * 1000) / 1000;
+  return out;
+}
+
+/** The node with its config replaced by `patch` (a field set to null / undefined goes back to its default). */
+export function withConfig<N extends GraphNode>(n: N, patch: { [K in keyof NodeConfig]?: number | null }): N {
+  const merged: Partial<Record<keyof NodeConfig, unknown>> = { instances: n.instances, capacity: n.capacity, hitRate: n.hitRate, ...patch };
+  const out = { ...n };
+  delete out.instances;
+  delete out.capacity;
+  delete out.hitRate;
+  return Object.assign(out, cleanConfig(merged));
+}
+
+/** Does this component have a hit rate (a CDN or a Cache, or a custom one that behaves like one)? */
+export function hasHitRate(type: string, comp: ComponentCatalog = ALL_COMP): boolean {
+  const t = comp[type]?.base || type;
+  return t === 'cdn' || t === 'cache';
+}
+
+/** Is the card a place with a capacity to set (not the user, not a Scheduler: they have none)? */
+export function hasCapacity(type: string, comp: ComponentCatalog = ALL_COMP): boolean {
+  const c = comp[type];
+  return !!c && Number.isFinite(c.cap);
+}
+
+/** The catalog's capacity of one instance. */
+export const defaultCapacity = (type: string, comp: ComponentCatalog = ALL_COMP): number => comp[type]?.cap ?? 0;
+
+/** The fields a node saves: only the ones that differ from the defaults, so an untouched node saves exactly as before. */
+export const configToSave = (n: NodeConfig): NodeConfig => cleanConfig(n);
+
+/** Bring a saved design up to the current shape (see the top of the file). Pure: returns new arrays, never touches the input. */
+export function migrateDesign<D extends { nodes: GraphNode[]; edges: GraphEdge[] }>(d: D): D {
+  const nodes = d.nodes.map((n) => {
+    const out = { ...n };
+    delete out.instances;
+    delete out.capacity;
+    delete out.hitRate;
+    return Object.assign(out, cleanConfig(n));
+  });
+  const edges = d.edges.map((e) => {
+    const out = { ...e };
+    if (!isNarrow(e.carries)) delete out.carries;
+    return out;
+  });
+  return { ...d, nodes, edges };
+}

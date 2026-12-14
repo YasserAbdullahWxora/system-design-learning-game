@@ -4,7 +4,7 @@
  * picked says so and offers «غيّرها برضه». core/edges.ts decides everything; this only shows it and reports clicks.
  */
 import { useState } from 'react'
-import { choicesFor, labelOf } from '@/core'
+import { EDGE_TRAFFIC, EDGE_TRAFFIC_LABEL, choicesFor, labelOf } from '@/core'
 import type { BoardController } from './BoardController'
 import { Icon } from './Icon'
 import { registry } from './registry'
@@ -13,6 +13,13 @@ const KIND_HINT: Record<string, string> = {
   sync: 'Sync: اللي بيطلب واقف مستني الرد. لو التاني بطّأ، هو كمان بيبطّأ.',
   async: 'Async: بيبعت ويكمّل شغله. الرد (لو فيه) بييجي بعدين.',
   replication: 'Replication: نسخة من الداتا بتتنقل لوحدها.',
+}
+
+const CARRY_HINT: Record<'read' | 'write' | 'upload' | 'async', string> = {
+  read: 'الطلبات دي بس (قراءة) بتعدّي من هنا. أي نوع تاني بيدوّر على طريق تاني.',
+  write: 'الكتابة بس بتعدّي من هنا. القراءة مش بتروح للطرف التاني.',
+  upload: 'الرفع بس بيعدّي من هنا.',
+  async: 'الشغل اللي في الخلفية بس (Worker، Topic، Queue) بيعدّي من هنا. الطلب اللي المستخدم مستنيه لأ.',
 }
 
 export function EdgeInspector({ ctrl, edgeKey }: { ctrl: BoardController; edgeKey: string }) {
@@ -80,6 +87,30 @@ export function EdgeInspector({ ctrl, edgeKey }: { ctrl: BoardController; edgeKe
           <p className="ei-hint">{KIND_HINT[info.kind]}</p>
         </>
       )}
+
+      <div className="ei-carries" data-testid="edge-carries">
+        <p className="ei-q">الوصلة دي بتشيل إيه؟</p>
+        <div className="ei-opts row" role="radiogroup" aria-label="نوع الـ traffic على الوصلة">
+          {EDGE_TRAFFIC.map((c) => {
+            const on = (e.carries || 'all') === c
+            return (
+              <button
+                key={c}
+                role="radio"
+                aria-checked={on}
+                className={'ei-opt' + (on ? ' on' : '')}
+                data-testid="edge-carries-choice"
+                data-carries={c}
+                onClick={() => ctrl.setEdgeCarries(edgeKey, c)}
+              >
+                <span className="ei-dot" aria-hidden="true" />
+                <b>{EDGE_TRAFFIC_LABEL[c]}</b>
+              </button>
+            )
+          })}
+        </div>
+        {(e.carries || 'all') !== 'all' && <p className="ei-hint">{CARRY_HINT[e.carries as 'read']}</p>}
+      </div>
 
       <div className="ei-foot">
         {showChoices && canReset && (

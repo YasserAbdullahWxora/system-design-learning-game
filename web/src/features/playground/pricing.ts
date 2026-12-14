@@ -1,5 +1,5 @@
 /* Playground prices and number formats, ported from legacy/js/playground.js (REAL, usdOf, fmt, money). */
-import { fmtBytes, type ComponentCatalog, type Estimate } from '@/core'
+import { fmtBytes, instancesOf, type ComponentCatalog, type Estimate } from '@/core'
 
 /** Rough real-world monthly prices (USD) for the equivalent cloud piece. Illustrative, not a quote. */
 export const REAL: Record<string, { usd: number; what: string }> = {
@@ -41,9 +41,9 @@ export const money = (n: number) => '$' + (n >= 100 ? Math.round(n).toLocaleStri
 export const DOMAIN_USD_YEAR = 12
 
 /** Monthly bill of a design: one row per component type (count, type, USD) plus the domain. */
-export function monthly(G: { nodes: { type: string }[] }, comp: ComponentCatalog) {
+export function monthly(G: { nodes: { type: string; instances?: number }[] }, comp: ComponentCatalog) {
   const counts: Record<string, number> = {}
-  G.nodes.filter((n) => n.type !== 'client' && comp[n.type]).forEach((n) => (counts[n.type] = (counts[n.type] || 0) + 1))
+  G.nodes.filter((n) => n.type !== 'client' && comp[n.type]).forEach((n) => (counts[n.type] = (counts[n.type] || 0) + instancesOf(n)))
   let total = DOMAIN_USD_YEAR / 12
   const rows = Object.keys(counts).map((t) => {
     const c = counts[t] * usdOf(t, comp)

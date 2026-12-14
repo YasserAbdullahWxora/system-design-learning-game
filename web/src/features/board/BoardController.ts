@@ -10,7 +10,7 @@
  * .snote[data-nid], .edge-hit[data-i]...), exactly like the legacy board, so behavior and CSS stay identical.
  */
 import type { Evaluation, Analysis, Graph, Traffic } from '@/core'
-import { chooseEdge, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, tidyLayout, type EdgeChoice } from '@/core'
+import { cleanConfig, configToSave, withConfig, chooseEdge, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, setCarries, tidyLayout, type EdgeChoice, type EdgeTraffic } from '@/core'
 import { CARD, NODE_MAX, NODE_MIN, TILE, ZOOM_MAX, ZOOM_MIN, center, clamp, edgePaths, labelPoint, nearestSide, resizeBox, sideAt, sizeOf, snap, type Corner, type EdgePaths, type Handle, type Side, type Size } from './geometry'
 import { sfx } from './legacyHelpers'
 import { LiveTraffic } from './liveTraffic'
@@ -60,6 +60,7 @@ const nodeShape = (n: BoardNode) => ({
   ...(n.w ? { w: n.w } : {}),
   ...(n.h ? { h: n.h } : {}),
   ...(n.visualOnly ? { visualOnly: true } : {}),
+  ...configToSave(n),
   ...(n.note ? { note: n.note } : {}),
 })
 const stickyShape = (t: Sticky): Sticky =>
@@ -486,6 +487,16 @@ export class BoardController implements BoardApi {
     this.redraw()
     this.changed()
   }
+  /** Set a component's instances / capacity / hit rate (null = back to the default). One undo step. */
+  setNodeConfig(id: string, patch: { instances?: number | null; capacity?: number | null; hitRate?: number | null }) {
+    const i = this.nodes.findIndex((n) => n.id === id)
+    if (i < 0 || this.running || this.nodes[i].type === 'client') return
+    const next = withConfig(this.nodes[i], patch)
+    if (JSON.stringify(nodeShape(next)) === JSON.stringify(nodeShape(this.nodes[i]))) return
+    this.nodes[i] = next
+    this.redraw()
+    this.changed()
+  }
   /** Rename a component on the board (empty = back to its catalog name). One undo step. */
   renameNode(id: string, name: string) {
     const n = this.nodeById(id)
@@ -515,6 +526,15 @@ export class BoardController implements BoardApi {
     this.selEdge = key
     this.edgeInspector = !!key && inspect
     this.emit()
+  }
+  /** What an arrow carries (C2): everything, one kind of request, or only background work. One undo step. */
+  setEdgeCarries(key: string, c: EdgeTraffic) {
+    const i = this.edges.findIndex((e) => e.from + '>' + e.to === key)
+    if (i < 0 || this.running) return
+    this.edges[i] = setCarries(this.edges[i], c)
+    sfx('click')
+    this.redraw()
+    this.changed()
   }
   /** Save the student's choice on an arrow (null = back to what the rule says). One undo step. */
   setEdgeChoice(key: string, c: EdgeChoice | null) {
@@ -646,6 +666,7 @@ export class BoardController implements BoardApi {
       const c: BoardNode = { id: 'n' + this.nextNode++, type: n.type, x: n.x + 30, y: n.y + 30 }
       if (n.visualOnly) c.visualOnly = true
       if (n.label) c.label = n.label
+      Object.assign(c, cleanConfig(n))
       if (n.note) c.note = n.note
       map[n.id] = c.id
       return c
