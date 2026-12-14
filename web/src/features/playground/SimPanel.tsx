@@ -271,6 +271,7 @@ export function SimPanel({ board, design, sim, useCase, open, setOpen, scoreRef,
               <>
                 <Metric real={real} label="نجاح الطلبات" tone={tone(p.success >= 0.97, p.success >= 0.85)} value={Math.round(p.success * 100) + '%'} />
                 <Metric real={real} label="Latency" tone={tone(p.latency <= 120, p.latency <= 250)} value={p.latency > 9000 ? '--' : Math.round(p.latency) + 'ms'} />
+                <Metric real={real} label="p95" tone={tone(p.p95 <= 300, p.p95 <= 800)} value={p.p95 > 9000 ? '--' : Math.round(p.p95) + 'ms'} />
                 <Metric real={real} label="SPOF" tone={tone(m.spof === 0, m.spof <= 2)} value={m.spof} />
                 <Metric real={real} label="التعقيد" tone={tone(m.complexity <= 35, m.complexity <= 60)} value={m.complexity} />
               </>
