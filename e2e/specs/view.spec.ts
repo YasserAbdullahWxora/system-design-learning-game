@@ -168,3 +168,31 @@ test.describe('Playground: top bars do not overlap', () => {
     });
   }
 });
+
+test.describe('Playground: presentation mode (D10)', () => {
+  const design = {
+    nodes: [{ id: 'client', type: 'client', x: 0, y: 0 }, { id: 'a1', type: 'app', x: 400, y: 0 }, { id: 'd1', type: 'db', x: 400, y: 500 }],
+    edges: [{ from: 'client', to: 'a1' }, { from: 'a1', to: 'd1' }],
+    frames: [
+      { id: 'f2', x: 360, y: 440, w: 300, h: 200, text: 'التخزين' },
+      { id: 'f1', x: 360, y: -40, w: 300, h: 200, text: 'الـ API' },
+    ],
+  };
+
+  test('the button needs a frame; frames play as slides in order, and Esc comes back', async ({ pg, page }) => {
+    await expect(page.getByTestId('pg-present-btn')).toBeDisabled();
+    await pg.loadDesign(design);
+    await page.getByTestId('pg-present-btn').click();
+    await expect(page.getByTestId('pg-present-title')).toHaveText('الـ API');
+    await expect(page.getByTestId('pg-filebar')).toBeHidden();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('pg-present-title')).toHaveText('التخزين');
+    await expect(page.getByTestId('pg-present-count')).toHaveText('2 / 2');
+    await expect(page.getByTestId('pg-present-next')).toBeDisabled();
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByTestId('pg-present-title')).toHaveText('الـ API');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('pg-present')).toHaveCount(0);
+    await expect(page.getByTestId('pg-filebar')).toBeVisible();
+  });
+});

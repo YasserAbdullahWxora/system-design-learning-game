@@ -14,9 +14,12 @@ type Props = {
   onHidden: (h: LayerId[]) => void
   minimap: boolean
   onMinimap: (on: boolean) => void
+  /** D10: how many frames (slides) the board has, and start the presentation */
+  slides: number
+  onPresent: () => void
 }
 
-export function ViewControls({ mode, onMode, hidden, onHidden, minimap, onMinimap }: Props) {
+export function ViewControls({ mode, onMode, hidden, onHidden, minimap, onMinimap, slides, onPresent }: Props) {
   const [open, setOpen] = useState(false)
   return (
     <div className="pg-view fl" data-testid="pg-view" role="toolbar" aria-label="العرض">
@@ -50,6 +53,9 @@ export function ViewControls({ mode, onMode, hidden, onHidden, minimap, onMinima
       </div>
       <button className={'pv-btn' + (minimap ? ' on' : '')} aria-pressed={minimap} data-testid="pg-minimap-toggle" title="خريطة صغيرة للبورد كلها" aria-label="خريطة" onClick={() => onMinimap(!minimap)}>
         <Icon name="center" size={16} />
+      </button>
+      <button className="pv-btn" data-testid="pg-present-btn" disabled={!slides} title={slides ? `اعرض التصميم: ${slides} slide (كل frame slide)` : 'ارسم frame (من الأدوات) حوالين جزء من التصميم، وكل frame هيبقى slide'} onClick={onPresent}>
+        عرض
       </button>
     </div>
   )

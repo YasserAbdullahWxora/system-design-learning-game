@@ -32,6 +32,8 @@ import { downloadBlob, downloadText } from '@/app/files'
 import { boardToSVG, svgToPDF, svgToPNG } from '@/features/board/exportImage'
 import { UseCases, type SaveTemplateInput } from './UseCases'
 import { ViewControls } from './ViewControls'
+import { Presenter } from './Presenter'
+import { slidesOf } from '@/features/board/slides'
 import { parseView, type ViewMode } from './viewMode'
 import type { LayerId } from '@/features/board/layers'
 import { spread } from './cards'
@@ -81,6 +83,8 @@ export function Playground() {
   // the use case on the board (null = the student's own design)
   const [uc, setUc] = useState<string | null>(initial.uc)
   const [full, setFull] = useState(false)
+  // D10: presenting the frames as slides
+  const [presenting, setPresenting] = useState(false)
   // the student's own templates (B5), next to the shipped ones in the Use cases tab
   const [mine, setMine] = useState<Template[]>(() => readTemplates(safeStorage()))
   const templates = useMemo(() => allTemplates(mine), [mine])
@@ -477,9 +481,17 @@ export function Playground() {
     }
   }
   const head = TABS[tab]
+  const slideCount = useMemo(() => slidesOf((design as { stickies?: never[] } | null)?.stickies || []).length, [design])
+  const present = useCallback(() => {
+    const b = board.current
+    if (!b || b.running || !slidesOf(b.getGraph().stickies || []).length) return
+    b.setSelection([], [])
+    setPresenting(true)
+  }, [])
+  const stopPresent = useCallback(() => setPresenting(false), [])
 
   return (
-    <div ref={shell} className={'pg-shell' + (libOpen ? '' : ' lib-closed') + (simOpen ? ' sim-open' : '') + (full ? ' is-full' : '') + (view.mode === 'design' ? ' mode-design' : '')} style={{ top: 0 }} data-testid="pg-shell">
+    <div ref={shell} className={'pg-shell' + (libOpen ? '' : ' lib-closed') + (simOpen ? ' sim-open' : '') + (full ? ' is-full' : '') + (view.mode === 'design' ? ' mode-design' : '') + (presenting ? ' presenting' : '')} style={{ top: 0 }} data-testid="pg-shell">
       <Board
         className="pg-canvas"
         testId="pg-board"
@@ -534,6 +546,8 @@ export function Playground() {
         onHidden={(h: LayerId[]) => setView({ hidden: h })}
         minimap={view.minimap}
         onMinimap={(on) => setView({ minimap: on })}
+        slides={slideCount}
+        onPresent={present}
       />
 
       <nav ref={rail} className="pg-rail fl" aria-label="Playground">
@@ -619,6 +633,7 @@ export function Playground() {
         )}
       </aside>
 
+      {presenting && inst && <Presenter board={inst} onExit={stopPresent} />}
       {importing && <ImportDialog onImport={applyImport} onClose={() => setImporting(false)} />}
       {cc && <CustomComponentModal existing={cc.existing} presetName={cc.name} onSave={saveCustom} onClose={() => setCc(null)} />}
     </div>
