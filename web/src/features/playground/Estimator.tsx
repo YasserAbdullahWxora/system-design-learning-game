@@ -9,6 +9,7 @@
 import { useMemo, useState } from 'react'
 import { DEFAULT_ESTIMATE, ESTIMATE_PRESETS, estimate, fmtBits, fmtBytes, fmtCount, type EstimateInput, type Graph, type Traffic } from '@/core'
 import { Icon } from '@/features/board/Icon'
+import { estimateCost, money } from './pricing'
 import { registry } from '@/features/board/registry'
 
 type Field = { k: keyof EstimateInput; label: string; step: number; hint?: (i: EstimateInput) => string; pct?: boolean }
@@ -82,6 +83,7 @@ export function Estimator({ design, input: inp, onInput, onApply }: Props) {
       {f.hint && <small>{f.hint(inp)}</small>}
     </label>
   )
+  const cost = useMemo(() => estimateCost(e, registry.comp), [e])
   const rows = e.sizing.filter((r) => r.need > 0)
 
   return (
@@ -98,7 +100,7 @@ export function Estimator({ design, input: inp, onInput, onApply }: Props) {
       </div>
 
       <div className="est-fields">{MAIN.map(field)}</div>
-      <button className="est-more" aria-expanded={more} onClick={() => setMore(!more)}>
+      <button className="est-more" data-testid="est-more-toggle" aria-expanded={more} onClick={() => setMore(!more)}>
         <span>الافتراضات (الأحجام، المدة، الـ target)</span>
         <Icon name="chev" size={13} className="chev" />
       </button>
@@ -146,6 +148,19 @@ export function Estimator({ design, input: inp, onInput, onApply }: Props) {
           <dd className="latin">{fmtBytes(e.storage.filesPerDay)}</dd>
           <Calc id="filesPerDay">{e.math.filesPerDay}</Calc>
           <dt>
+            Database في اليوم بالنسخ <small>({e.input.replication} نسخ)</small>
+          </dt>
+          <dd className="latin">{fmtBytes(e.storage.dbPerDayCopies)}</dd>
+          <Calc id="dbPerDayCopies">{e.math.dbPerDayCopies}</Calc>
+          <dt>Database في السنة</dt>
+          <dd className="latin" data-testid="est-db-year">{fmtBytes(e.storage.dbPerYear)}</dd>
+          <Calc id="dbPerYear">{e.math.dbPerYear}</Calc>
+          <dt>
+            الـ uploads في السنة <small>(Object Storage لوحدها)</small>
+          </dt>
+          <dd className="latin" data-testid="est-files-year">{fmtBytes(e.storage.filesPerYear)}</dd>
+          <Calc id="filesPerYear">{e.math.filesPerYear}</Calc>
+          <dt>
             الإجمالي في {e.input.years} سنة <small>(الداتا × {e.input.replication} نسخ)</small>
           </dt>
           <dd className="latin">
@@ -153,11 +168,51 @@ export function Estimator({ design, input: inp, onInput, onApply }: Props) {
           </dd>
           <Calc id="storageTotal">{e.math.storageTotal}</Calc>
           <dt>
+            Database واحدة في آخر المدة <small>(نسخة واحدة)</small>
+          </dt>
+          <dd className="latin">{fmtBytes(e.storage.dbSingle)}</dd>
+          <Calc id="dbSingle">{e.math.dbSingle}</Calc>
+          <dt>
             رامات الـ Cache <small>(أكتر 20% بيتقروا)</small>
           </dt>
           <dd className="latin">{fmtBytes(e.cacheBytes)}</dd>
           <Calc id="cacheBytes">{e.math.cacheBytes}</Calc>
         </dl>
+        {e.storage.byYear.length > 1 && (
+          <table className="est-years latin" dir="ltr" data-testid="est-by-year">
+            <thead>
+              <tr>
+                <th>year</th>
+                <th>Database ×{e.input.replication}</th>
+                <th>Object Storage</th>
+                <th>one DB</th>
+              </tr>
+            </thead>
+            <tbody>
+              {e.storage.byYear.map((y) => (
+                <tr key={y.year}>
+                  <td>{y.year}</td>
+                  <td>{fmtBytes(y.db)}</td>
+                  <td>{fmtBytes(y.files)}</td>
+                  <td>{fmtBytes(y.single)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {e.storage.dbOverLimit ? (
+          <p className="est-warn" data-testid="est-db-limit">
+            الـ Database الواحدة هتعدّي <b className="latin">2 TB</b> بعد <b className="latin">{e.storage.dbLimitYear}</b> سنة. بعد كده الـ backup والـ restore والـ index بيتقلوا: قسّمها (sharding) أو انقل القديم لـ archive.
+            <Calc id="dbLimit">{e.math.dbLimit}</Calc>
+          </p>
+        ) : (
+          e.storage.dbLimitYear && (
+            <p className="est-note" data-testid="est-db-limit-ok">
+              الـ Database الواحدة هتوصل <b className="latin">2 TB</b> بعد <b className="latin">{e.storage.dbLimitYear}</b> سنة بالمعدل ده.
+              <Calc id="dbLimit">{e.math.dbLimit}</Calc>
+            </p>
+          )
+        )}
       </section>
 
       <section className="est-sec" data-testid="est-bandwidth">
@@ -208,6 +263,34 @@ export function Estimator({ design, input: inp, onInput, onApply }: Props) {
           <p className="est-warn" data-testid="est-sharding">
             الكتابة لوحدها أكتر من اللي Database واحدة تستحمله. هتحتاج تقسمها على كذا Database (sharding)، أو تحط Queue قدامها.
           </p>
+        )}
+      </section>
+
+      <section className="est-sec" data-testid="est-cost">
+        <h5>
+          التكلفة في الشهر <small>(عدد كل component × سعره)</small>
+        </h5>
+        {cost.rows.length ? (
+          <>
+            <dl className="est-dl">
+              {cost.rows.map((r) => (
+                <div key={r.type} data-testid="est-cost-row" data-type={r.type} style={{ display: 'contents' }}>
+                  <dt>{r.type === 'storage' ? 'Object Storage (الـ uploads)' : r.type === 'egress' ? 'الداتا الطالعة للمستخدمين' : registry.comp[r.type]?.label || r.type}</dt>
+                  <dd className="latin">{money(r.total)}</dd>
+                  <Calc id={'cost-' + r.type}>{r.calc}</Calc>
+                </div>
+              ))}
+            </dl>
+            <p className="est-total">
+              الإجمالي: <b className="latin" data-testid="est-cost-total">{money(cost.total)}</b> في الشهر
+            </p>
+            <Calc id="cost-total">{cost.math}</Calc>
+            <p className="est-note">
+              الأسعار بتزيد على درجات: Database أو Cache بتشيل داتا أكتر بتبقى جهاز أكبر وأغلى، فضعف الـ traffic ممكن يبقى أكتر من ضعف التكلفة. أسعار تقريبية للتوضيح، مش عرض سعر.
+            </p>
+          </>
+        ) : (
+          <p className="est-note">حط عدد مستخدمين علشان تبان التكلفة.</p>
         )}
       </section>
 

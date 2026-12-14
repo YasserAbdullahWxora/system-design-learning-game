@@ -179,3 +179,71 @@ describe('names and times', () => {
     expect(fileSlug('***')).toBe('system-design');
   });
 });
+
+describe('D6: storage full and two tabs', () => {
+  const failing = () => {
+    const st = memoryStorage();
+    let full = false;
+    const set = st.setItem;
+    st.setItem = (k, v) => {
+      if (full) throw new Error('QuotaExceededError');
+      set(k, v);
+    };
+    return { st, fill: (f: boolean) => (full = f) };
+  };
+
+  it('reports a write the browser refused, and keeps the board it already had', () => {
+    const { st, fill } = failing();
+    const results: boolean[] = [];
+    const b = openBoards(st, () => board(1), { onWrite: (ok) => results.push(ok), genId: () => 'x' });
+    fill(true);
+    expect(b.save(board(3))).toBe(false);
+    expect(results.at(-1)).toBe(false);
+    expect(b.load()).toEqual(board(1));
+    fill(false);
+    expect(b.save(board(3))).toBe(true);
+    expect(results.at(-1)).toBe(true);
+    expect(b.load()).toEqual(board(3));
+  });
+
+  it('a second tab does not overwrite what the first one saved', () => {
+    const st = memoryStorage();
+    let i = 0;
+    const open = () => openBoards(st, () => board(1), { genId: () => 't' + ++i });
+    const a = open();
+    const c = open();
+    expect(a.save(board(2))).toBe(true);
+    expect(c.conflicted()).toBe(true);
+    expect(c.save(board(5))).toBe(false);
+    expect(JSON.parse(st.getItem(boardKey(a.current.id))!)).toEqual(board(2));
+    expect(a.conflicted()).toBe(false);
+  });
+
+  it('adopt takes the other tab’s board; overwrite keeps this tab’s', () => {
+    const st = memoryStorage();
+    let i = 0;
+    const open = () => openBoards(st, () => board(1), { genId: () => 't' + ++i });
+    const a = open();
+    const c = open();
+    a.save(board(2));
+    expect(c.adopt()).toEqual(board(2));
+    expect(c.conflicted()).toBe(false);
+    expect(c.save(board(4))).toBe(true);
+    expect(a.conflicted()).toBe(true);
+    expect(a.overwrite(board(6))).toBe(true);
+    expect(a.conflicted()).toBe(false);
+    expect(JSON.parse(st.getItem(boardKey(a.current.id))!)).toEqual(board(6));
+  });
+
+  it('a board created in one tab survives the other tab saving its list', () => {
+    const st = memoryStorage();
+    let i = 0;
+    const open = () => openBoards(st, () => board(1), { genId: () => 't' + ++i });
+    const a = open();
+    const c = open();
+    const made = a.create(board(2), 'من تاب A');
+    c.rename(c.current.id, 'اسم جديد');
+    expect(c.list().map((x) => x.id)).toContain(made.id);
+    expect(open().list()).toHaveLength(2);
+  });
+});

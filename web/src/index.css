@@ -223,7 +223,8 @@
 .fb-fmt b { font-size: .9rem; font-weight: 900; }
 .fb-fmt small { font-size: .68rem; font-weight: 700; color: hsl(var(--muted-foreground)); }
 .fb-fmt:hover small { color: #0d0d0d; }
-.fb-share { display: flex; align-items: center; gap: .5rem; width: 100%; padding: .45rem .55rem; border: 2px dashed hsl(var(--foreground) / .35); border-radius: 9px; background: none; color: hsl(var(--muted-foreground)); font-size: .84rem; cursor: not-allowed; }
+.fb-share { display: flex; align-items: center; gap: .5rem; width: 100%; padding: .45rem .55rem; border: 2px solid #000; border-radius: 9px; background: hsl(var(--card)); box-shadow: 0 2px 0 #000; color: inherit; font-size: .84rem; cursor: pointer; }
+.fb-share:hover { background: hsl(var(--accent)); }
 .fb-share b { font-weight: 900; }
 .fb-share .fb-soon { margin-inline-start: auto; padding: 0 .4rem; border-radius: 999px; background: hsl(var(--muted)); font-size: .66rem; font-weight: 800; }
 /* the Export arrow points down, and up while its menu is open */
@@ -408,3 +409,61 @@
 /* D12: a note attached to a component. It sits under its card, so it moves with it; it is drawn on the board and in the export. */
 .anno { position: absolute; z-index: 2; box-sizing: border-box; padding: .3rem .5rem; border: 2px solid #000; border-radius: 4px; background: #fde68a; color: #0d0d0d; font-size: .76rem; font-weight: 700; line-height: 1.35; pointer-events: none; box-shadow: 0 2px 0 #000; white-space: pre-wrap; overflow-wrap: anywhere; }
 .nbar .nb-note { width: 170px; }
+
+/* ---------- Use cases gallery and «احفظ كـ template» (B5, B7) ---------- */
+.tpl-filters { display: flex; flex-direction: column; gap: .4rem; margin-bottom: .5rem; }
+.tpl-search, .tpl-form input:not([type='checkbox']), .tpl-selects select { box-sizing: border-box; width: 100%; border: 2px solid #000; border-radius: 8px; padding: .3rem .5rem; font: inherit; font-size: .84rem; font-weight: 600; background: hsl(var(--card)); color: inherit; }
+.tpl-search:focus, .tpl-form input:focus, .tpl-selects select:focus { outline: 2px solid hsl(var(--primary)); outline-offset: 1px; }
+.tpl-selects { display: flex; gap: .35rem; }
+.tpl-selects select { flex: 1; min-width: 0; padding: .25rem .3rem; font-size: .78rem; }
+.tpl-count { color: hsl(var(--muted-foreground)); font-weight: 700; }
+.tpl-link { border: 0; background: none; padding: 0; font: inherit; font-size: .78rem; font-weight: 700; color: hsl(var(--primary)); text-decoration: underline; cursor: pointer; }
+.tpl-link.del { color: hsl(0 70% 42%); margin-top: .5rem; display: inline-block; }
+.uc-tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .25rem; }
+.tpl-tag { border: 1.5px solid hsl(var(--foreground) / .35); border-radius: 20px; padding: 0 .45rem; font-size: .7rem; font-weight: 700; color: hsl(var(--muted-foreground)); }
+.tpl-tag.mine { border-color: hsl(var(--primary)); color: hsl(var(--primary)); }
+.uc-brief { display: flex; flex-direction: column; gap: .15rem; margin-top: .3rem; }
+.uc-brief small { font-weight: 700; color: hsl(var(--muted-foreground)); }
+.tpl-save[disabled] { opacity: .5; cursor: not-allowed; }
+.tpl-form { display: flex; flex-direction: column; gap: .5rem; margin-top: .6rem; padding: .7rem; border: 2px solid #000; border-radius: 12px; background: hsl(var(--card)); font-size: .84rem; }
+.tpl-form label { display: flex; flex-direction: column; gap: .15rem; font-weight: 700; }
+.tpl-form fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .2rem; }
+.tpl-form legend { font-weight: 800; margin-bottom: .2rem; }
+.tpl-form label.tpl-req { flex-direction: row; align-items: flex-start; gap: .4rem; font-weight: 600; }
+.tpl-actions { display: flex; align-items: center; gap: .8rem; }
+.tpl-go { border: 2px solid #000; border-radius: 8px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); padding: .3rem 1rem; font: inherit; font-weight: 800; cursor: pointer; }
+.tpl-go:disabled { opacity: .5; cursor: not-allowed; }
+
+/* a shared board (D3): read-only, one bar with the name and «اعمل نسخة عندي» */
+.pg-shared { position: absolute; inset: 0; }
+.pg-shared-bar { position: absolute; top: .8rem; inset-inline: 0; margin-inline: auto; width: max-content; max-width: calc(100% - 1.6rem); display: flex; align-items: center; gap: 1rem; padding: .5rem .7rem .5rem .9rem; z-index: 5; }
+.pg-shared-bar div { display: grid; }
+.pg-shared-bar small { font-size: .74rem; color: hsl(var(--muted-foreground)); }
+.pg-shared-msg { display: grid; justify-items: center; gap: .6rem; padding: 4rem 1rem; text-align: center; }
+.pg-shared .tbox, .pg-shared .btools, .pg-shared .node .del, .pg-shared .port, .pg-shared .nrz, .pg-shared .rz { display: none !important; }
+.pg-shared .node, .pg-shared .snote { cursor: default; }
+
+/* the select on a «رسم بس» card's bar: turn the shape into a component */
+.nbar .nb-conv { max-width: 9.5rem; padding: .1rem .3rem; border: 1.5px solid hsl(var(--border)); border-radius: 6px; background: hsl(var(--background)); color: inherit; font: inherit; font-size: .74rem; font-weight: 800; cursor: pointer; }
+/* import dialog (D4/D5) */
+.imp-form { display: grid; gap: .6rem; direction: rtl; }
+.imp-form textarea { width: 100%; min-height: 11rem; padding: .5rem; border: 2px solid #000; border-radius: 8px; font: .8rem/1.5 ui-monospace, Menlo, monospace; direction: ltr; text-align: left; background: hsl(var(--background)); color: inherit; resize: vertical; }
+.imp-file { display: flex; align-items: center; gap: .5rem; font-size: .84rem; font-weight: 800; }
+.imp-err { padding: .4rem .6rem; border: 2px solid hsl(var(--destructive)); border-radius: 8px; color: hsl(var(--destructive)); font-size: .84rem; font-weight: 800; }
+
+/* D6: saving stopped (storage full / board changed in another tab) */
+.storage-banner { position: sticky; top: 0; z-index: 400; display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; padding: .55rem 1rem; background: #fde8e4; color: #7a1d10; border-bottom: 2px solid #c0392b; font-weight: 600; }
+.storage-banner button { font: inherit; padding: .25rem .7rem; border: 1.5px solid currentColor; border-radius: 6px; background: #fff; color: inherit; cursor: pointer; }
+
+/* D8: the screen crashed; the board is safe */
+.crash { max-width: 640px; margin: 4rem auto; padding: 1.5rem; line-height: 1.8; border: 2px solid var(--ink, #1a1a1a); border-radius: 12px; background: #fff8e1; }
+.crash-detail { font-family: ui-monospace, monospace; font-size: .85rem; opacity: .7; direction: ltr; text-align: left; }
+.crash-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.crash-actions button { font: inherit; font-weight: 700; padding: .45rem 1rem; border: 2px solid #1a1a1a; border-radius: 8px; background: #ffd23f; cursor: pointer; }
+
+/* A3 / A4: storage by year, and the monthly bill */
+.est-years { width: 100%; margin-top: .5rem; border-collapse: collapse; font-size: .72rem; text-align: left; }
+.est-years th, .est-years td { padding: .2rem .35rem; border-bottom: 1px solid hsl(var(--foreground) / .08); }
+.est-years th { font-weight: 700; color: hsl(var(--muted-foreground)); }
+.est-total { margin: .5rem 0 .2rem; font-size: .84rem; font-weight: 800; }
+.est-total b { font-size: 1.15rem; }

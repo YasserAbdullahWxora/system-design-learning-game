@@ -226,7 +226,13 @@ export class BoardController implements BoardApi {
       t.addEventListener(type, fn as EventListener, o)
       offs.push(() => t.removeEventListener(type, fn as EventListener, o))
     }
-    if (this.mode === 'edit') {
+    if (this.mode === 'edit' && this.opts.readOnly) {
+      // read-only: look around (drag to pan, wheel to move or zoom), change nothing
+      on(el, 'wheel', (e: WheelEvent) => this.onWheel(e), { passive: false })
+      on(el, 'pointerdown', (e: PointerEvent) => {
+        if (!closest(e.target, '.btools, .tbox, .zbox, .kbd-panel') && (e.button === 0 || e.button === 1)) this.beginPan(e)
+      })
+    } else if (this.mode === 'edit') {
       on(window, 'keydown', (e: KeyboardEvent) => this.onKey(e))
       on(window, 'keydown', (e: KeyboardEvent) => this.onKeyPan(e))
       on(window, 'keyup', (e: KeyboardEvent) => this.onKeyPan(e))
@@ -538,6 +544,16 @@ export class BoardController implements BoardApi {
     if (v) n.note = v
     else delete n.note
     this.emit()
+    this.changed()
+  }
+  /** Turn a drawn shape (an import's «رسم بس») into a real component of `type`. One undo step. */
+  convertTo(id: string, type: string) {
+    const n = this.nodeById(id)
+    if (!n || n.type === 'client' || type === 'client' || !registry.comp[type] || this.running) return
+    n.type = type
+    delete n.visualOnly
+    sfx('click')
+    this.redraw()
     this.changed()
   }
   deleteEdge(key: string) {

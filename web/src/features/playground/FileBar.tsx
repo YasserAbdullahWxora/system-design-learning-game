@@ -21,6 +21,11 @@ type Props = {
   onRestore: (versionId: string) => void
   onNameVersion: (name: string) => void
   onExport: (format: ExportFormat) => void
+  /** copy a link that opens this board (with its numbers) read-only */
+  onShare: () => void
+  /** D4/D5: open the import dialog; download the board as a Mermaid flowchart */
+  onImport: () => void
+  onExportMermaid: () => void
 }
 
 export type ExportFormat = 'svg' | 'png' | 'pdf'
@@ -28,7 +33,7 @@ export type ExportFormat = 'svg' | 'png' | 'pdf'
 const FORMATS: [ExportFormat, string, string, string][] = [
   ['png', 'PNG', 'صورة', 'صورة عادية، تتبعت في أي حتة'],
   ['svg', 'SVG', 'بتكبر', 'بتكبر من غير ما تبوظ، وتتفتح في Figma'],
-  ['pdf', 'PDF', 'صفحة', 'صفحة واحدة على مقاس التصميم'],
+  ['pdf', 'PDF', 'design doc', 'الرسمة وبعدها الـ requirements والأرقام والتقدير'],
 ]
 
 /** An inline name field: Enter saves, Escape or leaving it cancels. */
@@ -54,7 +59,7 @@ function NameInput({ initial, placeholder, testId, onDone }: { initial: string; 
   )
 }
 
-export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename, onDelete, onRestore, onNameVersion, onExport }: Props) {
+export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename, onDelete, onRestore, onNameVersion, onExport, onImport, onExportMermaid, onShare }: Props) {
   const [open, setOpen] = useState(false)
   const [exp, setExp] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -130,6 +135,14 @@ export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename,
         <Icon name="chev" size={12} className="fb-chev" />
       </button>
 
+      <button className="fb-btn" data-testid="pg-import" title="هات رسمة من Mermaid أو draw.io أو Excalidraw" onClick={act(onImport)}>
+        <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
+          <path d="M12 15V4m-4 4 4-4 4 4" />
+        </svg>
+        <span className="latin">Import</span>
+      </button>
+
       {exp && (
         <div className="fb-menu fb-export" role="menu" data-testid="pg-export-menu">
           <h6>نزّل {cur.name} كـ</h6>
@@ -142,11 +155,15 @@ export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename,
             ))}
           </div>
           <hr />
-          {/* placeholder: sharing a link comes when the Playground lives in the platform (accounts, saved boards) */}
-          <button className="fb-share" role="menuitem" disabled aria-disabled="true" data-testid="pg-share-link" title="قريب: لينك للبورد تبعته لأي حد">
+          <button className="fb-act" role="menuitem" data-testid="pg-export-mermaid" title="نص Mermaid يتحط في README أو GitHub أو Notion" onClick={act(onExportMermaid)}>
+            <Icon name="copy" size={16} />
+            <b className="latin">Mermaid</b>
+          </button>
+          <hr />
+          <button className="fb-share" role="menuitem" data-testid="pg-share-link" title="لينك فيه البورد وأرقام التقدير، يتفتح للقراية بس ومعاه «اعمل نسخة عندي»" onClick={act(onShare)}>
             <Icon name="link" size={16} />
             <b className="latin">Share link</b>
-            <span className="fb-soon">قريب</span>
+            <span className="fb-soon">انسخ</span>
           </button>
         </div>
       )}

@@ -1,5 +1,5 @@
 /* Playground prices and number formats, ported from legacy/js/playground.js (REAL, usdOf, fmt, money). */
-import type { ComponentCatalog } from '@/core'
+import { fmtBytes, type ComponentCatalog, type Estimate } from '@/core'
 
 /** Rough real-world monthly prices (USD) for the equivalent cloud piece. Illustrative, not a quote. */
 export const REAL: Record<string, { usd: number; what: string }> = {
@@ -51,4 +51,101 @@ export function monthly(G: { nodes: { type: string }[] }, comp: ComponentCatalog
     return [counts[t], t, c] as const
   })
   return { rows, total }
+}
+
+/*
+ * A4: the monthly bill of an Estimate = how many of each component it needs × its price, then the data on top.
+ * It is tiered, so doubling the traffic can cost more than double: a Database that holds more data (or a Cache that
+ * holds more of it) is a bigger machine, and a bigger machine costs more than a small one. Egress and Object Storage
+ * go the other way (bulk discounts). Prices are the same illustrative ones as REAL, not a quote.
+ */
+
+/** A bigger machine for a bigger data set: the price of the small one × `mult`, up to `upTo` bytes. */
+export interface SizeTier { upTo: number; mult: number; label: string }
+const GB = 1e9
+const TB = 1e12
+export const DB_TIERS: SizeTier[] = [
+  { upTo: 500 * GB, mult: 1, label: 'small' },
+  { upTo: 1 * TB, mult: 3, label: 'medium' },
+  { upTo: 2 * TB, mult: 6, label: 'large' },
+  { upTo: Infinity, mult: 12, label: 'xlarge' },
+]
+export const CACHE_TIERS: SizeTier[] = [
+  { upTo: 6 * GB, mult: 1, label: 'small' },
+  { upTo: 26 * GB, mult: 4, label: 'medium' },
+  { upTo: Infinity, mult: 16, label: 'large' },
+]
+export const tierOf = (tiers: SizeTier[], bytes: number) => tiers.find((t) => bytes <= t.upTo) || tiers[tiers.length - 1]
+
+/** Object Storage, USD per GB-month. */
+export const STORAGE_USD_GB = 0.023
+/** Data out to users, USD per GB, progressive: the first 10 TB, the next 40 TB, then the rest. */
+export const EGRESS_TIERS: { upTo: number; usd: number }[] = [
+  { upTo: 10_000, usd: 0.09 },
+  { upTo: 50_000, usd: 0.085 },
+  { upTo: Infinity, usd: 0.07 },
+]
+export const egressUsd = (gb: number) => {
+  let left = gb, from = 0, usd = 0
+  for (const t of EGRESS_TIERS) {
+    const part = Math.max(0, Math.min(left, t.upTo - from))
+    usd += part * t.usd
+    left -= part
+    from = t.upTo
+  }
+  return usd
+}
+
+export interface CostRow {
+  /** component type, or 'storage' / 'egress' for the data lines */
+  type: string
+  count: number
+  /** USD a month for one (the tier already applied), or the line's total for the data lines */
+  unit: number
+  total: number
+  /** the working, left to right: count × price (tier) = total */
+  calc: string
+}
+export interface Cost {
+  rows: CostRow[]
+  total: number
+  /** domain, a month */
+  domain: number
+  /** the total, as a sum of the lines */
+  math: string
+}
+
+const usd = (n: number) => money(n)
+
+/** The monthly bill of what the estimate says the design needs (counts at the peak, data after the first year). */
+export function estimateCost(e: Estimate, comp: ComponentCatalog): Cost {
+  const rows: CostRow[] = []
+  // what one Database / Cache has to hold: a Database one copy of a year of records, a Cache the hot 20%
+  const dbBytes = e.storage.dbPerDay * Math.min(365, 365 * e.input.years)
+  const dbTier = tierOf(DB_TIERS, dbBytes)
+  const cacheTier = tierOf(CACHE_TIERS, e.cacheBytes)
+  for (const r of e.sizing) {
+    if (r.need <= 0) continue
+    const base = usdOf(r.type, comp)
+    const tier = r.type === 'db' || r.type === 'replica' ? dbTier : r.type === 'cache' ? cacheTier : null
+    const unit = base * (tier?.mult ?? 1)
+    const total = r.need * unit
+    rows.push({
+      type: r.type, count: r.need, unit, total,
+      calc: r.need + ' × ' + usd(base) + (tier && tier.mult !== 1 ? ' × ' + tier.mult + ' (' + tier.label + ')' : '') + ' = ' + usd(total),
+    })
+  }
+  const fileGB = (e.storage.filesPerDay * Math.min(365, 365 * e.input.years)) / GB
+  if (fileGB > 0) {
+    const t = fileGB * STORAGE_USD_GB
+    rows.push({ type: 'storage', count: 1, unit: t, total: t, calc: fmtBytes(fileGB * GB) + ' × $' + STORAGE_USD_GB + '/GB = ' + usd(t) })
+  }
+  const outGB = ((e.perDay.read * e.input.readKB + e.perDay.static * e.input.staticKB) * 1000 * 30) / GB
+  if (outGB > 0) {
+    const t = egressUsd(outGB)
+    rows.push({ type: 'egress', count: 1, unit: t, total: t, calc: fmtBytes(outGB * GB) + '/month out × ~$' + (t / outGB).toFixed(3) + '/GB = ' + usd(t) })
+  }
+  const domain = DOMAIN_USD_YEAR / 12
+  const total = rows.reduce((s, r) => s + r.total, 0) + domain
+  return { rows, total, domain, math: rows.map((r) => usd(r.total)).join(' + ') + ' + ' + usd(domain) + ' domain = ' + usd(total) }
 }
