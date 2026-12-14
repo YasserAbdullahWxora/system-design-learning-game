@@ -11,7 +11,7 @@
  * `sd3:estimate`; a board saved before A2 opens with that set, and keeps its own from its next save on.
  */
 import { useState } from 'react'
-import { DEFAULT_ESTIMATE, openBoards, readEstimate, type BoardData, type Boards, type ComponentCatalog, type EstimateInput, type GraphEdge, type GraphNode, type Traffic } from '@/core'
+import { DEFAULT_ESTIMATE, DESIGN_VERSION, migrateDesign, openBoards, readEstimate, type BoardData, type Boards, type ComponentCatalog, type EstimateInput, type GraphEdge, type GraphNode, type Traffic } from '@/core'
 import { readJSON, usePersistedState, writeJSON } from '@/app/usePersistedState'
 import { spread } from './cards'
 import { DEFAULT_SIM, DEFAULT_TRAFFIC, MIXES, mixTraffic, type MixId, type SimSettings } from './traffic'
@@ -39,6 +39,8 @@ interface Saved extends Partial<BoardDesign> {
   uc?: string | null
   mix?: string
   v?: number
+  /** shape of the saved design (core/nodeConfig.ts DESIGN_VERSION): missing = saved before C2 / C3 */
+  design?: number
   estimate?: Partial<EstimateInput>
 }
 
@@ -48,7 +50,10 @@ export const START: BoardDesign = { nodes: [{ id: 'client', type: 'client', x: 4
 export function known(g: Partial<BoardDesign>, comp: ComponentCatalog): BoardDesign {
   const nodes = (g.nodes || []).filter((n) => comp[n.type])
   const ids = new Set(nodes.map((n) => n.id))
-  return { nodes, edges: (g.edges || []).filter((e) => ids.has(e.from) && ids.has(e.to)), stickies: g.stickies || [] }
+  // C3 / C2: a board saved before them has no instances / capacity / hit rate / carries (nothing to add: the defaults
+  // apply); a bad value in a hand-edited one is dropped
+  const { nodes: ns, edges } = migrateDesign({ nodes, edges: (g.edges || []).filter((e) => ids.has(e.from) && ids.has(e.to)) })
+  return { nodes: ns, edges, stickies: g.stickies || [] }
 }
 
 const isMix = (m: unknown): m is MixId => typeof m === 'string' && m in MIXES
@@ -104,6 +109,7 @@ function readSaved(saved: Saved | null, comp: ComponentCatalog, oldToo: boolean)
 export function toSaved(g: BoardDesign, sim: SimSettings, uc: string | null, estimate: EstimateInput = DEFAULT_ESTIMATE) {
   return {
     layout: 'cards' as const,
+    design: DESIGN_VERSION,
     nodes: g.nodes,
     edges: g.edges,
     stickies: g.stickies,

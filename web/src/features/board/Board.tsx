@@ -11,7 +11,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncE
 import { ACTIONS, BoardController, KEY_HELP, TOOLS, type Tool } from './BoardController'
 import { CORNERS, HANDLES, clamp, sideMid, sizeOf, type BendHandle, type Side } from './geometry'
 import { ComponentTip, type TipAt } from './ComponentTip'
-import { EDGE_TRAFFIC_LABEL, behaviorOf, isNarrow, liveLine, liveRole, nodeLive, ownership } from '@/core'
+import { EDGE_TRAFFIC_LABEL, HIT, MAX_INSTANCES, behaviorOf, defaultCapacity, hasCapacity, hasHitRate, instancesOf, isNarrow, liveLine, liveRole, nodeLive, ownership } from '@/core'
 import { ConnectPicker } from './ConnectPicker'
 import { EdgeInspector } from './EdgeInspector'
 import { Icon } from './Icon'
@@ -400,6 +400,7 @@ function NodeCard({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; near
           <i style={{ width: clamp(m.u * 100, 0, 100) + '%', background: barColor }} />
         </div>
       )}
+      {instancesOf(n) > 1 && !n.visualOnly && <span className="inst latin" data-testid="node-instances" title={instancesOf(n) + ' نسخ شغالة جنب بعض'}>×{instancesOf(n)}</span>}
       {edit && ctrl.cards && HANDLES.map((c) => (
         <i key={c} className={'nrz ' + c} data-c={c} title="اسحب علشان تكبّر الكارت (دبل كليك يرجّعه)" />
       ))}
@@ -487,6 +488,7 @@ function NodeBar({ ctrl, n, info, onInfo }: { ctrl: BoardController; n: BoardNod
   return (
     <div className="nbar" role="toolbar" aria-label="الـ component" data-testid="node-bar" style={{ left, top }}>
       {renamable && <NodeName key={n.id} ctrl={ctrl} n={n} />}
+      {n.type !== 'client' && !n.visualOnly && <NodeConfig key={n.id} ctrl={ctrl} n={n} />}
       <button
         className={cx('nb-vo', on && 'on')}
         aria-pressed={on}
@@ -517,6 +519,91 @@ function NodeBar({ ctrl, n, info, onInfo }: { ctrl: BoardController; n: BoardNod
         <Icon name="trash" size={14} />
       </button>
     </div>
+  )
+}
+
+/**
+ * C3: the numbers of one component: how many copies run, what one copy handles, and (CDN / Cache) how much it answers
+ * itself. A field left empty (or set back to the default) is not saved. Enter / leaving the field saves.
+ */
+function NodeConfig({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
+  const def = defaultCapacity(n.type, registry.comp)
+  return (
+    <div className="nb-cfg" data-testid="node-config">
+      <CfgField
+        key={"i" + instancesOf(n)}
+        label="نسخ"
+        title="كام نسخة من الـ component ده شغالة جنب بعض. الـ capacity والتكلفة بيتضربوا فيها، ولو واحدة وقعت الباقي بيكمّل"
+        testid="cfg-instances"
+        value={instancesOf(n)}
+        min={1}
+        max={MAX_INSTANCES}
+        onSave={(v) => ctrl.setNodeConfig(n.id, { instances: v })}
+      />
+      {hasCapacity(n.type, registry.comp) && (
+        <CfgField
+          key={"c" + (n.capacity ?? def)}
+          label="capacity"
+          title={'اللي نسخة واحدة بتستحمله في الثانية (الأصلي ' + def + ')'}
+          testid="cfg-capacity"
+          value={n.capacity ?? def}
+          min={1}
+          max={1e9}
+          wide
+          onSave={(v) => ctrl.setNodeConfig(n.id, { capacity: v === def ? null : v })}
+        />
+      )}
+      {hasHitRate(n.type, registry.comp) && (
+        <CfgField
+          key={"h" + n.hitRate}
+          label="hit %"
+          title="نسبة الطلبات اللي بيرد عليها بنفسه من غير ما يسأل اللي وراه"
+          testid="cfg-hit"
+          value={n.hitRate != null ? Math.round(n.hitRate * 100) : Math.round((n.type === 'cdn' || registry.comp[n.type]?.base === 'cdn' ? HIT.cdn : HIT.cache) * 100)}
+          min={0}
+          max={100}
+          onSave={(v) => ctrl.setNodeConfig(n.id, { hitRate: v / 100 })}
+        />
+      )}
+    </div>
+  )
+}
+
+function CfgField({ label, title, testid, value, min, max, wide, onSave }: {
+  label: string; title: string; testid: string; value: number; min: number; max: number; wide?: boolean; onSave: (v: number | null) => void
+}) {
+  const [v, setV] = useState(String(value))
+  const skip = useRef(false)
+  const save = () => {
+    if (skip.current) { skip.current = false; setV(String(value)); return }
+    const x = Number(v)
+    if (v.trim() === '' || !Number.isFinite(x)) { setV(String(value)); return }
+    const c = Math.max(min, Math.min(max, Math.round(x * 100) / 100))
+    setV(String(c))
+    if (c !== value) onSave(c)
+  }
+  return (
+    <label className="nb-f" title={title}>
+      <span className="latin">{label}</span>
+      <input
+        className={'nb-num' + (wide ? ' wide' : '')}
+        data-testid={testid}
+        type="number"
+        inputMode="decimal"
+        min={min}
+        max={max}
+        value={v}
+        onChange={(e) => setV(e.target.value)}
+        onFocus={(e) => e.target.select()}
+        onBlur={save}
+        onPointerDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation()
+          if (e.key === 'Enter') e.currentTarget.blur()
+          if (e.key === 'Escape') { skip.current = true; e.currentTarget.blur() }
+        }}
+      />
+    </label>
   )
 }
 

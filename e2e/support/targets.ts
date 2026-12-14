@@ -9,6 +9,9 @@ type Target = {
   paths: Record<'home' | 'playground' | 'build' | 'learn', string>;
 };
 
+/** E2E_PORT lets several checkouts run the React e2e side by side (each against its own dev server). */
+const REACT_PORT = process.env.E2E_PORT || '5173';
+
 const TARGETS: Record<TargetName, Target> = {
   legacy: {
     name: 'legacy',
@@ -18,8 +21,8 @@ const TARGETS: Record<TargetName, Target> = {
   },
   react: {
     name: 'react',
-    baseURL: 'http://localhost:5173',
-    serve: 'npm --prefix web run dev -- --port 5173 --strictPort',
+    baseURL: `http://localhost:${REACT_PORT}`,
+    serve: `npm --prefix web run dev -- --port ${REACT_PORT} --strictPort`,
     paths: { home: '/#/home', playground: '/#/playground', build: '/#/build', learn: '/#/learn' },
   },
 };

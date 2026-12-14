@@ -23,3 +23,4 @@ export { EDGE_SIDES, EDGE_TRAFFIC, EDGE_TRAFFIC_LABEL, isNarrow, setCarries, cho
 export type { EdgeChoice, EdgeInfo, EdgeLike, EdgeSide } from './edges.ts';
 export { AUTO_EVERY, BOARDS_KEY, BOARD_NAME, MAX_AUTO, boardKey, clock, fileSlug, memoryStorage, openBoards, uniqueName, versionsKey, whenLabel } from './boards.ts';
 export type { BoardData, BoardMeta, BoardStorage, Boards, BoardsOptions, Version } from './boards.ts';
+export { DESIGN_VERSION, MAX_INSTANCES, cleanConfig, configToSave, defaultCapacity, hasCapacity, hasHitRate, migrateDesign, withConfig, type NodeConfig } from './nodeConfig.ts';

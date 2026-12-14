@@ -35,6 +35,10 @@ export interface BoardNode {
   h?: number
   /** «رسم بس» (R4): drawn on the board, left out of the simulation */
   visualOnly?: boolean
+  /** C3: how many copies run (missing = 1), what one copy handles, and a CDN / Cache's own hit rate (0..1) */
+  instances?: number
+  capacity?: number
+  hitRate?: number
 }
 /**
  * An arrow. `kind` / `protocol` / `auto: false` only when the student chose (core/edges.ts). `bend` (card mode):

@@ -10,7 +10,7 @@
  * .snote[data-nid], .edge-hit[data-i]...), exactly like the legacy board, so behavior and CSS stay identical.
  */
 import type { Evaluation, Analysis, Graph, Traffic } from '@/core'
-import { chooseEdge, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, setCarries, tidyLayout, type EdgeChoice, type EdgeTraffic } from '@/core'
+import { cleanConfig, configToSave, withConfig, chooseEdge, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, setCarries, tidyLayout, type EdgeChoice, type EdgeTraffic } from '@/core'
 import { CARD, NODE_MAX, NODE_MIN, TILE, ZOOM_MAX, ZOOM_MIN, center, clamp, edgePaths, labelPoint, nearestSide, resizeBox, sideAt, sizeOf, snap, type Corner, type EdgePaths, type Handle, type Side, type Size } from './geometry'
 import { sfx } from './legacyHelpers'
 import { LiveTraffic } from './liveTraffic'
@@ -59,6 +59,7 @@ const nodeShape = (n: BoardNode) => ({
   ...(n.w ? { w: n.w } : {}),
   ...(n.h ? { h: n.h } : {}),
   ...(n.visualOnly ? { visualOnly: true } : {}),
+  ...configToSave(n),
 })
 const stickyShape = (t: Sticky): Sticky =>
   t.kind === 'rect' ? { id: t.id, kind: 'rect', x: t.x, y: t.y, w: t.w, h: t.h, text: t.text } : { id: t.id, x: t.x, y: t.y, text: t.text }
@@ -465,6 +466,16 @@ export class BoardController implements BoardApi {
     this.redraw()
     this.changed()
   }
+  /** Set a component's instances / capacity / hit rate (null = back to the default). One undo step. */
+  setNodeConfig(id: string, patch: { instances?: number | null; capacity?: number | null; hitRate?: number | null }) {
+    const i = this.nodes.findIndex((n) => n.id === id)
+    if (i < 0 || this.running || this.nodes[i].type === 'client') return
+    const next = withConfig(this.nodes[i], patch)
+    if (JSON.stringify(nodeShape(next)) === JSON.stringify(nodeShape(this.nodes[i]))) return
+    this.nodes[i] = next
+    this.redraw()
+    this.changed()
+  }
   /** Rename a component on the board (empty = back to its catalog name). One undo step. */
   renameNode(id: string, name: string) {
     const n = this.nodeById(id)
@@ -614,6 +625,7 @@ export class BoardController implements BoardApi {
       const c: BoardNode = { id: 'n' + this.nextNode++, type: n.type, x: n.x + 30, y: n.y + 30 }
       if (n.visualOnly) c.visualOnly = true
       if (n.label) c.label = n.label
+      Object.assign(c, cleanConfig(n))
       map[n.id] = c.id
       return c
     })

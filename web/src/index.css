@@ -386,3 +386,11 @@
 .nbar .nb-del:hover { background: hsl(var(--destructive) / .1); }
 .nbar .nb-info { padding: .15rem .3rem; }
 .nbar .nb-info.on { background: hsl(var(--primary) / .12); color: hsl(var(--primary)); }
+
+/* C3: a component's numbers (copies, capacity, hit rate) in the bar over it */
+.nbar .nb-cfg { display: flex; align-items: center; gap: .35rem; padding-inline: .2rem; }
+.nbar .nb-f { display: inline-flex; align-items: center; gap: .25rem; font-size: .68rem; font-weight: 800; color: hsl(var(--muted-foreground)); white-space: nowrap; cursor: text; }
+.nbar .nb-num { width: 3.1em; padding: .1rem .25rem; border: 1.5px solid #000; border-radius: 6px; background: hsl(var(--background)); color: hsl(var(--foreground)); font: inherit; font-size: .76rem; font-weight: 800; text-align: center; direction: ltr; }
+.nbar .nb-num.wide { width: 4.6em; }
+.nbar .nb-num:focus { outline: 2px solid hsl(var(--accent)); outline-offset: 1px; }
+.node .inst { position: absolute; top: -9px; inset-inline-start: -6px; padding: 0 .35rem; border: 1.5px solid #000; border-radius: 999px; background: hsl(var(--accent)); color: #0d0d0d; font-size: .68rem; font-weight: 900; line-height: 1.4; }
