@@ -51,6 +51,7 @@
 .board.cards .node .txt { flex: 1; }
 .board.cards .node .sub.live { text-transform: none; letter-spacing: 0; color: hsl(var(--foreground)); }
 .board.cards .node .sub.live.st-over, .board.cards .node .sub.live.st-dead { color: hsl(var(--destructive)); }
+.board.cards .node .sub.fail-why { color: hsl(var(--destructive)); font-weight: 800; text-transform: none; letter-spacing: 0; white-space: normal; line-height: 1.25; }
 .board.cards .node .sub.live.st-idle { color: hsl(var(--muted-foreground)); }
 .board.cards .node .meter { display: block; height: 6px; margin-top: 3px; border: 1.5px solid #000; border-radius: 4px; background: hsl(var(--card)); overflow: hidden; }
 .board.cards .node .meter i { display: block; height: 100%; transition: width .35s ease, background-color .35s ease; }
