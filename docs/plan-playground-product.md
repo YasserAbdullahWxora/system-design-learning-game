@@ -80,7 +80,7 @@
 | C9 ✅ | **سبب الفشل على الكارت** بكلام بسيط («مفيش Worker»)، ومعاه الحل | SS، CS |
 | C10 ✅ | **قبل وبعد:** تثبّت run وتقارن («+ Cache: latency −60ms، DB −70%، التكلفة +$50») | BS (pinned run)، PD (baseline) |
 | C11 ✅ | **Breaking point:** «بيستحمل لحد ×3.4، وأول واحد بيقع الـ App Server» | BS (Can you break it?) |
-| C12 | **تجارب الفشل بنتيجة:** Chaos، و3rd party واقع، وcron burst، وregion واقع، وكذا fault مع بعض وتتلغي. النتيجة: «نجاح وقت الفشل 62%، ورجع؟ آه» | SysSim (composable)، SIP، BS |
+| C12 ✅ | **تجارب الفشل بنتيجة:** Chaos، و3rd party واقع، وcron burst، وregion واقع، وكذا fault مع بعض وتتلغي. النتيجة: «نجاح وقت الفشل 62%، ورجع؟ آه» | SysSim (composable)، SIP، BS |
 | C13 ✅ | ننضّف الـ panel: نشيل «التعقيد» والتكرار، والـ availability تتكتب downtime | إحنا |
 | C14 | Hit rates، والـ latency متقسمة على الطريق (gateway ← app ← DB) | إحنا (AWS research) |
 
@@ -88,12 +88,12 @@
 
 | # | التاسك | Ref |
 |---|---|---|
-| C15 | Traffic بيتغير مع الوقت (spike، ramp، يوم كامل، thundering herd) | BS، SS |
-| C16 | Autoscaling (min، max، target، warmup، تكلفة)، بيبني على C3 | SS، AWS |
-| C17 | Retries وtimeouts وretry storm، ومعاهم Rate Limiter وCircuit Breaker | BS، CS، SysSim |
-| C18 | Cache mode (cache-aside / write-through / write-behind) | CS |
-| C19 | Workers على قد الـ backlog | SS (scale على queue depth)، AWS |
-| C20 | Latency بين الـ regions (جدول: us-east ← Europe 80ms ← Asia 180ms) | SDS |
+| C15 ✅ | Traffic بيتغير مع الوقت (spike، ramp، يوم كامل، thundering herd) | BS، SS |
+| C16 ✅ | Autoscaling (min، max، target، warmup، تكلفة)، بيبني على C3 | SS، AWS |
+| C17 ✅ | Retries وtimeouts وretry storm، ومعاهم Rate Limiter وCircuit Breaker | BS، CS، SysSim |
+| C18 ✅ | Cache mode (cache-aside / write-through / write-behind) | CS |
+| C19 ✅ | Workers على قد الـ backlog | SS (scale على queue depth)، AWS |
+| C20 ✅ | Latency بين الـ regions (جدول: us-east ← Europe 80ms ← Asia 180ms) | SDS |
 
 ## Track D: Tools (الأداة نفسها)
 
