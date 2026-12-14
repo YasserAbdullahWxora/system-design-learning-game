@@ -4,7 +4,7 @@
  * Custom components: «اعمل component بتاعك», «اعمله؟» on an empty search, and edit / delete on each custom item (step 5).
  */
 import { useState } from 'react'
-import { ADVANCED_BASES, CATS, catOf } from '@/core'
+import { ADVANCED_BASES, CATS, catOf, cloudName, type CloudId } from '@/core'
 import { Icon } from '@/features/board/Icon'
 import { registry } from '@/features/board/registry'
 import { ComponentTip, type TipAt } from '@/features/board/ComponentTip'
@@ -24,9 +24,11 @@ type Props = {
   onDelete: (id: string) => void
   /** Enter or Space on a palette item (the keyboard's way to add it) */
   onAdd?: (type: string) => void
+  /** D11: the board's cloud: a component shows its AWS / GCP / Azure name */
+  cloud?: CloudId
 }
 
-export function Library({ tip, onTip, onPick, onNew, onEdit, onDelete, onAdd }: Props) {
+export function Library({ tip, onTip, onPick, onNew, onEdit, onDelete, onAdd, cloud }: Props) {
   const [query, setQuery] = useState('')
   // the hover card next to the drawer: the component's diagram symbol and what it does
   const [hover, setHover] = useState<TipAt | null>(null)
@@ -92,7 +94,7 @@ export function Library({ tip, onTip, onPick, onNew, onEdit, onDelete, onAdd }: 
                         data-t={t}
                         tabIndex={0}
                         role="button"
-                        aria-label={'ضيف ' + c.label + ' على البورد'}
+                        aria-label={'ضيف ' + cloudName(t, cloud, c.label) + ' على البورد'}
                         onKeyDown={(e) => {
                           if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
                             e.preventDefault()
@@ -113,7 +115,7 @@ export function Library({ tip, onTip, onPick, onNew, onEdit, onDelete, onAdd }: 
                       >
                         <span className="pi"><Icon name={c.icon} size={18} /></span>
                         <span className="lt">
-                          <b>{c.label}</b>
+                          <b>{cloudName(t, cloud, c.label)}</b>
                           <small>{short}</small>
                         </span>
                         <span className="lm latin">

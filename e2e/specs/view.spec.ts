@@ -232,3 +232,28 @@ test.describe('Playground: keyboard and command palette (D15)', () => {
     await expect(card).toHaveAttribute('aria-pressed', 'true');
   });
 });
+
+test.describe('Playground: cloud names (D11)', () => {
+  test('the board shows AWS names, keeps them after a reload, and goes back to generic', async ({ pg, page }) => {
+    await pg.addComponent('lb');
+    await expect(page.locator('.node[data-type="lb"] .nl')).toHaveText('Load Balancer');
+    await page.getByTestId('pg-cloud').selectOption('aws');
+    await expect(page.locator('.node[data-type="lb"] .nl')).toHaveText('ALB');
+    await page.reload();
+    await expect(page.getByTestId('pg-cloud')).toHaveValue('aws');
+    await expect(page.locator('.node[data-type="lb"] .nl')).toHaveText('ALB');
+    await page.getByTestId('pg-cloud').selectOption('generic');
+    await expect(page.locator('.node[data-type="lb"] .nl')).toHaveText('Load Balancer');
+  });
+
+  test('a command sets the names too, and a board saved before this has generic names', async ({ pg, page }) => {
+    await pg.addComponent('queue');
+    await page.keyboard.press('Control+k');
+    await page.getByTestId('pg-cmdk-input').fill('aws');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.node[data-type="queue"] .nl')).toHaveText('SQS');
+    await pg.loadDesign({ nodes: [{ id: 'client', type: 'client', x: 0, y: 0 }, { id: 'q', type: 'queue', x: 300, y: 0 }], edges: [] });
+    await expect(page.getByTestId('pg-cloud')).toHaveValue('generic');
+    await expect(page.locator('.node[data-type="queue"] .nl')).toHaveText('Queue');
+  });
+});

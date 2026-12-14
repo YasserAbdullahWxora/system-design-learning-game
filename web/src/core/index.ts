@@ -1,5 +1,7 @@
 /* Framework-free game core: data, Build levels, use cases and the analysis engine. No React, no DOM, no globals. */
 export * from './types.ts';
+export { CLOUDS, CLOUD_NAMES, cloudName, parseCloud } from './cloud.ts';
+export type { CloudId } from './cloud.ts';
 export { ADVANCED, ADVANCED_BASES, ADVANCED_COMP, ALL_COMP, BUILTIN_COMP, PALETTE, CATS, basesOf, builtinCatalog, catOf } from './data.ts';
 export { CUSTOM_KEY, createCustomRegistry, customDef } from './custom.ts';
 export type { CustomRegistry, CustomRegistryOptions } from './custom.ts';

@@ -27,7 +27,7 @@ import { ImportDialog } from './ImportDialog'
 import { Library } from './Library'
 import { SimPanel } from './SimPanel'
 import { type SimSettings } from './traffic'
-import { CATS, USECASES, allTemplates, checkRequirements, designDoc, estimate as runEstimate, evaluate, fileSlug, makeTemplate, readTemplates, requirementsFor, shareLink, simGraph, templateRequirements, toMermaid, writeTemplates, type ImportedDiagram, type Traffic, type BoardData, type Graph, type EstimateInput, type DocSection, type Template } from '@/core'
+import { CATS, CLOUDS, USECASES, cloudName, parseCloud, allTemplates, checkRequirements, designDoc, estimate as runEstimate, evaluate, fileSlug, makeTemplate, readTemplates, requirementsFor, shareLink, simGraph, templateRequirements, toMermaid, writeTemplates, type ImportedDiagram, type Traffic, type BoardData, type EstimateInput, type DocSection, type Template } from '@/core'
 import { downloadBlob, downloadText } from '@/app/files'
 import { boardToSVG, svgToPDF, svgToPNG } from '@/features/board/exportImage'
 import { UseCases, type SaveTemplateInput } from './UseCases'
@@ -97,7 +97,7 @@ export function Playground() {
   const [sim, setSim] = useState<SimSettings>(initial.sim)
   // the board's «تقدير» numbers (A2: saved with the board, so each board keeps its own)
   const [est, setEst] = useState<EstimateInput>(initial.estimate)
-  const [design, setDesign] = useState<Graph | null>(null)
+  const [design, setDesign] = useState<ReturnType<BoardApi['getGraph']> | null>(null)
   const simOpen = ui.sim
   // D13 / D9: design or simulation mode, the hidden layers and the minimap (saved with the drawer state)
   const view = useMemo(() => parseView(ui), [ui])
@@ -413,7 +413,7 @@ export function Playground() {
     const m = evaluate(G, { goals: [], stars: [], spike: sim.spike }, registry.comp)
     const nameOf = (id: string | null | undefined) => {
       const n = G.nodes.find((x) => x.id === id)
-      return n ? registry.comp[n.type]?.label || n.type : null
+      return n ? cloudName(n.type, b.cloud, registry.comp[n.type]?.label || n.type) : null
     }
     return designDoc({
       useCase: USECASES.find((u) => u.id === uc)?.title,
@@ -425,7 +425,7 @@ export function Playground() {
           }
         : null,
       estimate: runEstimate(est, registry.comp),
-      nameOf: (t) => registry.comp[t]?.label || t,
+      nameOf: (t) => cloudName(t, b.cloud, registry.comp[t]?.label || t),
     })
   }
   /** D3: copy a link with this board (and its «تقدير» numbers) in it. */
@@ -492,7 +492,9 @@ export function Playground() {
     }
   }
   const head = TABS[tab]
-  const slideCount = useMemo(() => slidesOf((design as { stickies?: never[] } | null)?.stickies || []).length, [design])
+  // D11: the cloud whose names the board shows (it lives in the saved design)
+  const cloud = parseCloud(design?.cloud)
+  const slideCount = useMemo(() => slidesOf(design?.stickies || []).length, [design])
   const present = useCallback(() => {
     const b = board.current
     if (!b || b.running || !slidesOf(b.getGraph().stickies || []).length) return
@@ -528,9 +530,10 @@ export function Playground() {
     add('exp-pdf', 'Export', 'نزّل PDF', () => void exportAs('pdf'), { words: 'export' })
     add('exp-mmd', 'Export', 'نزّل Mermaid', exportMermaid, { words: 'export mmd' })
     add('keys', 'مساعدة', 'اختصارات الكيبورد', () => b?.toggleKeys(true), { keys: '?', words: 'shortcuts keyboard' })
+    for (const k of CLOUDS) add('cloud-' + k.id, 'الأسماء', k.id === 'generic' ? 'أسماء عامة للـ components' : 'أسماء ' + k.label + ' للـ components', () => b?.setCloud(k.id), { enabled: cloud !== k.id, words: 'cloud aws gcp azure' })
     for (const [type, c] of Object.entries(registry.comp)) {
       if (type === 'client' || c.fixed) continue
-      add('add-' + type, 'ضيف', 'ضيف ' + c.label, () => b?.addNode(type), { enabled: idle, words: [type, c.en].filter(Boolean).join(' ') })
+      add('add-' + type, 'ضيف', 'ضيف ' + cloudName(type, cloud, c.label), () => b?.addNode(type), { enabled: idle, words: [type, c.label, c.en].filter(Boolean).join(' ') })
     }
     return list
   }
@@ -591,6 +594,8 @@ export function Playground() {
         onHidden={(h: LayerId[]) => setView({ hidden: h })}
         minimap={view.minimap}
         onMinimap={(on) => setView({ minimap: on })}
+        cloud={cloud}
+        onCloud={(c) => inst?.setCloud(c)}
         slides={slideCount}
         onPresent={present}
       />
@@ -647,6 +652,7 @@ export function Playground() {
               const b = board.current
               if (b && !b.running) paletteDrag(e, type, b)
             }}
+            cloud={cloud}
             onAdd={(t) => {
               const b = board.current
               if (b && !b.running) b.addNode(t)
@@ -682,7 +688,7 @@ export function Playground() {
         )}
       </aside>
 
-      {cmdk && <CommandPalette commands={commands()} onClose={() => setCmdk(false)} />}
+      {cmdk && <CommandPalette build={commands} onClose={() => setCmdk(false)} />}
       {presenting && inst && <Presenter board={inst} onExit={stopPresent} />}
       {importing && <ImportDialog onImport={applyImport} onClose={() => setImporting(false)} />}
       {cc && <CustomComponentModal existing={cc.existing} presetName={cc.name} onSave={saveCustom} onClose={() => setCc(null)} />}

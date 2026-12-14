@@ -6,9 +6,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { filterCommands, type Command } from './commands'
 
-type Props = { commands: Command[]; onClose: () => void }
+/** `build` makes the list once, when the palette opens */
+type Props = { build: () => Command[]; onClose: () => void }
 
-export function CommandPalette({ commands, onClose }: Props) {
+export function CommandPalette({ build, onClose }: Props) {
+  const [commands] = useState(build)
   const [q, setQ] = useState('')
   const [at, setAt] = useState(0)
   const list = useMemo(() => filterCommands(commands, q), [commands, q])

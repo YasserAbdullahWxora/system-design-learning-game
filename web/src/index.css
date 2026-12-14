@@ -416,6 +416,7 @@
 .pg-view .pv-seg button { height: 28px; padding: 0 .6rem; border: 0; background: transparent; font-weight: 900; font-size: .78rem; }
 .pg-view .pv-seg button + button { border-inline-start: 2px solid #000; }
 .pg-view .pv-seg button.on { background: hsl(var(--accent)); color: #0d0d0d; }
+.pg-view .pv-cloud { height: 28px; border: 2px solid #000; border-radius: 8px; background: hsl(var(--card)); color: inherit; font: inherit; font-weight: 800; font-size: .76rem; padding: 0 .3rem; cursor: pointer; }
 .pg-view .pv-sep { width: 2px; height: 22px; background: hsl(var(--foreground) / .15); }
 .pg-view .pv-btn { display: inline-flex; align-items: center; gap: .3rem; height: 28px; padding: 0 .55rem; border: 2px solid transparent; border-radius: 8px; background: none; font-weight: 800; font-size: .78rem; }
 .pg-view .pv-btn:hover { background: hsl(var(--muted)); }

@@ -11,7 +11,7 @@ import { Fragment, memo, useEffect, useId, useLayoutEffect, useRef, useState, us
 import { ACTIONS, BoardController, KEY_HELP, TOOLS, type Tool } from './BoardController'
 import { CORNERS, HANDLES, clamp, sideMid, sizeOf, type BendHandle, type Side } from './geometry'
 import { ComponentTip, type TipAt } from './ComponentTip'
-import { EDGE_TRAFFIC_LABEL, HIT, MAX_INSTANCES, behaviorOf, defaultCapacity, hasCapacity, hasHitRate, instancesOf, isNarrow, liveLine, liveRole, nodeLive, ownership } from '@/core'
+import { cloudName, EDGE_TRAFFIC_LABEL, HIT, MAX_INSTANCES, behaviorOf, defaultCapacity, hasCapacity, hasHitRate, instancesOf, isNarrow, liveLine, liveRole, nodeLive, ownership } from '@/core'
 import { ConnectPicker } from './ConnectPicker'
 import { miniMap, panForMapPoint } from './minimap'
 import { edgeShown, stickyShown } from './layers'
@@ -368,7 +368,7 @@ function nodeSig(ctrl: BoardController, n: BoardNode, near: boolean): string {
   const pin = ctrl.pins[n.id]
   return [
     n.id, n.type, n.label, n.x, n.y, n.w, n.h, n.visualOnly ? 1 : 0, instancesOf(n),
-    d.label, d.en, d.cat, d.icon, d.fixed ? 1 : 0,
+    d.label, ctrl.cloud, d.en, d.cat, d.icon, d.fixed ? 1 : 0,
     ctrl.mode, ctrl.cards ? 1 : 0, ctrl.selN.has(n.id) ? 1 : 0, ctrl.popped.has(n.id) ? 1 : 0, ctrl.hot.has(n.id) ? 1 : 0,
     near ? 1 : 0, ctrl.linkFrom === n.id ? 1 : 0,
     m.u, m.over, m.dead, m.spof, m.warnd,
@@ -405,7 +405,7 @@ function NodeCardView({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; 
   const d = registry.comp[n.type]
   if (!d) return null
   const edit = ctrl.mode === 'edit'
-  const name = n.label || d.label
+  const name = n.label || cloudName(n.type, ctrl.cloud, d.label)
   const sub = d.en && d.en !== name ? d.en : CAT_EN[d.cat] || ''
   const m = ctrl.marks(n.id)
   const pin = ctrl.pins[n.id]
@@ -548,7 +548,7 @@ function frameOwns(ctrl: BoardController): Record<string, string> {
     const count = new Map<string, number>()
     own[id].forEach((nid) => {
       const n = ctrl.nodeById(nid)
-      const name = (n && (n.label || registry.comp[n.type]?.label)) || nid
+      const name = (n && (n.label || cloudName(n.type, ctrl.cloud, registry.comp[n.type]?.label))) || nid
       count.set(name, (count.get(name) || 0) + 1)
     })
     if (count.size) out[id] = [...count].map(([name, k]) => (k > 1 ? name + ' ×' + k : name)).join(' · ')
