@@ -3,7 +3,7 @@
  * panels call. Step 2 of the migration defined this surface around the legacy board; step 6 rebuilt the board in
  * React behind the same surface, so the Playground did not change.
  */
-import type { Analysis, Autoscale, CloudId, EdgeTraffic, Evaluation, Graph, Traffic } from '@/core'
+import type { Analysis, Autoscale, CacheMode, CloudId, EdgeTraffic, Evaluation, Graph, Traffic } from '@/core'
 
 export interface BoardOptions {
   mode?: 'edit' | 'mini'
@@ -50,6 +50,8 @@ export interface BoardNode {
   breaker?: boolean
   /** C12 / C20: the region it runs in */
   region?: string
+  /** C18: how a Cache takes writes (missing = cache-aside) */
+  cacheMode?: CacheMode
   /** a note attached to the card (D12): it moves with the card and is drawn in the exported picture */
   note?: string
 }

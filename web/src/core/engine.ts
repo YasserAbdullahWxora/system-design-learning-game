@@ -34,6 +34,8 @@ const STATIC_ENTRY = [['cdn'], ['frontend'], ['storage'], ['lb', 'app', 'gateway
 export const SEARCH_SHARE = 0.3;
 /** Jobs per second a Scheduler sends usually, and when it runs its whole batch now. */
 export const CRON_RPS = 10;
+/** C18: the share of the writes a write-behind Cache hands on to the Database (it batches and merges the rest). */
+export const WRITE_BEHIND_SHARE = 0.4;
 export const CRON_BURST = 300;
 /** How long a 3rd-party API takes to answer (ms). */
 export const EXT_LAT = 250;
@@ -251,9 +253,21 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
           return search.map((id) => ({ f: SEARCH_SHARE / search.length, act: 'fwd' as const, to: id } as FlowAction))
             .concat(fwd(n, [['cache'], ['replica', 'db']], rest) || FAIL('no-db', rest));
         }
-        if (type === 'write') return fwd(n, [['db'], ['replica']], 1) || FAIL('no-db');
+        if (type === 'write') {
+          // C18: a Cache in write-through / write-behind mode takes the writes (when it is up; else the app writes to the Database itself)
+          const wc = pick(n, [['cache']]).filter((id) => !dead.has(id) && (byId[id].cacheMode === 'through' || byId[id].cacheMode === 'behind'));
+          if (wc.length) return wc.map((id) => ({ f: 1 / wc.length, act: 'fwd' as const, to: id }));
+          return fwd(n, [['db'], ['replica']], 1) || FAIL('no-db');
+        }
         return fwd(n, [['queue', 'topic'], ['storage'], ['db']], 1) || FAIL('no-store');
       case 'cache': {
+        if (type === 'write' && (n.cacheMode === 'through' || n.cacheMode === 'behind')) {
+          const home = (nn: SimNode) => pick(nn, [['db'], ['replica']]);
+          const ids = home(n).length ? home(n) : parent && byId[parent] ? home(byId[parent]) : [];
+          if (!ids.length) return FAIL('cache-miss-dead-end');
+          if (n.cacheMode === 'through') return ids.map((id) => ({ f: 1 / ids.length, act: 'fwd' as const, to: id }));
+          return [{ f: 1, act: 'finish', async: ids, asyncType: 'write', asyncFactor: WRITE_BEHIND_SHARE }];
+        }
         if (type !== 'read') return FAIL('cache-write');
         const hit = hitOf(n, HIT.cache) * hs;
         const miss = fwd(n, [['replica', 'db']], 1 - hit) ||
@@ -380,7 +394,7 @@ export function analyze(G: Graph, opts?: AnalyzeOptions | null, comp: ComponentC
           }
           const asyncIds = a.async;
           // a queue splits the messages among its workers; a topic gives every subscriber a full copy
-          if (asyncIds) asyncIds.forEach((wid) => visit(wid, a.asyncType || 'upload', a.fanout ? m : m / asyncIds.length, s, 0, 0, id, depth + 1, a.fanout ? new Set(path) : new Set(), true));
+          if (asyncIds) asyncIds.forEach((wid) => visit(wid, a.asyncType || 'upload', (a.fanout ? m : m / asyncIds.length) * (a.asyncFactor ?? 1), s, 0, 0, id, depth + 1, a.fanout ? new Set(path) : new Set(), true));
         } else {
           visit(a.to, type, m, s, l, l95, id, depth + 1, path, isAsync);
         }
@@ -603,8 +617,11 @@ export function evaluate(G: Graph, level: EvalLevel, comp: ComponentCatalog = AL
   const appsDirect = clientOut.filter((o) => o.type === 'app');
   if (appsDirect.length > 1 && !G.nodes.some((n) => n.type === 'lb'))
     warnings.push({ sev: 'warn', ids: appsDirect.map((a) => a.id), text: 'كذا سيرفر من غير Load Balancer. المستخدم هو اللي بيختار السيرفر.' });
-  if (G.nodes.some((n) => n.type === 'cache') && G.traffic.write > 0)
-    warnings.push({ sev: 'info', ids: G.nodes.filter((n) => n.type === 'cache').map((n) => n.id), text: 'الـ Cache ممكن يرجع data قديمة بعد الكتابة. لازم تعمل invalidation.' });
+  const behind = G.nodes.filter((n) => n.type === 'cache' && n.cacheMode === 'behind');
+  if (behind.length && G.traffic.write > 0)
+    warnings.push({ sev: 'warn', ids: behind.map((n) => n.id), text: 'Write-behind: الـ Cache بيرد على الكتابة قبل ما تتسجل في الـ Database. لو وقع قبل ما يكتبها، آخر الكتابات بتضيع.' });
+  if (G.nodes.some((n) => n.type === 'cache' && !n.cacheMode) && G.traffic.write > 0)
+    warnings.push({ sev: 'info', ids: G.nodes.filter((n) => n.type === 'cache' && !n.cacheMode).map((n) => n.id), text: 'الـ Cache ممكن يرجع data قديمة بعد الكتابة. لازم تعمل invalidation.' });
   if (level.overAt && real.length > level.overAt)
     warnings.push({ sev: 'bad', ids: [], text: 'Over-engineering: ' + real.length + ' components لحمل بسيط. ده بيزود التكلفة والتعقيد.' });
   if (base.fails['no-path'] || (base.success === 0 && G.nodes.length))

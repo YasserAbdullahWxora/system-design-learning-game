@@ -7,15 +7,15 @@
  */
 import { ALL_COMP } from './data.ts';
 import { isNarrow } from './edges.ts';
-import type { Autoscale, ComponentCatalog, GraphEdge, GraphNode } from './types.ts';
+import type { Autoscale, CacheMode, ComponentCatalog, GraphEdge, GraphNode } from './types.ts';
 
 /** Version of the saved board's shape: 2 = nodes may carry instances / capacity / hitRate, arrows may carry `carries`. */
 export const DESIGN_VERSION = 2;
 export const MAX_INSTANCES = 99;
 export const MAX_RETRIES = 5;
 
-export interface NodeConfig { instances?: number; capacity?: number; hitRate?: number; autoscale?: Autoscale; retries?: number; timeoutMs?: number; rateLimit?: number; breaker?: boolean; region?: string }
-const KEYS = ['instances', 'capacity', 'hitRate', 'autoscale', 'retries', 'timeoutMs', 'rateLimit', 'breaker', 'region'] as const;
+export interface NodeConfig { instances?: number; capacity?: number; hitRate?: number; autoscale?: Autoscale; retries?: number; timeoutMs?: number; rateLimit?: number; breaker?: boolean; region?: string; cacheMode?: CacheMode }
+const KEYS = ['instances', 'capacity', 'hitRate', 'autoscale', 'retries', 'timeoutMs', 'rateLimit', 'breaker', 'region', 'cacheMode'] as const;
 export const DEFAULT_AUTOSCALE: Autoscale = { min: 1, max: 10, target: 0.6, warmup: 60 };
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -36,6 +36,7 @@ export function cleanConfig(c: Partial<Record<keyof NodeConfig, unknown>>): Node
   const rl = num(c.rateLimit);
   if (rl != null && rl > 0) out.rateLimit = Math.round(rl * 100) / 100;
   if (c.breaker === true) out.breaker = true;
+  if (c.cacheMode === 'through' || c.cacheMode === 'behind') out.cacheMode = c.cacheMode;
   if (typeof c.region === 'string' && /^[\w.-]{1,24}$/.test(c.region)) out.region = c.region;
   const a = c.autoscale as Partial<Record<keyof Autoscale, unknown>> | null | undefined;
   if (a && typeof a === 'object') {
@@ -54,7 +55,7 @@ export function cleanConfig(c: Partial<Record<keyof NodeConfig, unknown>>): Node
 
 /** The node with its config replaced by `patch` (a field set to null / undefined goes back to its default). */
 export function withConfig<N extends GraphNode>(n: N, patch: { [K in keyof NodeConfig]?: NodeConfig[K] | null }): N {
-  const merged: Partial<Record<keyof NodeConfig, unknown>> = { instances: n.instances, capacity: n.capacity, hitRate: n.hitRate, autoscale: n.autoscale, retries: n.retries, timeoutMs: n.timeoutMs, rateLimit: n.rateLimit, breaker: n.breaker, region: n.region, ...patch };
+  const merged: Partial<Record<keyof NodeConfig, unknown>> = { instances: n.instances, capacity: n.capacity, hitRate: n.hitRate, autoscale: n.autoscale, retries: n.retries, timeoutMs: n.timeoutMs, rateLimit: n.rateLimit, breaker: n.breaker, region: n.region, cacheMode: n.cacheMode, ...patch };
   const out = { ...n };
   KEYS.forEach((k) => delete out[k]);
   return Object.assign(out, cleanConfig(merged));

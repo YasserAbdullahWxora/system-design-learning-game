@@ -11,6 +11,7 @@ import { Fragment, memo, useEffect, useId, useLayoutEffect, useRef, useState, us
 import { ACTIONS, BoardController, KEY_HELP, TOOLS, type Tool } from './BoardController'
 import { CORNERS, HANDLES, clamp, sideMid, sizeOf, type BendHandle, type Side } from './geometry'
 import { ComponentTip, type TipAt } from './ComponentTip'
+import type { CacheMode } from '@/core'
 import { DEFAULT_AUTOSCALE, autoOf, cloudName, EDGE_TRAFFIC_LABEL, HIT, MAX_INSTANCES, MAX_RETRIES, behaviorOf, defaultCapacity, hasCapacity, hasHitRate, failReason, instancesOf, isNarrow, liveLine, liveRole, nodeLive, ownership } from '@/core'
 import { ConnectPicker } from './ConnectPicker'
 import { miniMap, panForMapPoint } from './minimap'
@@ -367,7 +368,7 @@ function nodeSig(ctrl: BoardController, n: BoardNode, near: boolean): string {
   const live = ctrl.cards && ctrl.showUtil && !n.visualOnly ? nodeLive(ctrl.liveAn, n.id, client) : null
   const pin = ctrl.pins[n.id]
   return [
-    n.id, n.type, n.label, n.x, n.y, n.w, n.h, n.visualOnly ? 1 : 0, instancesOf(n), JSON.stringify(n.autoscale), n.retries, n.timeoutMs, n.rateLimit, n.breaker ? 1 : 0, n.region,
+    n.id, n.type, n.label, n.x, n.y, n.w, n.h, n.visualOnly ? 1 : 0, instancesOf(n), JSON.stringify(n.autoscale), n.retries, n.timeoutMs, n.rateLimit, n.breaker ? 1 : 0, n.region, n.cacheMode,
     d.label, ctrl.cloud, d.en, d.cat, d.icon, d.fixed ? 1 : 0,
     ctrl.mode, ctrl.cards ? 1 : 0, ctrl.selN.has(n.id) ? 1 : 0, ctrl.popped.has(n.id) ? 1 : 0, ctrl.hot.has(n.id) ? 1 : 0,
     near ? 1 : 0, ctrl.linkFrom === n.id ? 1 : 0,
@@ -492,9 +493,9 @@ function NodeCardView({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; 
       )}
       {!n.visualOnly && autoOf(n) && <span className="inst latin" data-testid="node-instances" title={'Autoscaling: من ' + autoOf(n)!.min + ' لـ ' + autoOf(n)!.max + ' نسخة'}>×{autoOf(n)!.min}–{autoOf(n)!.max}</span>}
       {!n.visualOnly && !autoOf(n) && instancesOf(n) > 1 && <span className="inst latin" data-testid="node-instances" title={instancesOf(n) + ' نسخ شغالة جنب بعض'}>×{instancesOf(n)}</span>}
-      {!n.visualOnly && (n.retries || n.timeoutMs || n.rateLimit || n.breaker) && (
+      {!n.visualOnly && (n.retries || n.timeoutMs || n.rateLimit || n.breaker || n.cacheMode) && (
         <span className="tags latin" data-testid="node-resilience" title="Retries / timeout / Rate Limiter / Circuit Breaker">
-          {[n.retries ? '↻' + n.retries : '', n.timeoutMs ? '⏱' + n.timeoutMs : '', n.rateLimit ? 'RL ' + n.rateLimit : '', n.breaker ? 'CB' : ''].filter(Boolean).join(' · ')}
+          {[n.retries ? '↻' + n.retries : '', n.timeoutMs ? '⏱' + n.timeoutMs : '', n.rateLimit ? 'RL ' + n.rateLimit : '', n.breaker ? 'CB' : '', n.cacheMode === 'through' ? 'WT' : n.cacheMode === 'behind' ? 'WB' : ''].filter(Boolean).join(' · ')}
         </span>
       )}
       {edit && ctrl.cards && HANDLES.map((c) => (
@@ -641,7 +642,7 @@ function NodeBar({ ctrl, n, info, onInfo }: { ctrl: BoardController; n: BoardNod
 function NodeConfig({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
   const def = defaultCapacity(n.type, registry.comp)
   const auto = n.autoscale ? autoOf(n) : null
-  const [more, setMore] = useState(!!(n.autoscale || n.retries || n.timeoutMs || n.rateLimit || n.breaker))
+  const [more, setMore] = useState(!!(n.cacheMode || n.autoscale || n.retries || n.timeoutMs || n.rateLimit || n.breaker))
   const scalable = hasCapacity(n.type, registry.comp) && !['cdn', 'storage'].includes(registry.comp[n.type]?.base || n.type) && !!n.type
   return (
     <div className="nb-cfg" data-testid="node-config">
@@ -685,6 +686,16 @@ function NodeConfig({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
       <button type="button" className={'nb-auto' + (more ? ' on' : '')} data-testid="cfg-more" aria-expanded={more} title="إعدادات أكتر: Autoscaling، retries، timeout، Rate Limiter، Circuit Breaker" onClick={() => setMore(!more)}>⚙</button>
       {more && (
         <div className="nb-more" data-testid="node-config-more">
+          {(registry.comp[n.type]?.base || n.type) === 'cache' && (
+            <label className="nb-f" title="Cache-aside: التطبيق بيكتب في الـ DB والكاش بيتملي من القراءة. Write-through: كل كتابة بتعدّي على الكاش وبعدها الـ DB. Write-behind: الكاش بيرد على الكتابة ويكتب في الـ DB بعدين على دفعات (أسرع، بس لو وقع الكتابات بتضيع)">
+              <span className="latin">write</span>
+              <select className="nb-num wide" data-testid="cfg-cachemode" value={n.cacheMode ?? 'aside'} onPointerDown={(e) => e.stopPropagation()} onChange={(e) => ctrl.setNodeConfig(n.id, { cacheMode: e.target.value === 'aside' ? null : (e.target.value as CacheMode) })}>
+                <option value="aside">cache-aside</option>
+                <option value="through">write-through</option>
+                <option value="behind">write-behind</option>
+              </select>
+            </label>
+          )}
       {scalable && (
         <button
           type="button"

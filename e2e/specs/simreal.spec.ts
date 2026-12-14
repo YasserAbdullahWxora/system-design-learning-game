@@ -98,4 +98,24 @@ test.describe('Real system', () => {
     await expect(page.getByTestId('pg-faults-chart')).toHaveCount(0);
     await expect(run).toBeDisabled();
   });
+
+  test('C18: a Cache picks its write mode; write-behind warns about lost writes, and it is saved', async ({ pg, page }) => {
+    await pg.open();
+    await pg.loadUseCase('shop');
+    const cache = pg.node('cache').first();
+    await cache.click({ force: true });
+    await page.getByTestId('cfg-more').click();
+    await expect(page.getByTestId('cfg-cachemode')).toHaveValue('aside');
+    await page.getByTestId('cfg-cachemode').selectOption('behind');
+    await expect(cache.getByTestId('node-resilience')).toContainText('WB');
+    expect((await pg.savedBoard()).nodes.find((n: { type: string }) => n.type === 'cache')).toMatchObject({ cacheMode: 'behind' });
+    await pg.live.click();
+    await page.getByTestId('pg-sim-toggle').click();
+    await expect(page.getByTestId('pg-warnings')).toContainText('Write-behind');
+    await page.reload();
+    await expect(pg.node('cache').first().getByTestId('node-resilience')).toContainText('WB');
+    await pg.node('cache').first().click({ force: true });
+    await page.getByTestId('cfg-cachemode').selectOption('aside');
+    expect((await pg.savedBoard()).nodes.find((n: { type: string }) => n.type === 'cache').cacheMode).toBeUndefined();
+  });
 });

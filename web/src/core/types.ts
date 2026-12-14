@@ -91,9 +91,14 @@ export interface GraphNode {
   breaker?: boolean;
   /** C12 / C20: the region it runs in («us-east»، «eu»، «asia»…); a region can go down. */
   region?: string;
+  /** C18: how a Cache takes writes: write-through (every write passes through it to the Database), write-behind (it answers the write and hands it to the Database later, batched). Missing = cache-aside (the app writes to the Database, the cache only fills on reads). */
+  cacheMode?: CacheMode;
   /** A note attached to the card (D12): drawn next to it, moves with it, is in the exported picture; the engine ignores it. */
   note?: string;
 }
+
+/** C18: a Cache's write mode (`aside` is the default and is never saved). */
+export type CacheMode = 'aside' | 'through' | 'behind';
 
 /** C16: autoscaling: keep the busiest instance near `target` utilization, between `min` and `max` instances; a new instance serves only after `warmup` seconds. */
 export interface Autoscale {
@@ -160,6 +165,8 @@ export type FlowAction =
       /** the kind of work handed on (default 'upload', the queue's) */
       asyncType?: TrafficType;
       fanout?: boolean;
+      /** the share of the work that is handed on (a write-behind cache batches: not every write reaches the Database) */
+      asyncFactor?: number;
     };
 
 export interface TraversalStats {
