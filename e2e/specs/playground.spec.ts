@@ -150,6 +150,41 @@ test.describe('Playground: simulation', () => {
     expect(Math.round((await pg.savedBoard()).traffic.read)).toBe(104);
   });
 
+  test('React: the «تقدير» tab shows storage over the years with the 2 TB warning, and the tiered monthly cost', async ({ pg, page }) => {
+    test.skip(target.name !== 'react', 'the estimator is React only');
+    await pg.loadUseCase('blog');
+    await page.getByTestId('pg-tab-estimate').click();
+    const est = page.getByTestId('pg-estimator');
+    // 6M users × 2 writes × 1 KB = 12 GB a day; with 3 copies that is 36 GB/day, 13.1 TB a year
+    await page.getByTestId('est-dau').fill('6000000');
+    await page.getByTestId('est-readsPerUser').fill('10');
+    await page.getByTestId('est-writesPerUser').fill('2');
+    await page.getByTestId('est-uploadsPerUser').fill('0.01');
+    await page.getByTestId('est-more-toggle').click();
+    await page.getByTestId('est-writeKB').fill('1');
+    await page.getByTestId('est-years').fill('3');
+    const storage = est.getByTestId('est-storage');
+    await expect(storage.getByTestId('est-db-year')).toHaveText('13.1 TB');
+    await expect(storage.locator('[data-testid="est-math"][data-id="dbPerYear"]')).toContainText('36 GB/day × 365 = 13.1 TB/year');
+    await expect(storage.getByTestId('est-files-year')).toBeVisible();
+    await expect(storage.getByTestId('est-db-limit')).toContainText('2 TB');
+    // a small system has no warning
+    await page.getByTestId('est-dau').fill('10000');
+    await expect(storage.getByTestId('est-db-limit')).toHaveCount(0);
+    // cost: count × price, and twice the data costs more than twice (the Database tier steps up)
+    await page.getByTestId('est-dau').fill('1000000');
+    await page.getByTestId('est-years').fill('1');
+    await page.getByTestId('est-writesPerUser').fill('1');
+    const cost = est.getByTestId('est-cost');
+    await expect(cost.locator('[data-testid="est-cost-row"][data-type="db"]')).toContainText('$130');
+    const dbCost = async () => +(((await cost.locator('[data-testid="est-cost-row"][data-type="db"] dd').textContent()) || '').replace(/[$,]/g, ''));
+    const one = await dbCost();
+    await expect(cost.getByTestId('est-cost-total')).toContainText('$');
+    await page.getByTestId('est-dau').fill('2000000');
+    await expect(cost.locator('[data-testid="est-cost-row"][data-type="db"]')).toContainText('$390');
+    expect(await dbCost()).toBeGreaterThan(2 * one); // 2× the data, 3× the Database bill
+  });
+
   test('more traffic makes a single server choke', async ({ pg }) => {
     test.skip(target.name === 'react', 'React has no load controls in the Playground any more');
     await pg.loadUseCase('blog');
