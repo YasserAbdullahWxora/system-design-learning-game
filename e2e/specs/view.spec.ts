@@ -43,3 +43,59 @@ test.describe('Playground: design mode and minimap (D13)', () => {
     await expect.poll(async () => (await view.boundingBox())?.x).not.toBe(before?.x);
   });
 });
+
+test.describe('Playground: layers (D9)', () => {
+  const layer = (page: import('@playwright/test').Page, id: string) => page.getByTestId('pg-layer-' + id);
+  const openMenu = async (page: import('@playwright/test').Page) => {
+    if (!(await page.getByTestId('pg-layers-menu').isVisible())) await page.getByTestId('pg-layers-btn').click();
+  };
+
+  test('«رسم بس» layer hides those cards and their arrows, without deleting them', async ({ pg, page }) => {
+    await pg.addComponent('app');
+    await pg.addComponent('db');
+    await pg.connect(pg.node('client'), pg.node('app'));
+    await pg.connect(pg.node('app'), pg.node('db'));
+    await pg.node('db').click();
+    await page.getByTestId('node-visual-toggle').click();
+    await expect(pg.nodes).toHaveCount(3);
+    await expect(pg.edges).toHaveCount(2);
+    await openMenu(page);
+    await layer(page, 'visual').uncheck();
+    await expect(pg.nodes).toHaveCount(2);
+    await expect(pg.edges).toHaveCount(1);
+    await page.reload();
+    await expect(pg.nodes).toHaveCount(2); // the layer choice is saved
+    await openMenu(page);
+    await layer(page, 'visual').check();
+    await expect(pg.nodes).toHaveCount(3);
+    await expect(pg.edges).toHaveCount(2);
+  });
+
+  test('the details layer hides the line under a card name and the words on arrows', async ({ pg, page }) => {
+    await pg.addComponent('app');
+    await pg.addComponent('db');
+    await pg.connect(pg.node('app'), pg.node('db'));
+    const sub = pg.node('app').locator('.sub');
+    await expect(sub).toBeVisible();
+    await openMenu(page);
+    await layer(page, 'details').uncheck();
+    await expect(sub).toBeHidden();
+    await expect(page.getByTestId('edge-label')).toHaveCount(0);
+    await layer(page, 'details').check();
+    await expect(sub).toBeVisible();
+  });
+
+  test('the notes layer hides sticky notes, the big picture layer hides frames', async ({ pg, page }) => {
+    const board = (await pg.board.boundingBox())!;
+    await page.mouse.dblclick(board.x + 300, board.y + 300);
+    await page.keyboard.type('ملاحظة');
+    await page.keyboard.press('Enter');
+    const notes = pg.board.locator('.snote:not(.srect)');
+    await expect(notes).toHaveCount(1);
+    await openMenu(page);
+    await layer(page, 'notes').uncheck();
+    await expect(notes).toHaveCount(0);
+    await layer(page, 'notes').check();
+    await expect(notes).toHaveCount(1);
+  });
+});

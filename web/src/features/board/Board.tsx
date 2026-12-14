@@ -14,6 +14,7 @@ import { ComponentTip, type TipAt } from './ComponentTip'
 import { behaviorOf, liveLine, liveRole, nodeLive, ownership } from '@/core'
 import { ConnectPicker } from './ConnectPicker'
 import { miniMap, panForMapPoint } from './minimap'
+import { edgeShown, stickyShown } from './layers'
 import { EdgeInspector } from './EdgeInspector'
 import { Icon } from './Icon'
 import { iconHtml, sfx } from './legacyHelpers'
@@ -124,6 +125,7 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
           ctrl.panning && 'panning',
           ctrl.tidying && 'tidying',
           ctrl.narrow && 'narrow',
+          ctrl.hidden.has('details') && 'hide-details',
         )}
         onPointerOver={hoverTip}
         onPointerLeave={() => setTip(null)}
@@ -142,7 +144,7 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
               </marker>
             </defs>
             <g className="eg">
-              {ctrl.edgeList.map((p) =>
+              {ctrl.edgeList.filter((p) => edgeShown(p, ctrl.nodes, ctrl.hidden)).map((p) =>
                 ctrl.cards ? (
                   <g key={p.key} className={cx('edge', 'k-' + kindOf(ctrl, p.i), lit(p.from, p.to) && 'hl', ctrl.selEdge === p.from + '>' + p.to && 'sel')} data-from={p.from} data-to={p.to}>
                     <path className="edge-hit" data-i={p.i} d={p.hit}>
@@ -169,15 +171,15 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
             )}
           </svg>
           <div className="layer">
-            {ctrl.nodes.map((n) => (
+            {ctrl.nodes.filter((n) => !(n.visualOnly && ctrl.hidden.has('visual'))).map((n) => (
               <NodeCard key={n.id} ctrl={ctrl} n={n} near={near.has(n.id)} />
             ))}
-            {ctrl.labels.map((l, i) => (
+            {!ctrl.hidden.has('notes') && ctrl.labels.map((l, i) => (
               <div key={'l' + i} className="bnote" style={{ left: l.x, top: l.y }}>
                 {l.text}
               </div>
             ))}
-            {ctrl.stickies.map((s) => (
+            {ctrl.stickies.filter((s) => stickyShown(s, ctrl.hidden)).map((s) => (
               <StickyNote key={s.id} ctrl={ctrl} s={s} owns={owns[s.id]} />
             ))}
             {/* after the cards and frames, so a word is never hidden behind a card on a busy board */}
@@ -305,6 +307,7 @@ function EdgeLabels({ ctrl, lit }: { ctrl: BoardController; lit: (from: string, 
   return (
     <>
       {ctrl.edges.map((e, i) => {
+        if (ctrl.hidden.has('details') || !edgeShown(e, ctrl.nodes, ctrl.hidden)) return null
         const key = e.from + '>' + e.to
         const at = ctrl.labelAt[key]
         if (!at) return null

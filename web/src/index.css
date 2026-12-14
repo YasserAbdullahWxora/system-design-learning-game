@@ -402,3 +402,5 @@
 .pg-view .pv-row { display: flex; align-items: center; gap: .5rem; padding: .35rem .5rem; border-radius: 6px; font-size: .82rem; font-weight: 800; cursor: pointer; }
 .pg-view .pv-row:hover { background: hsl(var(--muted)); }
 .pg-view .pv-badge { min-width: 16px; padding: 0 3px; border-radius: 8px; background: hsl(var(--accent)); color: #0d0d0d; font-size: .68rem; line-height: 16px; text-align: center; }
+/* D9: the «التفاصيل» layer hidden: the line under each card's name (and its live meter) goes, the card stays */
+.board.hide-details .node .sub, .board.hide-details .node .meter { display: none; }
