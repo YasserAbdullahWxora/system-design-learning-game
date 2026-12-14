@@ -37,8 +37,8 @@
 |---|---|---|---|
 | A1 ✅ | **كل خطوة باين حسابها:** `DAU × 20 ÷ 86,400 = 230 req/s` جنب كل رقم | BBG | الأرقام والمعادلة طالعين من نفس الـ function |
 | A2 ✅ | **الإدخالات بتتحفظ مع البورد** (كانت متحفظة مرة واحدة لكل البوردات في `sd3:estimate`؛ البورد القديمة بتفتح بيها، وبعد كده كل بورد بأرقامها)، وبتروح معاها في الـ share link (D3) | إحنا | تبديل البوردات والـ reload بيرجّعوا أرقام كل بورد |
-| A3 | **Storage على السنين:** «12 GB في اليوم، يعني 4.3 TB في السنة بـ 3 نسخ». الـ uploads في Object Storage لوحدها، وتحذير لما DB واحدة تعدّي ~2 TB | BBG، إحنا | unit |
-| A4 | **التكلفة الشهرية:** عدد كل component × سعره، وبتزيد على درجات (ضعف الـ traffic ممكن يبقى أكتر من ضعف التكلفة) | SysSim، AWS، Miro (AWS Cost Calculator app) | unit |
+| A3 ✅ | **Storage على السنين:** «12 GB في اليوم، يعني 4.3 TB في السنة بـ 3 نسخ». الـ uploads في Object Storage لوحدها، وتحذير لما DB واحدة تعدّي ~2 TB | BBG، إحنا | unit |
+| A4 ✅ | **التكلفة الشهرية:** عدد كل component × سعره، وبتزيد على درجات (ضعف الـ traffic ممكن يبقى أكتر من ضعف التكلفة) | SysSim، AWS، Miro (AWS Cost Calculator app) | unit |
 | A5 | **«طبّق» بيبني كمان:** يقترح الكروت (أو الـ instances بعد C3) اللي ناقصة، وإنت توافق | إحنا | البورد بعد التطبيق بتعدّي الـ simulation عند الـ peak |
 | A6 | **التقدير جنب الـ simulation:** «حسبت 4 App Servers، والـ simulation بتقول 5 علشان الـ Cache miss»، والفرق متشرح | PD (requirement ← assumption ← observed) | |
 
@@ -48,13 +48,13 @@
 
 | # | التاسك | Ref | إمتى يخلص |
 |---|---|---|---|
-| B1 | **Use case = template كامل:** الرسمة، والـ requirements، وأرقام التقدير بتاعته (A2) | Miro، PD | فتح الـ template بيملا التلات حاجات |
-| B2 | **Brief لكل واحد:** functional وnon-functional، والـ scale، ونسبة القراءة للكتابة | BBG | |
-| B3 | **Use cases جديدة:** Chat، Payments، Search، Notifications، Ride-hailing | BS (24 مثال)، SysSim (57 blueprint) | كل واحد له golden test (C6) |
+| B1 ✅ | **Use case = template كامل:** الرسمة، والـ requirements، وأرقام التقدير بتاعته (A2) | Miro، PD | فتح الـ template بيملا التلات حاجات |
+| B2 ✅ | **Brief لكل واحد:** functional وnon-functional، والـ scale، ونسبة القراءة للكتابة | BBG | |
+| B3 ✅ | **Use cases جديدة:** Chat، Payments، Search، Notifications، Ride-hailing | BS (24 مثال)، SysSim (57 blueprint) | كل واحد له golden test (C6) |
 | B4 | **أكتر من حل لنفس الـ use case:** «حل رخيص» و«حل بيستحمل»، وتقارن بينهم (C10) | إحنا | |
-| B5 | **Use case من عندك:** تحفظ بوردك كـ template بالـ requirements بتاعتك | Miro (save as template) | |
+| B5 ✅ | **Use case من عندك:** تحفظ بوردك كـ template بالـ requirements بتاعتك | Miro (save as template) | |
 | B6 | **Incidents متصغّرة كـ templates:** cache stampede، retry storm، region down. البورد بتفتح وهي بايظة، وإنت تصلّحها | BS (6 incidents بمصادرها) | الـ requirements فاشلة في الأول |
-| B7 | **Gallery للـ templates:** بحث وفلتر بالحجم والمستوى ونوع الـ pattern | Miro، PD (community examples) | |
+| B7 ✅ | **Gallery للـ templates:** بحث وفلتر بالحجم والمستوى ونوع الـ pattern | Miro، PD (community examples) | |
 
 ## Track C: Simulation (الأرقام)
 
@@ -64,14 +64,14 @@
 
 | # | التاسك | Ref | إمتى يخلص |
 |---|---|---|---|
-| C1 | **Invariants:** ok + fail = total، ومفيش NaN، والـ utilization ≥ 0، والـ «رسم بس» مالوش تأثير. على 1000 graph عشوائي | BS | property tests |
-| C2 | **الوصلة بتحدد نوع الـ traffic** (all / read / write / upload / async). وبتصلّح bug الـ Stripe | CS، إحنا | |
-| C3 | **Per-node config:** عدد الـ instances، والـ capacity، والـ hit rate. الـ fields الجديدة في الـ board اللي بتتحفظ، ومعاها migration للبوردات القديمة | BS، CS، PD | **أهم تاسك في الـ track** |
-| C4 | **p95 بمعادلة queueing** (`service ÷ (1 − ρ)`)، وoverload ناعم من 90% | BS (p99)، SS (overload ناعم) | golden tests عند 50% و80% و95% |
-| C5 | الـ external يتحسب SPOF مرة واحدة (bug) | إحنا | |
+| C1 ✅ | **Invariants:** ok + fail = total، ومفيش NaN، والـ utilization ≥ 0، والـ «رسم بس» مالوش تأثير. على 1000 graph عشوائي | BS | property tests |
+| C2 ✅ | **الوصلة بتحدد نوع الـ traffic** (all / read / write / upload / async). وبتصلّح bug الـ Stripe | CS، إحنا | |
+| C3 ✅ | **Per-node config:** عدد الـ instances، والـ capacity، والـ hit rate. الـ fields الجديدة في الـ board اللي بتتحفظ، ومعاها migration للبوردات القديمة | BS، CS، PD | **أهم تاسك في الـ track** |
+| C4 ✅ | **p95 بمعادلة queueing** (`service ÷ (1 − ρ)`)، وoverload ناعم من 90% | BS (p99)، SS (overload ناعم) | golden tests عند 50% و80% و95% |
+| C5 ✅ | الـ external يتحسب SPOF مرة واحدة (bug) | إحنا | |
 | C6 | **Golden designs:** أرقام الـ use cases متثبتة في tests | SS (bots بتلعب في الـ tests) | snapshot |
 | C7 | **صفحة «الـ simulation بتحسب إيه ومبتحسبش إيه»** | PD («model مش benchmark») | |
-| C8 | **Validation قبل الـ run:** وصلة غلط، أو component مالوش مخرج، أو Queue من غير Worker. بيتقال قبل ما تشغّل | PD | |
+| C8 ✅ | **Validation قبل الـ run:** وصلة غلط، أو component مالوش مخرج، أو Queue من غير Worker. بيتقال قبل ما تشغّل | PD | |
 
 **أرقام تاخد بيها قرار:**
 
@@ -105,29 +105,29 @@
 | # | التاسك | Ref | إمتى يخلص |
 |---|---|---|---|
 | D1 ✅ | **Export PNG** (1x و2x، فاتح أو شفاف)، للبورد كلها أو لـ frame واحد | SysSim، SS، Miro (export frame) | شكله نفس الـ SVG |
-| D2 | **Export PDF:** الرسمة نفسها اتعملت (PR #26). فاضل: الـ requirements والأرقام والتقدير معاها، فيبقى design doc جاهز تبعته | Miro | |
-| D3 | **Share link:** البورد في الـ URL fragment، بتفتح read-only ومعاها «اعمل نسخة عندي» | SS (`?arch=`)، BS، PD (fork) | |
-| D4 | **Mermaid:** Import (تلزق flowchart ويتحول components ووصلات) وExport | Miro | round-trip بيرجّع نفس الـ graph |
-| D5 | **Import من draw.io وExcalidraw:** الأشكال تيجي «رسم بس»، وإنت تحوّل اللي عايزه لـ component | Miro | |
+| D2 ✅ | **Export PDF:** الرسمة نفسها اتعملت (PR #26). فاضل: الـ requirements والأرقام والتقدير معاها، فيبقى design doc جاهز تبعته | Miro | |
+| D3 ✅ | **Share link:** البورد في الـ URL fragment، بتفتح read-only ومعاها «اعمل نسخة عندي» | SS (`?arch=`)، BS، PD (fork) | |
+| D4 ✅ | **Mermaid:** Import (تلزق flowchart ويتحول components ووصلات) وExport | Miro | round-trip بيرجّع نفس الـ graph |
+| D5 ✅ | **Import من draw.io وExcalidraw:** الأشكال تيجي «رسم بس»، وإنت تحوّل اللي عايزه لـ component | Miro | |
 
 **الشغل مش بيضيع:**
 
 | # | التاسك | Ref |
 |---|---|---|
-| D6 | الحفظ مايفشلش وإحنا مش واخدين بالنا: لو الـ storage اتملى نقول، والـ tabين ميمسحوش بعض | إحنا |
+| D6 ✅ | الحفظ مايفشلش وإحنا مش واخدين بالنا: لو الـ storage اتملى نقول، والـ tabين ميمسحوش بعض | إحنا |
 | D7 | Backup لكل البوردات في ملف واحد، وimport واضح لو الملف بايظ. ملحوظة: الـ JSON اتشال، فده محتاج قرار: نرجّع ملف backup بس، ولا نكتفي بالـ share link | إحنا |
-| D8 | Error boundary: الـ UI يقع، والبورد تفضل موجودة | إحنا |
+| D8 ✅ | Error boundary: الـ UI يقع، والبورد تفضل موجودة | إحنا |
 
 **الرسم والعرض:**
 
 | # | التاسك | Ref |
 |---|---|---|
-| D9 | **Layers:** تخبّي وتظهر (الصورة الكبيرة / التفاصيل / الـ notes / الـ «رسم بس») | Miro |
+| D9 ✅ | **Layers:** تخبّي وتظهر (الصورة الكبيرة / التفاصيل / الـ notes / الـ «رسم بس») | Miro |
 | D10 | **Presentation mode:** الـ frames تبقى slides بترتيب، وتعرض بيها تصميمك (مقابلة أو review) | Miro |
 | D11 | **Cloud names:** كل component يتكتب باسمه على AWS أو GCP أو Azure (Load Balancer ← ALB، Queue ← SQS)، والسعر في A4 ييجي منه. اختيار للبورد كلها | Miro (shape packs) |
-| D12 | **Annotations على الـ component:** note مربوطة بكارت وبتتحرك معاه، وتطلع في الـ PDF | Miro (comments)، إحنا |
-| D13 | مود تصميم ومود simulation، والـ minimap (R6) | إحنا |
-| D14 | **Performance:** 150 node و300 وصلة بسلاسة، وbenchmark test | إحنا |
+| D12 ✅ | **Annotations على الـ component:** note مربوطة بكارت وبتتحرك معاه، وتطلع في الـ PDF | Miro (comments)، إحنا |
+| D13 ✅ | مود تصميم ومود simulation، والـ minimap (R6) | إحنا |
+| D14 ✅ | **Performance:** 150 node و300 وصلة بسلاسة، وbenchmark test | إحنا |
 | D15 | Keyboard وaccessibility، وCtrl+K لكل الأوامر | BS (Ctrl+K)، إحنا |
 
 ---
