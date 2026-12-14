@@ -389,3 +389,20 @@
 .imp-form textarea { width: 100%; min-height: 11rem; padding: .5rem; border: 2px solid #000; border-radius: 8px; font: .8rem/1.5 ui-monospace, Menlo, monospace; direction: ltr; text-align: left; background: hsl(var(--background)); color: inherit; resize: vertical; }
 .imp-file { display: flex; align-items: center; gap: .5rem; font-size: .84rem; font-weight: 800; }
 .imp-err { padding: .4rem .6rem; border: 2px solid hsl(var(--destructive)); border-radius: 8px; color: hsl(var(--destructive)); font-size: .84rem; font-weight: 800; }
+
+/* D6: saving stopped (storage full / board changed in another tab) */
+.storage-banner { position: sticky; top: 0; z-index: 400; display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; padding: .55rem 1rem; background: #fde8e4; color: #7a1d10; border-bottom: 2px solid #c0392b; font-weight: 600; }
+.storage-banner button { font: inherit; padding: .25rem .7rem; border: 1.5px solid currentColor; border-radius: 6px; background: #fff; color: inherit; cursor: pointer; }
+
+/* D8: the screen crashed; the board is safe */
+.crash { max-width: 640px; margin: 4rem auto; padding: 1.5rem; line-height: 1.8; border: 2px solid var(--ink, #1a1a1a); border-radius: 12px; background: #fff8e1; }
+.crash-detail { font-family: ui-monospace, monospace; font-size: .85rem; opacity: .7; direction: ltr; text-align: left; }
+.crash-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.crash-actions button { font: inherit; font-weight: 700; padding: .45rem 1rem; border: 2px solid #1a1a1a; border-radius: 8px; background: #ffd23f; cursor: pointer; }
+
+/* A3 / A4: storage by year, and the monthly bill */
+.est-years { width: 100%; margin-top: .5rem; border-collapse: collapse; font-size: .72rem; text-align: left; }
+.est-years th, .est-years td { padding: .2rem .35rem; border-bottom: 1px solid hsl(var(--foreground) / .08); }
+.est-years th { font-weight: 700; color: hsl(var(--muted-foreground)); }
+.est-total { margin: .5rem 0 .2rem; font-size: .84rem; font-weight: 800; }
+.est-total b { font-size: 1.15rem; }

@@ -33,6 +33,8 @@ export type BoardStorage = KeyValueStorage & { removeItem?(key: string): void };
 export interface BoardsOptions {
   now?: () => number;
   genId?: () => string;
+  /** Called after every write to the storage: `false` when the browser refused it (storage full / private mode). */
+  onWrite?: (ok: boolean, key: string) => void;
 }
 
 export interface Boards {
@@ -43,6 +45,15 @@ export interface Boards {
   load(id?: string): BoardData;
   /** Save the current board. Returns false when nothing changed. May save a version on its own. */
   save(data: BoardData): boolean;
+  /**
+   * D6: has another tab changed the current board since this tab read or wrote it? While it has, `save` writes
+   * nothing (it would erase the other tab's work), so the student picks: `adopt` theirs or `overwrite` with ours.
+   */
+  conflicted(): boolean;
+  /** Take what the other tab saved (the list and the board); returns the current board's data. */
+  adopt(): BoardData;
+  /** Keep what is on screen: save it over what the other tab wrote. */
+  overwrite(data: BoardData): boolean;
   /** A new board (it becomes the current one). */
   create(data: BoardData, name?: string): BoardMeta;
   /** A copy of a board, without its versions (it becomes the current one). */
@@ -118,11 +129,16 @@ function readJSON<T>(storage: BoardStorage, key: string): T | null {
     return null;
   }
 }
-function writeJSON(storage: BoardStorage, key: string, v: unknown) {
+/** Writes `v`; returns the text written, or null when the storage refused (full, or private mode). */
+function writeJSON(storage: BoardStorage, key: string, v: unknown, report?: (ok: boolean, key: string) => void): string | null {
   try {
-    storage.setItem(key, JSON.stringify(v));
+    const text = JSON.stringify(v);
+    storage.setItem(key, text);
+    report?.(true, key);
+    return text;
   } catch {
-    /* quota / private mode */
+    report?.(false, key);
+    return null;
   }
 }
 const isMeta = (b: unknown): b is BoardMeta => {
@@ -144,25 +160,44 @@ export function openBoards(storage: BoardStorage | null, first: () => BoardData,
   const now = opts.now || Date.now;
   const genId = opts.genId || randomId;
 
-  let index = readJSON<BoardsIndex>(st, BOARDS_KEY);
-  const boards = index && Array.isArray(index.boards) ? index.boards.filter(isMeta) : [];
+  const w = (key: string, v: unknown) => writeJSON(st, key, v, opts.onWrite);
+  /** The raw text of each key as this tab last read or wrote it: if storage differs, another tab wrote it. */
+  const seen = new Map<string, string | null>();
+  const touch = (key: string) => void seen.set(key, st.getItem(key));
   const newId = () => {
     let id = genId();
-    while (boards.some((b) => b.id === id)) id = genId();
+    while (index.boards.some((b) => b.id === id)) id = genId();
     return id;
   };
-  if (!boards.length) {
+  const parseIndex = (): BoardsIndex => {
+    const raw = readJSON<BoardsIndex>(st, BOARDS_KEY);
+    const list = raw && Array.isArray(raw.boards) ? raw.boards.filter(isMeta) : [];
+    return { v: 1, current: raw && list.some((b) => b.id === raw.current) ? raw.current : list[0]?.id || '', boards: list };
+  };
+  let index = parseIndex();
+  if (!index.boards.length) {
     const t = now();
     const b: BoardMeta = { id: newId(), name: opts.firstName || BOARD_NAME + ' 1', created: t, updated: t };
-    boards.push(b);
-    writeJSON(st, boardKey(b.id), first());
+    index.boards.push(b);
+    index.current = b.id;
+    w(boardKey(b.id), first());
   }
-  index = { v: 1, current: index && boards.some((b) => b.id === index!.current) ? index.current : boards[0].id, boards };
-  const persist = () => writeJSON(st, BOARDS_KEY, index);
+  /** Write the list. Boards another tab added since we read it are kept (a board whose data is gone is not). */
+  const persist = () => {
+    if (st.getItem(BOARDS_KEY) !== (seen.get(BOARDS_KEY) ?? null)) {
+      const other = parseIndex().boards;
+      for (const b of other) if (!index.boards.some((x) => x.id === b.id) && !removed.has(b.id)) index.boards.push(b);
+    }
+    const text = w(BOARDS_KEY, index);
+    if (text !== null) seen.set(BOARDS_KEY, text);
+  };
+  const removed = new Set<string>();
   persist();
+  touch(boardKey(index.current));
 
-  const meta = (id: string) => index!.boards.find((b) => b.id === id);
+  const meta = (id: string) => index.boards.find((b) => b.id === id);
   const readData = (id: string) => readJSON<BoardData>(st, boardKey(id)) || {};
+  const mine = () => st.getItem(boardKey(index.current)) === (seen.get(boardKey(index.current)) ?? null);
   const readVersions = (id: string) => {
     const v = readJSON<Version[]>(st, versionsKey(id));
     return Array.isArray(v) ? v.filter((x) => x && typeof x.id === 'string' && typeof x.at === 'number' && x.data) : [];
@@ -170,31 +205,35 @@ export function openBoards(storage: BoardStorage | null, first: () => BoardData,
   const writeVersions = (id: string, v: Version[]) => {
     // keep every named version and the newest MAX_AUTO saved on their own
     let autos = 0;
-    writeJSON(st, versionsKey(id), v.filter((x) => x.name || ++autos <= MAX_AUTO));
+    w(versionsKey(id), v.filter((x) => x.name || ++autos <= MAX_AUTO));
   };
   const forget = (key: string) => (st.removeItem ? st.removeItem(key) : st.setItem(key, 'null'));
   const add = (data: BoardData, name: string): BoardMeta => {
     const t = now();
     const b: BoardMeta = { id: newId(), name, created: t, updated: t };
-    index!.boards.push(b);
-    index!.current = b.id;
-    writeJSON(st, boardKey(b.id), copy(data));
+    index.boards.push(b);
+    index.current = b.id;
+    const text = w(boardKey(b.id), copy(data));
+    if (text !== null) seen.set(boardKey(b.id), text);
     persist();
     return { ...b };
   };
-  const names = () => index!.boards.map((b) => b.name);
+  const names = () => index.boards.map((b) => b.name);
 
   const api: Boards = {
-    list: () => [...index!.boards].sort((a, b) => b.updated - a.updated).map((b) => ({ ...b })),
+    list: () => [...index.boards].sort((a, b) => b.updated - a.updated).map((b) => ({ ...b })),
     get current() {
-      return { ...meta(index!.current)! };
+      return { ...meta(index.current)! };
     },
-    load: (id = index!.current) => copy(readData(id)),
+    load: (id = index.current) => copy(readData(id)),
     save(data) {
-      const id = index!.current;
+      const id = index.current;
+      if (!mine()) return false;
       if (same(readData(id), data)) return false;
       const t = now();
-      writeJSON(st, boardKey(id), copy(data));
+      const text = w(boardKey(id), copy(data));
+      if (text === null) return false;
+      seen.set(boardKey(id), text);
       meta(id)!.updated = t;
       persist();
       const v = readVersions(id);
@@ -202,9 +241,9 @@ export function openBoards(storage: BoardStorage | null, first: () => BoardData,
       if (!lastAuto || t - lastAuto.at >= AUTO_EVERY) writeVersions(id, [{ id: genId(), at: t, data: copy(data) }, ...v]);
       return true;
     },
-    create: (data, name) => add(data, uniqueName(name?.trim() || BOARD_NAME + ' ' + (index!.boards.length + 1), names())),
+    create: (data, name) => add(data, uniqueName(name?.trim() || BOARD_NAME + ' ' + (index.boards.length + 1), names())),
     duplicate(id) {
-      const src = meta(id) || meta(index!.current)!;
+      const src = meta(id) || meta(index.current)!;
       return add(readData(src.id), uniqueName(src.name + ' (نسخة)', names()));
     },
     rename(id, name) {
@@ -216,9 +255,10 @@ export function openBoards(storage: BoardStorage | null, first: () => BoardData,
       return true;
     },
     remove(id) {
-      if (index!.boards.length <= 1 || !meta(id)) return false;
-      index!.boards = index!.boards.filter((b) => b.id !== id);
-      if (index!.current === id) index!.current = api.list()[0].id;
+      if (index.boards.length <= 1 || !meta(id)) return false;
+      index.boards = index.boards.filter((b) => b.id !== id);
+      if (index.current === id) index.current = api.list()[0].id;
+      removed.add(id);
       forget(boardKey(id));
       forget(versionsKey(id));
       persist();
@@ -226,22 +266,44 @@ export function openBoards(storage: BoardStorage | null, first: () => BoardData,
     },
     switchTo(id) {
       if (meta(id)) {
-        index!.current = id;
+        index.current = id;
+        touch(boardKey(id));
         persist();
       }
       return api.load();
     },
-    versions: (id = index!.current) => readVersions(id).map((v) => ({ ...v, data: copy(v.data) })),
+    conflicted: () => !mine(),
+    adopt() {
+      index = parseIndex();
+      if (!index.boards.length) {
+        const t = now();
+        index.boards.push({ id: newId(), name: BOARD_NAME + ' 1', created: t, updated: t });
+        index.current = index.boards[0].id;
+        w(boardKey(index.current), first());
+      }
+      touch(BOARDS_KEY);
+      touch(boardKey(index.current));
+      return api.load();
+    },
+    overwrite(data) {
+      touch(boardKey(index.current));
+      if (!meta(index.current)) {
+        index.boards.push({ id: index.current, name: BOARD_NAME, created: now(), updated: now() });
+        persist();
+      }
+      return api.save(data);
+    },
+    versions: (id = index.current) => readVersions(id).map((v) => ({ ...v, data: copy(v.data) })),
     nameVersion(name) {
       const n = name.trim();
       if (!n) return null;
-      const id = index!.current;
+      const id = index.current;
       const v: Version = { id: genId(), at: now(), name: n, data: copy(readData(id)) };
       writeVersions(id, [v, ...readVersions(id)]);
       return { ...v, data: copy(v.data) };
     },
     restore(versionId) {
-      const id = index!.current;
+      const id = index.current;
       const list = readVersions(id);
       const v = list.find((x) => x.id === versionId);
       if (!v) return null;

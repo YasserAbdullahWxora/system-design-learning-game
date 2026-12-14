@@ -7,7 +7,7 @@
  * data-type) and `board-edge`. The traffic animation draws on the <canvas> outside React.
  * Options are read once on mount; callbacks always call the latest props.
  */
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Fragment, memo, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ACTIONS, BoardController, KEY_HELP, TOOLS, type Tool } from './BoardController'
 import { CORNERS, HANDLES, clamp, sideMid, sizeOf, type BendHandle, type Side } from './geometry'
 import { ComponentTip, type TipAt } from './ComponentTip'
@@ -143,14 +143,17 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
             <g className="eg">
               {ctrl.edgeList.map((p) =>
                 ctrl.cards ? (
-                  <g key={p.key} className={cx('edge', 'k-' + kindOf(ctrl, p.i), lit(p.from, p.to) && 'hl', ctrl.selEdge === p.from + '>' + p.to && 'sel')} data-from={p.from} data-to={p.to}>
-                    <path className="edge-hit" data-i={p.i} d={p.hit}>
-                      {ctrl.inspectsEdges && <title>دوس على الخط تحدّده: تسحب طرفه لأي جنب في الكارت، و Delete تمسحه</title>}
-                    </path>
-                    <path className="edge-line" data-testid="board-edge" d={p.line} />
-                    <path className="edge-head" d={p.head} />
-                    {bendable && p.mid && p.mid.len >= (ctrl.selEdge === p.from + '>' + p.to ? 4 : BEND_MIN_LEN) && <BendGrip i={p.i} mid={p.mid} on={ctrl.bending === p.key} z={ctrl.z} />}
-                  </g>
+                  <EdgeView
+                    key={p.key}
+                    p={p}
+                    kind={kindOf(ctrl, p.i)}
+                    hl={lit(p.from, p.to)}
+                    sel={ctrl.selEdge === p.from + '>' + p.to}
+                    inspects={ctrl.inspectsEdges}
+                    grip={!!bendable && !!p.mid && p.mid.len >= (ctrl.selEdge === p.from + '>' + p.to ? 4 : BEND_MIN_LEN)}
+                    bending={ctrl.bending === p.key}
+                    z={ctrl.z}
+                  />
                 ) : (
                   <Fragment key={p.key}>
                     <path className="edge-hit" data-i={p.i} d={p.hit} />
@@ -169,7 +172,7 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
           </svg>
           <div className="layer">
             {ctrl.nodes.map((n) => (
-              <NodeCard key={n.id} ctrl={ctrl} n={n} near={near.has(n.id)} />
+              <NodeCard key={n.id} ctrl={ctrl} n={n} near={near.has(n.id)} sig={nodeSig(ctrl, n, near.has(n.id))} />
             ))}
             {ctrl.labels.map((l, i) => (
               <div key={'l' + i} className="bnote" style={{ left: l.x, top: l.y }}>
@@ -232,6 +235,27 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
 const BEND_MIN_LEN = 16
 
 /** The handle on an arrow's middle piece: drag it to slide that piece (double-click puts it back). */
+interface EdgeViewProps { p: BoardController['edgeList'][number]; kind: string; hl: boolean; sel: boolean; inspects: boolean; grip: boolean; bending: boolean; z: number }
+/** D14: one arrow. Memoized on what it draws, so a drag re-renders only the arrows that moved (their path text changed). */
+const EdgeView = memo(
+  function EdgeView({ p, kind, hl, sel, inspects, grip, bending, z }: EdgeViewProps) {
+    return (
+      <g className={cx('edge', 'k-' + kind, hl && 'hl', sel && 'sel')} data-from={p.from} data-to={p.to}>
+        <path className="edge-hit" data-i={p.i} d={p.hit}>
+          {inspects && <title>دوس على الخط تحدّده: تسحب طرفه لأي جنب في الكارت، و Delete تمسحه</title>}
+        </path>
+        <path className="edge-line" data-testid="board-edge" d={p.line} />
+        <path className="edge-head" d={p.head} />
+        {grip && p.mid && <BendGrip i={p.i} mid={p.mid} on={bending} z={z} />}
+      </g>
+    )
+  },
+  (a, b) =>
+    a.p.key === b.p.key && a.p.hit === b.p.hit && a.p.line === b.p.line && a.p.head === b.p.head && a.p.i === b.p.i &&
+    a.p.mid?.x === b.p.mid?.x && a.p.mid?.y === b.p.mid?.y && a.p.mid?.len === b.p.mid?.len && a.p.mid?.axis === b.p.mid?.axis &&
+    a.kind === b.kind && a.hl === b.hl && a.sel === b.sel && a.inspects === b.inspects && a.grip === b.grip && a.bending === b.bending && (!a.grip || a.z === b.z),
+)
+
 function BendGrip({ i, mid, on, z }: { i: number; mid: BendHandle; on: boolean; z: number }) {
   // a pill lying along the piece: tall on a vertical piece (slides left/right), wide on a horizontal one. It keeps
   // about the same size on screen when zoomed out (up to 3×), but never longer than the piece itself.
@@ -309,28 +333,59 @@ function EdgeLabels({ ctrl, lit }: { ctrl: BoardController; lit: (from: string, 
         const info = ctrl.infoOf(e)
         if (!info.label) return null // obvious (App → Database / Cache): no word, the line says it
         return (
-          <button
-            key={key}
-            className={cx('elab', 'k-' + info.kind, info.auto ? 'auto' : 'chosen', info.decision && 'decision', at.along === 'v' && 'v', ctrl.selEdge === key && 'sel', lit(e.from, e.to) && 'hl')}
-            data-i={i}
-            data-testid="edge-label"
-            data-from={e.from}
-            data-to={e.to}
-            style={{ left: at.x, top: at.y }}
-            tabIndex={-1}
-          >
-            {/* the protocol shows; the kind is kept in the text but hidden: the line itself says it (solid / dashed / dotted) */}
-            {info.label.split(' · ').map((part, k) => (
-              <span key={k} className={k ? 'ek' : 'ep'}>{k ? ' · ' + part : part}</span>
-            ))}
-          </button>
+          <EdgeLabel key={key} i={i} from={e.from} to={e.to} x={at.x} y={at.y} along={at.along} label={info.label} kind={info.kind} auto={!!info.auto} decision={!!info.decision} sel={ctrl.selEdge === key} hl={lit(e.from, e.to)} />
         )
       })}
     </>
   )
 }
 
-function NodeCard({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; near: boolean }) {
+/**
+ * D14: everything a card draws, as one string. <NodeCard> is memoized on it, so a drag (or a live tick) re-renders
+ * only the cards whose picture changed, not all of them. If NodeCard starts reading something new, add it here.
+ */
+function nodeSig(ctrl: BoardController, n: BoardNode, near: boolean): string {
+  const d = registry.comp[n.type]
+  if (!d) return 'x' + n.id
+  const m = ctrl.marks(n.id)
+  const client = sends(n.type)
+  const live = ctrl.cards && ctrl.showUtil && !n.visualOnly ? nodeLive(ctrl.liveAn, n.id, client) : null
+  const pin = ctrl.pins[n.id]
+  return [
+    n.id, n.type, n.label, n.x, n.y, n.w, n.h, n.visualOnly ? 1 : 0,
+    d.label, d.en, d.cat, d.icon, d.fixed ? 1 : 0,
+    ctrl.mode, ctrl.cards ? 1 : 0, ctrl.selN.has(n.id) ? 1 : 0, ctrl.popped.has(n.id) ? 1 : 0, ctrl.hot.has(n.id) ? 1 : 0,
+    near ? 1 : 0, ctrl.linkFrom === n.id ? 1 : 0,
+    m.u, m.over, m.dead, m.spof, m.warnd,
+    live ? live.state + liveLine(live, client) : '',
+    pin ? pin.sev + pin.n : '',
+  ].join('|')
+}
+
+const NodeCard = memo(NodeCardView, (a, b) => a.sig === b.sig)
+
+interface EdgeLabelProps { i: number; from: string; to: string; x: number; y: number; along?: string; label: string; kind: string; auto: boolean; decision: boolean; sel: boolean; hl: boolean }
+/** D14: one arrow's word, memoized like the arrow (every prop is a primitive). */
+const EdgeLabel = memo(function EdgeLabel({ i, from, to, x, y, along, label, kind, auto, decision, sel, hl }: EdgeLabelProps) {
+  return (
+    <button
+      className={cx('elab', 'k-' + kind, auto ? 'auto' : 'chosen', decision && 'decision', along === 'v' && 'v', sel && 'sel', hl && 'hl')}
+      data-i={i}
+      data-testid="edge-label"
+      data-from={from}
+      data-to={to}
+      style={{ left: x, top: y }}
+      tabIndex={-1}
+    >
+      {/* the protocol shows; the kind is kept in the text but hidden: the line itself says it (solid / dashed / dotted) */}
+      {label.split(' · ').map((part, k) => (
+        <span key={k} className={k ? 'ek' : 'ep'}>{k ? ' · ' + part : part}</span>
+      ))}
+    </button>
+  )
+})
+
+function NodeCardView({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; near: boolean; sig: string }) {
   const d = registry.comp[n.type]
   if (!d) return null
   const edit = ctrl.mode === 'edit'
