@@ -23,10 +23,11 @@ import { blankBoard, fromSaved, usePlaygroundStore, type BoardDesign, type Opene
 import { FileBar, type ExportFormat } from './FileBar'
 import { Estimator } from './Estimator'
 import { Help } from './Help'
+import { ImportDialog } from './ImportDialog'
 import { Library } from './Library'
 import { SimPanel } from './SimPanel'
 import { type SimSettings } from './traffic'
-import { CATS, fileSlug, type Traffic, type BoardData, type Graph, type EstimateInput } from '@/core'
+import { CATS, fileSlug, toMermaid, type ImportedDiagram, type Traffic, type BoardData, type Graph, type EstimateInput } from '@/core'
 import { downloadBlob, downloadText } from '@/app/files'
 import { boardToSVG, svgToPDF, svgToPNG } from '@/features/board/exportImage'
 import { UseCases } from './UseCases'
@@ -326,6 +327,32 @@ export function Playground() {
     setBoardsRev((n) => n + 1)
     toast('اتحفظت النسخة: ' + v.name, 'good')
   }
+  /* ---------- D4/D5: import from Mermaid / draw.io / Excalidraw, export Mermaid ---------- */
+  const [importing, setImporting] = useState(false)
+  const applyImport = (d: ImportedDiagram) => {
+    const b = board.current
+    if (!b || b.running) return
+    b.setGraph({ nodes: d.nodes, edges: d.edges }, true)
+    b.changed()
+    b.fit()
+    setUc(null)
+    setImporting(false)
+    sfx('unlock')
+    const shapes = d.nodes.filter((n) => n.visualOnly).length
+    toast(
+      'اتفتحت الرسمة: ' + d.nodes.length + ' شكل و' + d.edges.length + ' سهم.' + (shapes ? ' ' + shapes + ' منهم «رسم بس»: دوس على الشكل وحوّله لـ component.' : '') + ' Ctrl+Z يرجّع بوردك.',
+      'good',
+    )
+  }
+  const exportMermaid = () => {
+    const b = board.current
+    if (!b) return
+    const g = b.getGraph()
+    const text = toMermaid(g, registry.comp)
+    downloadText(fileSlug(boards.current.name) + '.mmd', text, 'text/plain')
+    void navigator.clipboard?.writeText(text).catch(() => {})
+    toast('نزل ملف Mermaid واتنسخ. الصقه في README أو GitHub.', 'good')
+  }
   const exporting = useRef(false)
   const exportAs = async (format: ExportFormat) => {
     const b = board.current
@@ -378,6 +405,8 @@ export function Playground() {
         onRestore={restoreVersion}
         onNameVersion={nameVersion}
         onExport={exportAs}
+        onImport={() => !board.current?.running && setImporting(true)}
+        onExportMermaid={exportMermaid}
       />
 
       <SimPanel
@@ -465,6 +494,7 @@ export function Playground() {
         )}
       </aside>
 
+      {importing && <ImportDialog onImport={applyImport} onClose={() => setImporting(false)} />}
       {cc && <CustomComponentModal existing={cc.existing} presetName={cc.name} onSave={saveCustom} onClose={() => setCc(null)} />}
     </div>
   )
