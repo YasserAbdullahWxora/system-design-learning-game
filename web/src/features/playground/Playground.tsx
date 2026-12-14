@@ -26,7 +26,7 @@ import { Help } from './Help'
 import { Library } from './Library'
 import { SimPanel } from './SimPanel'
 import { type SimSettings } from './traffic'
-import { CATS, fileSlug, type Traffic, type BoardData, type Graph, type EstimateInput } from '@/core'
+import { CATS, fileSlug, shareLink, type Traffic, type BoardData, type Graph, type EstimateInput } from '@/core'
 import { downloadBlob, downloadText } from '@/app/files'
 import { boardToSVG, svgToPDF, svgToPNG } from '@/features/board/exportImage'
 import { UseCases } from './UseCases'
@@ -326,6 +326,22 @@ export function Playground() {
     setBoardsRev((n) => n + 1)
     toast('اتحفظت النسخة: ' + v.name, 'good')
   }
+  /** D3: copy a link with this board (and its «تقدير» numbers) in it. */
+  const shareBoard = async () => {
+    try {
+      const link = await shareLink({ name: boards.current.name, data: boards.load() }, location.href)
+      if (link.length > 100_000) return toast('البورد كبيرة على لينك. نزّلها PDF أو PNG وابعتها.', 'bad')
+      try {
+        await navigator.clipboard.writeText(link)
+        toast('اللينك اتنسخ. اللي هيفتحه هيشوف البورد للقراية، ومعاه «اعمل نسخة عندي».', 'good')
+      } catch {
+        window.prompt('انسخ اللينك:', link)
+      }
+    } catch (err) {
+      console.error(err)
+      toast('معرفناش نعمل اللينك. جرّب تاني.', 'bad')
+    }
+  }
   const exporting = useRef(false)
   const exportAs = async (format: ExportFormat) => {
     const b = board.current
@@ -378,6 +394,7 @@ export function Playground() {
         onRestore={restoreVersion}
         onNameVersion={nameVersion}
         onExport={exportAs}
+        onShare={shareBoard}
       />
 
       <SimPanel

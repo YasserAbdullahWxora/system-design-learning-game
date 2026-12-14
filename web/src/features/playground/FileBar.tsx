@@ -21,6 +21,8 @@ type Props = {
   onRestore: (versionId: string) => void
   onNameVersion: (name: string) => void
   onExport: (format: ExportFormat) => void
+  /** copy a link that opens this board (with its numbers) read-only */
+  onShare: () => void
 }
 
 export type ExportFormat = 'svg' | 'png' | 'pdf'
@@ -54,7 +56,7 @@ function NameInput({ initial, placeholder, testId, onDone }: { initial: string; 
   )
 }
 
-export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename, onDelete, onRestore, onNameVersion, onExport }: Props) {
+export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename, onDelete, onRestore, onNameVersion, onExport, onShare }: Props) {
   const [open, setOpen] = useState(false)
   const [exp, setExp] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -142,11 +144,10 @@ export function FileBar({ boards, rev, saves, onSwitch, onNew, onCopy, onRename,
             ))}
           </div>
           <hr />
-          {/* placeholder: sharing a link comes when the Playground lives in the platform (accounts, saved boards) */}
-          <button className="fb-share" role="menuitem" disabled aria-disabled="true" data-testid="pg-share-link" title="قريب: لينك للبورد تبعته لأي حد">
+          <button className="fb-share" role="menuitem" data-testid="pg-share-link" title="لينك فيه البورد وأرقام التقدير، يتفتح للقراية بس ومعاه «اعمل نسخة عندي»" onClick={act(onShare)}>
             <Icon name="link" size={16} />
             <b className="latin">Share link</b>
-            <span className="fb-soon">قريب</span>
+            <span className="fb-soon">انسخ</span>
           </button>
         </div>
       )}
