@@ -69,6 +69,14 @@ const typing = (t: EventTarget | null) => {
   return !!el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName || '') || el.isContentEditable)
 }
 
+/** Below this width the side panels take turns (an iPad Pro 11″ in landscape is 1194px). */
+const COMPACT_BELOW = 1200
+
+/** The shell's size class: tablets get one side panel at a time, small tablets a bottom rail. */
+function breakpointOf(w: number) {
+  return w < 700 ? ' compact narrow' : w < COMPACT_BELOW ? ' compact' : ''
+}
+
 export function Playground() {
   // the board is an imperative handle (a ref); `ready` re-runs the layout once it exists
   const board = useRef<BoardApi | null>(null)
@@ -80,8 +88,12 @@ export function Playground() {
   const [boardsRev, setBoardsRev] = useState(0)
   const [saves, setSaves] = useState(0)
   // the drawer starts open on an empty board (you need components), except on phones; a design gets the screen
-  const [libOpen, setLibOpen] = useState(() => window.innerWidth >= 600 && initial.design.nodes.length <= 1)
+  const [libOpen, setLibOpen] = useState(() => window.innerWidth >= 700 && initial.design.nodes.length <= 1)
   const [tab, setTab] = useState<Tab>('comps')
+  // tablets: «compact» (< 1100px) = the side panels take turns; «narrow» (< 700px) = the rail is a bottom row and the drawer a sheet
+  const [bp, setBp] = useState(() => breakpointOf(window.innerWidth))
+  // live traffic starting on a tablet closes the drawer: the results need the room
+  const onLive = useCallback((live: boolean) => { if (live && window.innerWidth < COMPACT_BELOW) setLibOpen(false) }, [])
   const [tip, setTip] = useState<string | null>(null)
   // the use case on the board (null = the student's own design)
   const [uc, setUc] = useState<string | null>(initial.uc)
@@ -170,10 +182,21 @@ export function Playground() {
       const sh = shell.current!
       // the side panel (only while traffic runs) takes the left column; the tools hide meanwhile (editing is locked)
       const scoreW = score.current!.offsetWidth
-      const right = rail.current!.offsetWidth + 20 + (libOpen ? lib.current!.offsetWidth + 12 : 0)
+      // tablets: below 1200px the side panels take turns; below 700px the rail is a bottom row and the drawer a sheet
+      const narrow = sh.clientWidth < 700
+      setBp(breakpointOf(sh.clientWidth))
+      const right = narrow ? 0 : rail.current!.offsetWidth + 20 + (libOpen ? lib.current!.offsetWidth + 12 : 0)
+      // the two bars at the top may wrap on a small screen: whatever sits under them starts below the lower one
+      let bars = 0
+      sh.querySelectorAll<HTMLElement>('.pg-filebar, .pg-view').forEach((el) => {
+        if (el.offsetParent) bars = Math.max(bars, el.offsetTop + el.offsetHeight)
+      })
+      sh.style.setProperty('--barsB', bars + 8 + 'px')
       // the vertical tools sit at the top left (tools top = 26px + simH)
       sh.style.setProperty('--simH', '-16px')
-      b.fitPad = { top: 64, right, left: scoreW ? scoreW + 30 : 64, bottom: dock.current!.offsetHeight + 30 }
+      // on a small tablet the results are a sheet under the bars, so the design fits below it instead of beside it
+      const sheet = narrow && scoreW ? score.current!.offsetTop + score.current!.offsetHeight : 0
+      b.fitPad = { top: Math.max(sh.clientWidth < COMPACT_BELOW ? bars + 12 : 64, sheet + 12), right, left: narrow ? 20 : scoreW ? scoreW + 30 : 64, bottom: dock.current!.offsetHeight + 30 }
       // the side panel just came or went (traffic started / stopped): glide the design into the free area
       if (!!scoreW !== panelShown.current) {
         panelShown.current = !!scoreW
@@ -193,6 +216,7 @@ export function Playground() {
     const ro = new ResizeObserver(layout)
     ro.observe(score.current!)
     ro.observe(dock.current!)
+    shell.current!.querySelectorAll('.pg-filebar, .pg-view').forEach((el) => ro.observe(el))
     window.addEventListener('resize', layout)
     return () => {
       ro.disconnect()
@@ -548,7 +572,7 @@ export function Playground() {
   }
 
   return (
-    <div ref={shell} className={'pg-shell' + (libOpen ? '' : ' lib-closed') + (simOpen ? ' sim-open' : '') + (full ? ' is-full' : '') + (view.mode === 'design' ? ' mode-design' : '') + (presenting ? ' presenting' : '')} style={{ top: 0 }} data-testid="pg-shell">
+    <div ref={shell} className={'pg-shell' + bp + (libOpen ? '' : ' lib-closed') + (simOpen ? ' sim-open' : '') + (full ? ' is-full' : '') + (view.mode === 'design' ? ' mode-design' : '') + (presenting ? ' presenting' : '')} style={{ top: 0 }} data-testid="pg-shell">
       <Board
         className="pg-canvas"
         testId="pg-board"
@@ -592,6 +616,7 @@ export function Playground() {
         open={simOpen}
         setOpen={setSimOpen}
         scoreRef={score}
+        onLive={onLive}
         dockRef={dock}
         off={view.mode === 'design'}
       />
@@ -665,6 +690,8 @@ export function Playground() {
             onAdd={(t) => {
               const b = board.current
               if (b && !b.running) b.addNode(t)
+              // a small tablet: the drawer is a sheet over the board, so it closes to show what you added
+              if (b && !b.running && window.innerWidth < 700) setLibOpen(false)
             }}
             onNew={(name) => setCc({ existing: null, name })}
             onEdit={(id) => setCc({ existing: registry.custom.find((c) => c.id === id) || null })}
