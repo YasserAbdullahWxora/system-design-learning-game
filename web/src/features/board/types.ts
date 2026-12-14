@@ -94,7 +94,7 @@ export interface BoardApi {
   /** the .world layer that pans and zooms (glides while jumping to a note) */
   world: HTMLElement | null
   z: number
-  getGraph(): Graph
+  getGraph(): Graph & { stickies?: Sticky[] }
   nodeById(id: string): BoardNode | undefined
   center(n: BoardNode): { x: number; y: number }
   setView(x: number, y: number, z?: number): void
@@ -109,6 +109,10 @@ export interface BoardApi {
   selectEdge(key: string | null): void
   deleteSelected(): void
   fit(): void
+  undo(): void
+  redo(): void
+  /** «رتّب البورد» */
+  tidy(): void
   sizeCanvas(): void
   render(): void
   addNode(type: string, x?: number, y?: number): void

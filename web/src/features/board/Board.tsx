@@ -437,6 +437,21 @@ function NodeCardView({ ctrl, n, near }: { ctrl: BoardController; n: BoardNode; 
       data-visual={n.visualOnly ? '1' : undefined}
       data-type={n.type}
       data-testid="board-node"
+      {...(edit
+        ? {
+            tabIndex: 0,
+            role: 'button',
+            'aria-label': name,
+            'aria-pressed': ctrl.selN.has(n.id),
+            onKeyDown: (e: React.KeyboardEvent) => {
+              // Enter or Space picks the card (then the arrows nudge it, Delete removes it); the board's own keys stay as they are
+              if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+              e.preventDefault()
+              e.stopPropagation()
+              ctrl.setSelection([n.id], [])
+            },
+          }
+        : {})}
       style={{ left: n.x, top: n.y, ...(ctrl.cards && n.w ? { width: n.w } : {}), ...(ctrl.cards && n.h ? { height: n.h } : {}) }}
     >
       {ctrl.cards ? (

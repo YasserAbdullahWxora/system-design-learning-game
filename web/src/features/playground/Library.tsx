@@ -22,9 +22,11 @@ type Props = {
   onNew: (name?: string) => void
   onEdit: (id: string) => void
   onDelete: (id: string) => void
+  /** Enter or Space on a palette item (the keyboard's way to add it) */
+  onAdd?: (type: string) => void
 }
 
-export function Library({ tip, onTip, onPick, onNew, onEdit, onDelete }: Props) {
+export function Library({ tip, onTip, onPick, onNew, onEdit, onDelete, onAdd }: Props) {
   const [query, setQuery] = useState('')
   // the hover card next to the drawer: the component's diagram symbol and what it does
   const [hover, setHover] = useState<TipAt | null>(null)
@@ -88,6 +90,16 @@ export function Library({ tip, onTip, onPick, onNew, onEdit, onDelete }: Props) 
                         className={'litem cat-' + c.cat + (c.custom ? ' custom' : '')}
                         data-testid="pg-palette-item"
                         data-t={t}
+                        tabIndex={0}
+                        role="button"
+                        aria-label={'ضيف ' + c.label + ' على البورد'}
+                        onKeyDown={(e) => {
+                          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                            e.preventDefault()
+                            onAdd?.(t)
+                          }
+                        }}
+                        onFocus={() => onTip(t)}
                         onMouseEnter={(e) => {
                           onTip(t)
                           setHover({ type: t, rect: e.currentTarget.getBoundingClientRect(), side: 'left' })

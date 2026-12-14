@@ -196,3 +196,39 @@ test.describe('Playground: presentation mode (D10)', () => {
     await expect(page.getByTestId('pg-filebar')).toBeVisible();
   });
 });
+
+test.describe('Playground: keyboard and command palette (D15)', () => {
+  test('Ctrl+K opens the palette, a search narrows it, Enter runs the command, Esc closes', async ({ pg, page }) => {
+    await page.keyboard.press('Control+k');
+    await expect(page.getByTestId('pg-cmdk')).toBeVisible();
+    await expect(page.getByTestId('pg-cmdk-input')).toBeFocused();
+    await page.getByTestId('pg-cmdk-input').fill('design');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('pg-cmdk')).toHaveCount(0);
+    await expect(pg.shell).toHaveClass(/mode-design/);
+    await page.keyboard.press('Control+k');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('pg-cmdk')).toHaveCount(0);
+  });
+
+  test('a command adds a component to the board', async ({ pg, page }) => {
+    const before = await pg.nodes.count();
+    await page.keyboard.press('Control+k');
+    await page.getByTestId('pg-cmdk-input').fill('ضيف database');
+    await page.keyboard.press('Enter');
+    await expect(pg.nodes).toHaveCount(before + 1);
+  });
+
+  test('Tab reaches a library item and Enter adds it; Tab reaches a card and Enter selects it', async ({ pg, page }) => {
+    const before = await pg.nodes.count();
+    const item = page.getByTestId('pg-palette-item').first();
+    await item.focus();
+    await page.keyboard.press('Enter');
+    await expect(pg.nodes).toHaveCount(before + 1);
+    const card = pg.nodes.last();
+    await card.focus();
+    await page.keyboard.press('Enter');
+    await expect(card).toHaveClass(/sel/);
+    await expect(card).toHaveAttribute('aria-pressed', 'true');
+  });
+});
