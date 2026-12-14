@@ -177,6 +177,15 @@ describe('3rd-party API (external)', () => {
     close(analyze(G, { dead: new Set(['x']) }).success, 1);
     expect(findSpofs(G, analyze(G))).not.toContain('x');
   });
+  it('several Apps calling the same one: it is a SPOF once, with one note', () => {
+    const G = g([['c', 'client'], ['l', 'lb'], ['a1', 'app'], ['a2', 'app'], ['db', 'db'], ['x', 'thirdparty']],
+      [['c', 'l'], ['l', 'a1'], ['l', 'a2'], ['a1', 'db'], ['a2', 'db'], ['a1', 'x'], ['a2', 'x']], { read: 50, write: 20 });
+    const ev = evaluate(G, { goals: [], stars: [], spike: 1 });
+    expect(ev.spofIds.filter((id) => id === 'x')).toHaveLength(1);
+    expect(ev.warnings.filter((w) => w.text.includes('مستني الـ 3rd-party API'))).toHaveLength(1);
+    expect(ev.warnings.filter((w) => w.text.includes('3rd-party API نقطة ضعف'))).toHaveLength(1);
+    expect(ev.spof).toBe(new Set(ev.spofIds).size);
+  });
   it('its limit (cap) can be the bottleneck', () => {
     const reg = createCustomRegistry(null, { genId: () => 'xbig' });
     reg.saveCustom({ label: 'Big App', catId: 'compute', base: 'app', cap: 5000, cost: 60 });

@@ -341,7 +341,7 @@ export function findSpofs(G: Graph, base: Analysis, comp: ComponentCatalog = ALL
       if (r.success < base.success * 0.9 - 0.005) spofIds.push(n.id);
     });
   }
-  return spofIds;
+  return [...new Set(spofIds)];
 }
 
 export function evaluate(G: Graph, level: EvalLevel, comp: ComponentCatalog = ALL_COMP): Evaluation {
@@ -389,8 +389,12 @@ export function evaluate(G: Graph, level: EvalLevel, comp: ComponentCatalog = AL
       warnings.push({ sev: 'bad', ids: [n.id], text: 'الـ Topic مفيش حد مشترك فيه. الرسايل اللي بتتنشر عليه بتضيع.' });
     if (t === 'cron' && !outsOf(n.id).length)
       warnings.push({ sev: 'warn', ids: [n.id], text: 'الـ Scheduler مش موصول بحاجة يشغّلها.' });
-    if (t === 'app' && outsOf(n.id).some((o) => as(o) === 'thirdparty'))
-      warnings.push({ sev: 'warn', ids: [n.id], text: 'الـ App مستني الـ 3rd-party API في كل طلب (حوالي ' + EXT_LAT + 'ms). لو وقع، طلباتك بتقع معاه. حط Queue و Worker بينهم.' });
+  });
+  // a 3rd-party API is one weak spot however many Apps call it (C5): one note for it, naming every App that waits for it
+  G.nodes.filter((n) => as(n) === 'thirdparty').forEach((x) => {
+    const callers = insOf(x.id).filter((o) => as(o) === 'app');
+    if (callers.length)
+      warnings.push({ sev: 'warn', ids: [...callers.map((a) => a.id), x.id], text: 'الـ App مستني الـ 3rd-party API في كل طلب (حوالي ' + EXT_LAT + 'ms). لو وقع، طلباتك بتقع معاه. حط Queue و Worker بينهم.' });
   });
   if (base.fails['frontend-no-api'])
     warnings.push({ sev: 'warn', ids: G.nodes.filter((n) => as(n) === 'frontend').map((n) => n.id), text: 'الـ Web Frontend مش موصول بـ API، فطلبات الداتا مش لاقية تروح فين.' });
