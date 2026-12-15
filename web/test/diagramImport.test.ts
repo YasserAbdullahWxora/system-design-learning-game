@@ -173,3 +173,84 @@ describe('parseDiagram', () => {
     }
   });
 });
+
+describe('E-Wallet style Mermaid (plain, hand-written)', () => {
+  const text = `flowchart LR
+    User([User / Merchant]) --> App[Mobile App]
+    App --> API[Wallet API]
+    API --> DB[(Ledger store)]
+    API --> Queue[Queue - Outbox]
+    Queue --> Worker[Worker: batch, retry]
+    Cron[Reconciliation Cron Daily] --> DB
+    subgraph EXT[External / Black Box]
+        Bank[Bank API]
+        ATM[ATM / Branch]
+    end
+    Worker --> Bank --> ATM`;
+  it('names a component by a specific word, a cylinder is a Database, and Mobile App is not a second user', () => {
+    const d = parseMermaid(text, catalog);
+    const by = Object.fromEntries(d.nodes.map((n) => [n.id, n]));
+    expect(by.client.label).toBe('User / Merchant');
+    expect(by.App.type).toBe('frontend');
+    expect(by.DB.type).toBe('db');
+    expect(by.Queue.type).toBe('queue');
+    expect(by.Worker.type).toBe('worker');
+    expect(by.Cron.type).toBe('cron');
+    expect(by.Bank).toMatchObject({ type: 'app', visualOnly: true });
+    expect(by.API).toMatchObject({ visualOnly: true });
+  });
+  it('a subgraph becomes a frame around its nodes', () => {
+    const d = parseMermaid(text, catalog);
+    expect(d.frames).toHaveLength(1);
+    const f = d.frames![0];
+    expect(f.text).toBe('External / Black Box');
+    for (const id of ['Bank', 'ATM']) {
+      const n = d.nodes.find((x) => x.id === id)!;
+      expect(n.x).toBeGreaterThanOrEqual(f.x);
+      expect(n.x + 160).toBeLessThanOrEqual(f.x + f.w);
+      expect(n.y).toBeGreaterThanOrEqual(f.y);
+      expect(n.y + 58).toBeLessThanOrEqual(f.y + f.h);
+    }
+  });
+});
+
+describe('toMermaid keeps place, copies and frames', () => {
+  const g = {
+    nodes: [
+      { id: 'client', type: 'client', x: 40, y: 100 },
+      { id: 'api', type: 'app', label: 'Wallet API', x: 300, y: 100, instances: 3 },
+      { id: 'bank', type: 'thirdparty', label: 'Bank API', x: 700, y: 100 },
+    ],
+    edges: [{ from: 'client', to: 'api' }, { from: 'api', to: 'bank' }],
+    stickies: [{ id: 's1', kind: 'rect', x: 660, y: 40, w: 260, h: 200, text: 'External' }],
+  };
+  it('round trips positions, instances and the frame', () => {
+    const d = parseMermaid(toMermaid(g, catalog), catalog);
+    const by = Object.fromEntries(d.nodes.map((n) => [n.id, n]));
+    expect(by.api.instances).toBe(3);
+    expect(by.bank.x - by.api.x).toBe(400);
+    expect(by.bank.y).toBe(by.api.y);
+    expect(d.frames).toHaveLength(1);
+    expect(d.frames![0]).toMatchObject({ text: 'External', w: 260, h: 200 });
+    expect(d.frames![0].x - by.bank.x).toBe(-40);
+  });
+});
+
+describe('layout with subgraphs', () => {
+  it('a frame holds its own nodes and nobody else', () => {
+    const d = parseMermaid(`flowchart LR
+      U[User] --> A[App Server] --> Q[Queue] --> W[Worker]
+      A --> D[(Database)]
+      subgraph EXT[External]
+        X[Bank API] --> Y[Account]
+        Z[ATM]
+      end
+      W --> X
+      Y --> Z
+      D --> W`, catalog);
+    const f = d.frames![0];
+    const inside = (n: { x: number; y: number }) => n.x >= f.x && n.x + 160 <= f.x + f.w && n.y >= f.y && n.y + 58 <= f.y + f.h;
+    const mine = new Set(['X', 'Y', 'Z']);
+    for (const n of d.nodes) expect(inside(n), n.id).toBe(mine.has(n.id));
+  });
+});

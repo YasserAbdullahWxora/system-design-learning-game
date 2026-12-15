@@ -12,15 +12,20 @@
  */
 import type { EdgeKind } from './edgeRules.ts';
 import type { ComponentCatalog } from './types.ts';
+import { NODE_SIZE, ownership } from './frames.ts';
 
 export type DiagramSource = 'mermaid' | 'drawio' | 'excalidraw';
 
-export interface ImportedNode { id: string; type: string; label?: string; x: number; y: number; visualOnly?: boolean }
+export interface ImportedNode { id: string; type: string; label?: string; x: number; y: number; visualOnly?: boolean; instances?: number }
+/** A box drawn around nodes (a Mermaid `subgraph`); on the board it is a «frame» sticky. */
+export interface ImportedFrame { id: string; text: string; x: number; y: number; w: number; h: number }
 export interface ImportedEdge { from: string; to: string; kind?: EdgeKind; protocol?: string; auto?: false }
 export interface ImportedDiagram {
   source: DiagramSource;
   nodes: ImportedNode[];
   edges: ImportedEdge[];
+  /** Mermaid subgraphs → frames around their nodes. */
+  frames?: ImportedFrame[];
   /** Things we left out (an arrow with nothing at one end, text with no shape…). */
   skipped: number;
 }
@@ -61,6 +66,27 @@ const ALIASES: Record<string, string[]> = {
   thirdparty: ['thirdparty', '3rdparty', 'externalapi', 'stripe'],
 };
 
+/** Specific words that give a component away inside a longer label («Queue (Outbox)», «Worker: batch + retry»). Generic words (api, app, server, service) are left out: «Bank API» is not our app server. */
+const WORDS: Record<string, string[]> = {
+  client: ['user', 'users', 'merchant', 'enduser', 'المستخدم', 'مستخدم'],
+  cache: ['cache', 'redis', 'memcached'],
+  db: ['database', 'db', 'postgres', 'postgresql', 'mysql', 'mongodb'],
+  replica: ['replica'],
+  queue: ['queue', 'kafka', 'rabbitmq', 'sqs'],
+  worker: ['worker', 'workers'],
+  storage: ['storage', 's3', 'bucket'],
+  cron: ['cron', 'scheduler'],
+};
+/** The one component a longer label points at by a specific word in it; null when none, or when two different ones. */
+export function matchComponentWords(label: string, catalog: ComponentCatalog): string | null {
+  const hits = new Set<string>();
+  for (const w of label.toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
+    if (!w) continue;
+    for (const [id, words] of Object.entries(WORDS)) if (catalog[id] && words.includes(w)) hits.add(id);
+  }
+  return hits.size === 1 ? [...hits][0] : null;
+}
+
 /** The component a label names (its Arabic name, English name, id, a custom one's name or a known alias), else null. */
 export function matchComponent(label: string, catalog: ComponentCatalog): string | null {
   const k = norm(label);
@@ -72,10 +98,11 @@ export function matchComponent(label: string, catalog: ComponentCatalog): string
 
 /* ---------- shared: turn raw shapes into a board graph ---------- */
 
-interface RawNode { id: string; label: string; x?: number; y?: number; type?: string; visualOnly?: boolean; w?: number; h?: number }
+interface RawNode { id: string; label: string; x?: number; y?: number; type?: string; visualOnly?: boolean; w?: number; h?: number; instances?: number }
+interface RawFrame { text: string; ids: string[]; box?: { x: number; y: number; w: number; h: number } }
 
 /** Fill in positions for nodes that have none: columns by distance from the first sources, rows inside a column. */
-function layered(nodes: { id: string }[], edges: { from: string; to: string }[], x0: number, y0: number): Map<string, { x: number; y: number }> {
+function baseLayered(nodes: { id: string }[], edges: { from: string; to: string }[], x0: number, y0: number): Map<string, { x: number; y: number }> {
   const ids = new Set(nodes.map((n) => n.id));
   const next = new Map<string, string[]>();
   const hasIn = new Set<string>();
@@ -115,10 +142,48 @@ function layered(nodes: { id: string }[], edges: { from: string; to: string }[],
 }
 
 /**
+ * `baseLayered` with groups: the members of a subgraph are laid out together as one block, so the frame drawn around
+ * them holds only them. Each group is a single unit in the big layout; inside it the members get their own small one.
+ */
+function layered(nodes: { id: string }[], edges: { from: string; to: string }[], x0: number, y0: number, groups: string[][] = []): Map<string, { x: number; y: number }> {
+  const unitOf = new Map<string, string>();
+  groups.forEach((g, i) => g.forEach((id) => !unitOf.has(id) && unitOf.set(id, 'g' + i)));
+  if (!unitOf.size) return baseLayered(nodes, edges, x0, y0);
+  const u = (id: string) => unitOf.get(id) ?? id;
+  const units = [...new Set(nodes.map((n) => u(n.id)))];
+  const base = baseLayered(units.map((id) => ({ id })), edges.map((e) => ({ from: u(e.from), to: u(e.to) })), 0, 0);
+  const inner = new Map<string, { at: Map<string, { x: number; y: number }>; w: number; h: number }>();
+  for (const unit of units) {
+    const members = nodes.filter((n) => u(n.id) === unit && unit.startsWith('g') && unitOf.get(n.id) === unit);
+    if (!members.length || !/^g\d+$/.test(unit)) continue;
+    const ids = new Set(members.map((m) => m.id));
+    const at = baseLayered(members, edges.filter((e) => ids.has(e.from) && ids.has(e.to)), 0, 0);
+    const pts = [...at.values()];
+    inner.set(unit, { at, w: Math.max(...pts.map((p) => p.x)) + NODE_SIZE.w + 60, h: Math.max(...pts.map((p) => p.y)) + NODE_SIZE.h + 80 });
+  }
+  const size = (unit: string) => inner.get(unit) ?? { w: NODE_SIZE.w, h: NODE_SIZE.h };
+  const cols = [...new Set([...base.values()].map((p) => p.x))].sort((a, b) => a - b);
+  const out = new Map<string, { x: number; y: number }>();
+  let cx = x0;
+  for (const col of cols) {
+    const inCol = units.filter((unit) => base.get(unit)!.x === col).sort((a, b) => base.get(a)!.y - base.get(b)!.y);
+    let cy = y0;
+    for (const unit of inCol) {
+      const g = inner.get(unit);
+      if (g) for (const [id, p] of g.at) out.set(id, { x: cx + 30 + p.x, y: cy + 50 + p.y });
+      else out.set(unit, { x: cx, y: cy });
+      cy += size(unit).h + 50;
+    }
+    cx += Math.max(...inCol.map((unit) => size(unit).w)) + 90;
+  }
+  return out;
+}
+
+/**
  * Raw shapes → board nodes. `resolve`: a shape whose label names a component becomes that component (Mermaid only);
  * otherwise it is a «رسم بس» shape. The user's shape (type client) is always id `client`; a second one is a plain shape.
  */
-function build(source: DiagramSource, raw: RawNode[], rawEdges: ImportedEdge[], skipped: number, catalog: ComponentCatalog, opts: { components: boolean; keepIds: boolean }): ImportedDiagram {
+function build(source: DiagramSource, raw: RawNode[], rawEdges: ImportedEdge[], skipped: number, catalog: ComponentCatalog, opts: { components: boolean; keepIds: boolean }, rawFrames: RawFrame[] = []): ImportedDiagram {
   if (!raw.length) throw new ImportError('مفيش أشكال في الملف ده. تأكد إنه رسمة فيها boxes وأسهم.');
   if (raw.length > MAX_IMPORT_NODES) throw new ImportError(`الرسمة كبيرة (${raw.length} شكل). الحد الأقصى ${MAX_IMPORT_NODES}.`);
   let haveClient = false;
@@ -126,13 +191,22 @@ function build(source: DiagramSource, raw: RawNode[], rawEdges: ImportedEdge[], 
   let counter = 0;
   const used = new Set<string>(['client']);
   const nodes: ImportedNode[] = [];
+  const guess = (r: RawNode) => r.type ?? (opts.components ? matchComponent(r.label, catalog) ?? matchComponentWords(r.label, catalog) : null);
+  // only one node can be the user. When two names say «client», the one that says «user» wins; a «Mobile App» / «Browser»
+  // that loses is the Web Frontend, not a plain shape.
+  const clients = raw.filter((r) => !r.visualOnly && (!opts.components && !r.type ? matchComponent(r.label, catalog) === 'client' : guess(r) === 'client'));
+  const theUser = clients.find((r) => /user|مستخدم/i.test(r.label)) ?? clients[0];
   for (const r of raw) {
-    let type = r.type ?? (opts.components ? matchComponent(r.label, catalog) : null);
+    let type = guess(r);
     // outside Mermaid only the user is recognised by name
     if (!opts.components && !r.type) type = matchComponent(r.label, catalog) === 'client' ? 'client' : null;
     let visualOnly = r.visualOnly;
     if (type === 'client') {
-      if (haveClient) { type = null; visualOnly = true; } else haveClient = true;
+      if (r !== theUser || haveClient) {
+        const k = norm(r.label);
+        if (catalog.frontend && ['mobile', 'mobileapp', 'webclient', 'browser'].includes(k)) type = 'frontend';
+        else { type = null; visualOnly = true; }
+      } else haveClient = true;
     }
     let id: string;
     if (type === 'client') id = 'client';
@@ -142,6 +216,7 @@ function build(source: DiagramSource, raw: RawNode[], rawEdges: ImportedEdge[], 
     idOf.set(r.id, id);
     const node: ImportedNode = { id, type: type ?? SHAPE_TYPE, x: r.x ?? NaN, y: r.y ?? NaN };
     if (!type || (visualOnly && type !== 'client')) node.visualOnly = true;
+    if (r.instances && r.instances > 1 && type && !node.visualOnly) node.instances = Math.min(r.instances, 100);
     const def = catalog[node.type];
     const text = r.label.trim();
     if (text && (!def || text !== def.label)) node.label = text;
@@ -161,14 +236,29 @@ function build(source: DiagramSource, raw: RawNode[], rawEdges: ImportedEdge[], 
   // positions: keep the file's own (shifted so the drawing starts at the left), or lay it out
   const placed = nodes.every((n) => Number.isFinite(n.x) && Number.isFinite(n.y));
   const X0 = nodes.some((n) => n.type === 'client') ? 24 : 220, Y0 = 60;
+  const placedShift = { x: 0, y: 0 };
   if (placed) {
     const minX = Math.min(...nodes.map((n) => n.x)), minY = Math.min(...nodes.map((n) => n.y));
+    placedShift.x = minX - X0; placedShift.y = minY - Y0;
     for (const n of nodes) { n.x = Math.round((n.x - minX) / 10) * 10 + X0; n.y = Math.round((n.y - minY) / 10) * 10 + Y0; }
   } else {
-    const at = layered(nodes, edges, X0, Y0 + 100);
+    const groups = rawFrames.map((f) => f.ids.map((id) => idOf.get(id)).filter((id): id is string => !!id));
+    const at = layered(nodes, edges, X0, Y0 + 100, groups);
     for (const n of nodes) Object.assign(n, at.get(n.id));
   }
-  return { source, nodes, edges, skipped };
+  const frames: ImportedFrame[] = [];
+  rawFrames.forEach((f, i) => {
+    const mine = f.ids.map((id) => nodes.find((n) => n.id === idOf.get(id))).filter((n): n is ImportedNode => !!n);
+    let box = f.box;
+    if (box) { box = { ...box, x: box.x - (placedShift.x), y: box.y - placedShift.y }; }
+    else if (mine.length) {
+      const x1 = Math.min(...mine.map((n) => n.x)) - 30, y1 = Math.min(...mine.map((n) => n.y)) - 50;
+      const x2 = Math.max(...mine.map((n) => n.x)) + NODE_SIZE.w + 30, y2 = Math.max(...mine.map((n) => n.y)) + NODE_SIZE.h + 30;
+      box = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+    }
+    if (box) frames.push({ id: 'frame' + (i + 1), text: f.text, ...box });
+  });
+  return { source, nodes, edges, ...(frames.length ? { frames } : {}), skipped };
 }
 
 /* ---------- Mermaid ---------- */
@@ -195,7 +285,7 @@ function splitStatements(line: string): string[] {
 const cleanText = (s: string) => s.replace(/<br\s*\/?>/gi, ' ').replace(/#quot;/g, '"').replace(/#amp;/g, '&').replace(/\s+/g, ' ').trim();
 const unquote = (s: string) => cleanText(s.trim().replace(/^"([\s\S]*)"$/, '$1').replace(/^`([\s\S]*)`$/, '$1'));
 
-interface MNode { id: string; label?: string; visual?: boolean }
+interface MNode { id: string; label?: string; visual?: boolean; shape?: string }
 /** One `id`, `id[text]`, `id("text"):::class` at the start of `s`. */
 function mermaidNode(s: string): { node: MNode; rest: string } | null {
   const m = /^\s*([^\s[\](){}<>|&;:"'`=-]+(?:-(?![-.>])[^\s[\](){}<>|&;:"'`=-]+)*)/u.exec(s);
@@ -215,6 +305,7 @@ function mermaidNode(s: string): { node: MNode; rest: string } | null {
     }
     if (end < 0) return null;
     node.label = unquote(body.slice(0, end));
+    node.shape = open;
     rest = body.slice(end + len);
     break;
   }
@@ -227,20 +318,29 @@ function mermaidNode(s: string): { node: MNode; rest: string } | null {
 }
 
 /** The component a Mermaid comment `%% sd <id> <type>` pins on a node (so a renamed component round-trips). */
-const PIN = /^%%\s*sd\s+(\S+)\s+(\S+)\s*$/;
+const PIN = /^%%\s*sd\s+(\S+)\s+(\S+)((?:\s+[xyn]=-?\d+)*)\s*$/;
+/** `%% sdf <subgraph id> x=.. y=.. w=.. h=..`: the size and place of a frame. */
+const FRAME_PIN = /^%%\s*sdf\s+(\S+)((?:\s+[xywh]=-?\d+)+)\s*$/;
+const pairs = (s: string) => Object.fromEntries([...s.matchAll(/([a-z])=(-?\d+)/g)].map((m) => [m[1], Number(m[2])])) as Record<string, number>;
+const SUBGRAPH = /^subgraph\s+(.+)$/i;
 
 export function parseMermaid(text: string, catalog: ComponentCatalog): ImportedDiagram {
   if (text.length > MAX_IMPORT_CHARS) throw new ImportError('النص كبير قوي.');
   const nodes = new Map<string, MNode>();
-  const pins = new Map<string, string>();
+  const pins = new Map<string, { type: string; x?: number; y?: number; n?: number }>();
+  const framePins = new Map<string, { x: number; y: number; w: number; h: number }>();
+  const frames: (RawFrame & { sid: string })[] = [];
+  const open: (RawFrame & { sid: string })[] = [];
   const edges: ImportedEdge[] = [];
   let sawHeader = false, skipped = 0;
   const touch = (n: MNode) => {
+    for (const f of open) if (!f.ids.includes(n.id)) f.ids.push(n.id);
     const old = nodes.get(n.id);
     if (!old) nodes.set(n.id, { ...n });
     else {
       if (n.label !== undefined) old.label = n.label;
       if (n.visual) old.visual = true;
+      if (n.shape && !old.shape) old.shape = n.shape;
     }
   };
   const group = (s: string): { ids: string[]; rest: string } | null => {
@@ -261,10 +361,22 @@ export function parseMermaid(text: string, catalog: ComponentCatalog): ImportedD
   for (const raw of lines) {
     const t = raw.trim();
     const pin = PIN.exec(t);
-    if (pin) { pins.set(pin[1], pin[2]); continue; }
+    if (pin) { const v = pairs(pin[3]); pins.set(pin[1], { type: pin[2], x: v.x, y: v.y, n: v.n }); continue; }
+    const fpin = FRAME_PIN.exec(t);
+    if (fpin) { const v = pairs(fpin[2]); if ([v.x, v.y, v.w, v.h].every(Number.isFinite)) framePins.set(fpin[1], { x: v.x, y: v.y, w: v.w, h: v.h }); continue; }
     for (const stmt of t.startsWith('%%') ? [t] : splitStatements(t)) {
       const s = stmt.trim();
       if (!s) continue;
+      const sg = SUBGRAPH.exec(s);
+      if (sg) {
+        // `subgraph id [Title]`, `subgraph id["Title"]`, `subgraph Title`, `subgraph "Title"`
+        const m = /^([^\s[\]"]+)\s*\[(.*)\]\s*$/.exec(sg[1].trim());
+        const f = { sid: m ? m[1] : unquote(sg[1]).replace(/\s+/g, '_'), text: m ? unquote(m[2]) : unquote(sg[1]), ids: [] as string[] };
+        open.push(f);
+        frames.push(f);
+        continue;
+      }
+      if (/^end$/i.test(s)) { open.pop(); continue; }
       if (OTHER_DIAGRAMS.test(s)) throw new ImportError('ده نوع تاني من رسومات Mermaid. المدعوم هنا الـ flowchart بس (graph TD أو flowchart LR).');
       if (SKIP_LINE.test(s)) { if (/^(graph|flowchart)\b/i.test(s)) sawHeader = true; continue; }
       let g = group(s);
@@ -300,17 +412,20 @@ export function parseMermaid(text: string, catalog: ComponentCatalog): ImportedD
     throw new ImportError(sawHeader && !nodes.size ? 'الـ flowchart فاضي: مفيش nodes.' : 'مش لاقي flowchart في النص ده. ابدأ بـ flowchart LR أو graph TD وبعدين A --> B.');
   }
   const raw: RawNode[] = [...nodes.values()].map((n) => {
-    const pinned = pins.get(n.id);
-    const known = pinned && catalog[pinned] ? pinned : undefined;
-    return { id: n.id, label: n.label ?? n.id, type: known, visualOnly: n.visual };
+    const pin = pins.get(n.id);
+    // a pinned type wins; a database-shaped node [(…)] is a Database when its name says nothing else
+    let known = pin && catalog[pin.type] ? pin.type : undefined;
+    if (!known && !n.visual && n.shape === '[(' && catalog.db && !matchComponent(n.label ?? n.id, catalog) && !matchComponentWords(n.label ?? n.id, catalog)) known = 'db';
+    return { id: n.id, label: n.label ?? n.id, type: known, visualOnly: n.visual, x: pin?.x, y: pin?.y, instances: pin?.n };
   });
   // a visual-only mark wins over the label match
-  return build('mermaid', raw.map((r) => (r.visualOnly && !r.type ? { ...r, type: SHAPE_TYPE } : r)), edges, skipped, catalog, { components: true, keepIds: true });
+  const rawFrames: RawFrame[] = frames.map((f) => ({ text: f.text, ids: f.ids, box: framePins.get(f.sid) })).filter((f) => f.ids.length || f.box);
+  return build('mermaid', raw.map((r) => (r.visualOnly && !r.type ? { ...r, type: SHAPE_TYPE } : r)), edges, skipped, catalog, { components: true, keepIds: true }, rawFrames);
 }
 
 /** The board as a Mermaid flowchart. Imports back to the same nodes and arrows (parseMermaid). */
 export function toMermaid(
-  g: { nodes: { id: string; type: string; label?: string; visualOnly?: boolean }[]; edges: { from: string; to: string; kind?: EdgeKind; protocol?: string; auto?: boolean }[] },
+  g: { nodes: { id: string; type: string; label?: string; visualOnly?: boolean; x?: number; y?: number; w?: number; h?: number; instances?: number }[]; stickies?: { id: string; kind?: string; x: number; y: number; w?: number; h?: number; text: string }[]; edges: { from: string; to: string; kind?: EdgeKind; protocol?: string; auto?: boolean }[] },
   catalog: ComponentCatalog,
 ): string {
   const q = (s: string) => '"' + s.replace(/"/g, '#quot;').replace(/\r?\n/g, ' ') + '"';
@@ -321,16 +436,33 @@ export function toMermaid(
     const label = n.label || def?.label || n.id;
     const id = /^[\p{L}\p{N}_]+$/u.test(n.id) ? n.id : n.id.replace(/[^\p{L}\p{N}_]/gu, '_');
     out.push(`  ${id}[${q(label)}]${n.visualOnly ? ':::visual' : ''}`);
-    // a component whose label would not find its type again is pinned
-    if (n.visualOnly ? n.type !== SHAPE_TYPE : matchComponent(label, catalog) !== n.type) pins.push(`%% sd ${id} ${n.type}`);
+    // a component whose label would not find its type again is pinned; the place on the board and the copies ride on the same line
+    const at = Number.isFinite(n.x) && Number.isFinite(n.y) ? ` x=${Math.round(n.x!)} y=${Math.round(n.y!)}` : '';
+    const copies = n.instances && n.instances > 1 ? ` n=${n.instances}` : '';
+    const typeLost = n.visualOnly ? n.type !== SHAPE_TYPE : guessType(label, catalog) !== n.type;
+    if (typeLost || at || copies) pins.push(`%% sd ${id} ${n.type}${at}${copies}`);
   }
   for (const e of g.edges) {
     const arrow = e.kind === 'async' ? '-.->' : e.kind === 'replication' ? '==>' : '-->';
     const mid = e.auto === false && e.protocol ? `|${q(e.protocol)}|` : '';
     out.push(`  ${e.from} ${arrow}${mid} ${e.to}`);
   }
+  // frames (a rectangle sticky) → subgraphs around the nodes inside them
+  const frames = (g.stickies || []).filter((st) => st.kind === 'rect' && (st.w || 0) > 0 && (st.h || 0) > 0);
+  if (frames.length) {
+    const own = ownership(frames.map((f) => ({ id: f.id, x: f.x, y: f.y, w: f.w!, h: f.h! })), g.nodes.map((n) => ({ id: n.id, type: n.type, x: n.x, y: n.y, w: n.w, h: n.h })));
+    const nid = (id: string) => (/^[\p{L}\p{N}_]+$/u.test(id) ? id : id.replace(/[^\p{L}\p{N}_]/gu, '_'));
+    frames.forEach((f, i) => {
+      const sid = 'frame' + (i + 1);
+      out.push(`  subgraph ${sid}[${q(f.text || 'Frame')}]`, ...(own[f.id] || []).map((m) => '    ' + nid(m)), '  end');
+      pins.push(`%% sdf ${sid} x=${Math.round(f.x)} y=${Math.round(f.y)} w=${Math.round(f.w!)} h=${Math.round(f.h!)}`);
+    });
+  }
   return [...out, ...pins.map((p) => '  ' + p)].join('\n') + '\n';
 }
+
+/** What a label alone would import as (the same guess the importer makes). */
+const guessType = (label: string, catalog: ComponentCatalog) => matchComponent(label, catalog) ?? matchComponentWords(label, catalog);
 
 /* ---------- draw.io ---------- */
 

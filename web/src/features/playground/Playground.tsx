@@ -482,7 +482,7 @@ export function Playground() {
   const applyImport = (d: ImportedDiagram) => {
     const b = board.current
     if (!b || b.running) return
-    b.setGraph({ nodes: d.nodes, edges: d.edges }, true)
+    b.setGraph({ nodes: d.nodes, edges: d.edges, stickies: (d.frames || []).map((f) => ({ id: f.id, kind: 'rect' as const, x: f.x, y: f.y, w: f.w, h: f.h, text: f.text })) }, true)
     b.changed()
     b.fit()
     setUc(null)
