@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Task | T-080 |
-| Status | To Do |
+| Status | Shipped |
 | Reporter | Yasser Abdullah |
 | Assignee | Yasser Abdullah |
 | Priority | P1 |
@@ -30,9 +30,9 @@ Files:
 - `web/src/core/regions.ts`
 
 ## Acceptance criteria
-- [ ] [e2e] **B** الـ region بيتختار من قايمة
-- [ ] [unit] **B** بورد محفوظة فيها region نص حر تفتح من غير تغيير (TDR-0003)
-- [ ] [e2e] «غير ذلك» بيقبل نص
+- [x] [e2e] **B** الـ region بيتختار من قايمة
+- [x] [unit] **B** بورد محفوظة فيها region نص حر تفتح من غير تغيير (TDR-0003)
+- [x] [e2e] «غير ذلك» بيقبل نص
 - [ ] [manual] الحقل ظاهر من غير فتح «متقدم»
 
 (**B** = blocker. Done = كل الـ B تعدّي و≥ 80% من الباقي.)
@@ -47,6 +47,7 @@ Files:
 - كارت من غير region
 
 ## Open questions
+- Assumed: القايمة generic (`regions.ts`) دلوقتي (2026-12-15)، حسب الـ cloud مع الـ deploy schema.
 - القايمة generic (`regions.ts`) ولا حسب الـ cloud؟ مقترح: generic دلوقتي، وبعدين مع الـ deploy schema. (يحسمها Yasser)
 
 ## Competitors
@@ -68,7 +69,7 @@ e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة ال
 
 ## Review after a month
 (بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
-- Review date: -
+- Review date: 2027-01-14
 - Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.

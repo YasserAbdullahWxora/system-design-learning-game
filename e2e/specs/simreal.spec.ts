@@ -82,9 +82,7 @@ test.describe('Real system', () => {
     await pg.loadUseCase('blog');
     await pg.node('app').first().click({ force: true });
     await openSettings(page);
-    await page.getByTestId('cfg-more').click();
-    await page.getByTestId('cfg-region').fill('us-east');
-    await page.getByTestId('cfg-region').press('Enter');
+    await page.getByTestId('cfg-region').selectOption('us-east');
     expect((await pg.savedBoard()).nodes.find((n: { type: string }) => n.type === 'app')).toMatchObject({ region: 'us-east' });
     await pg.live.click();
     const run = page.getByTestId('pg-faults-run');
@@ -148,10 +146,7 @@ test.describe('Real system', () => {
     const setRegion = async (type: string, r: string) => {
       await pg.node(type).first().click({ force: true });
       await openSettings(page);
-      const more = page.getByTestId('cfg-region');
-      if (!(await more.isVisible())) await page.getByTestId('cfg-more').click();
-      await more.fill(r);
-      await more.press('Enter');
+      await page.getByTestId('cfg-region').selectOption(r);
     };
     await setRegion('app', 'us-east');
     await setRegion('db', 'asia');

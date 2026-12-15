@@ -11,6 +11,13 @@ export const REGIONS: readonly RegionDef[] = [
   { id: 'eu-west', label: 'eu-west (أوروبا)' },
   { id: 'asia', label: 'asia (آسيا)' },
 ];
+/** The picker's «other» entry: the region is a free text that is not in REGIONS. */
+export const OTHER_REGION = '__other';
+/** What the region picker shows for a saved region string (the string itself is never changed). */
+export function regionChoice(region?: string | null): { select: string; custom: string } {
+  if (!region) return { select: '', custom: '' };
+  return REGIONS.some((r) => r.id === region) ? { select: region, custom: '' } : { select: OTHER_REGION, custom: region };
+}
 /** Round-trip time between two known regions (ms). */
 const RTT: Record<string, number> = { 'eu-west|us-east': 80, 'asia|us-east': 180, 'asia|eu-west': 220 };
 /** A region the table does not know (a name the student typed) is this far from every other one. */

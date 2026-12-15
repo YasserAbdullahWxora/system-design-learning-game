@@ -12,7 +12,7 @@ import { ACTIONS, BoardController, KEY_HELP, TOOLS, type Tool } from './BoardCon
 import { CORNERS, HANDLES, clamp, sideMid, sizeOf, type BendHandle, type Side } from './geometry'
 import { ComponentTip, type TipAt } from './ComponentTip'
 import type { CacheMode } from '@/core'
-import { REGIONS } from '@/core'
+import { OTHER_REGION, REGIONS, regionChoice } from '@/core'
 import { DEFAULT_AUTOSCALE, autoOf, cloudName, EDGE_TRAFFIC_LABEL, HIT, MAX_INSTANCES, MAX_RETRIES, defaultCapacity, hasCapacity, hasHitRate, failReason, instancesOf, isNarrow, liveLine, liveRole, nodeLive, ownership } from '@/core'
 import { ConnectPicker } from './ConnectPicker'
 import { miniMap, panForMapPoint } from './minimap'
@@ -652,7 +652,7 @@ function NodeSheet({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
   const def = defaultCapacity(n.type, registry.comp)
   const auto = n.autoscale ? autoOf(n) : null
   const scalable = hasCapacity(n.type, registry.comp) && !['cdn', 'storage'].includes(base) && !!n.type
-  const advSet = [n.autoscale, n.retries, n.timeoutMs, n.rateLimit, n.breaker, n.region].filter(Boolean).length
+  const advSet = [n.autoscale, n.retries, n.timeoutMs, n.rateLimit, n.breaker].filter(Boolean).length
   const [more, setMore] = useState(advSet > 0 || !!n.cacheMode)
   const typeRows = configurable && (hasHitRate(n.type, registry.comp) || base === 'cache')
   return (
@@ -744,6 +744,8 @@ function NodeSheet({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
         </div>
       )}
 
+      {configurable && <RegionField ctrl={ctrl} n={n} />}
+
       {configurable && (
         <div className="nb-group">
           <button type="button" className={'nb-fold' + (more ? ' on' : '')} data-testid="cfg-more" aria-expanded={more} title="إعدادات أكتر: Autoscaling، retries، timeout، Rate Limiter، Circuit Breaker، region" onClick={() => setMore(!more)}>
@@ -783,25 +785,49 @@ function NodeSheet({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
                   <i aria-hidden="true" />
                 </button>
               </div>
-              <label className="nb-f nb-row" title="الـ region اللي الـ component شغال فيه: الندا على region تاني بيزود الـ latency (us-east ← أوروبا 80ms ← آسيا 180ms)، وتجربة الفشل تقدر توقّع region كامل">
-                <span className="latin">region</span>
-                <input
-                  key={'rg' + (n.region ?? '')}
-                  className="nb-num wide"
-                  data-testid="cfg-region"
-                  list="cfg-regions"
-                  maxLength={24}
-                  placeholder="—"
-                  defaultValue={n.region ?? ''}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur() }}
-                  onBlur={(e) => { const v = e.currentTarget.value.trim(); if (v !== (n.region ?? '')) ctrl.setNodeConfig(n.id, { region: v || null }) }}
-                />
-                <datalist id="cfg-regions">{REGIONS.map((r) => <option key={r.id} value={r.id} label={r.label} />)}</datalist>
-              </label>
             </div>
           )}
         </div>
+      )}
+    </div>
+  )
+}
+
+/** Region: a list from core/regions.ts plus «other» (free text). Saved free-text values show under «other», unchanged. */
+function RegionField({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
+  const { select, custom } = regionChoice(n.region)
+  const [other, setOther] = useState(select === OTHER_REGION)
+  const showOther = other || select === OTHER_REGION
+  const pick = (v: string) => {
+    if (v === OTHER_REGION) { setOther(true); return }
+    setOther(false)
+    if (v !== (n.region ?? '')) ctrl.setNodeConfig(n.id, { region: v || null })
+  }
+  return (
+    <div className="nb-group">
+      <label className="nb-f nb-row" title="الـ region اللي الـ component شغال فيه: الندا على region تاني بيزود الـ latency (us-east ← أوروبا 80ms ← آسيا 180ms)، وتجربة الفشل تقدر توقّع region كامل">
+        <span className="latin">region</span>
+        <select className="nb-num wide" data-testid="cfg-region" value={showOther ? OTHER_REGION : select} onPointerDown={(e) => e.stopPropagation()} onChange={(e) => pick(e.target.value)}>
+          <option value="">—</option>
+          {REGIONS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+          <option value={OTHER_REGION}>غير ذلك…</option>
+        </select>
+      </label>
+      {showOther && (
+        <label className="nb-f nb-row">
+          <span>اسم الـ region</span>
+          <input
+            key={'rg' + custom}
+            className="nb-num wide"
+            data-testid="cfg-region-other"
+            maxLength={24}
+            placeholder="مثلًا eu-central"
+            defaultValue={custom}
+            onPointerDown={(e) => e.stopPropagation()}
+            onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur() }}
+            onBlur={(e) => { const v = e.currentTarget.value.trim(); if (v !== (n.region ?? '')) ctrl.setNodeConfig(n.id, { region: v || null }) }}
+          />
+        </label>
       )}
     </div>
   )

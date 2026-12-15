@@ -19,11 +19,20 @@ test.skip(target.name !== 'react', 'the deploy journey is React only');
 
 type Board = { cloud?: string; nodes: Record<string, unknown>[]; edges: Record<string, unknown>[]; [k: string]: unknown };
 
+const setRegion = async (page: import('@playwright/test').Page, value: string) => {
+  const sel = page.getByTestId('cfg-region');
+  if (await sel.locator(`option[value="${value}"]`).count()) { await sel.selectOption(value); return; }
+  await sel.selectOption('__other');
+  const f = page.getByTestId('cfg-region-other');
+  await f.fill(value);
+  await f.press('Enter');
+};
+
 const configure = async (page: import('@playwright/test').Page, pg: import('../pages/playground').PlaygroundPage, type: string, set: Record<string, string>) => {
   await pg.node(type).first().click({ force: true });
   await openSettings(page);
   for (const [id, value] of Object.entries(set)) {
-    if (id === 'cfg-region') await page.getByTestId('cfg-more').click();
+    if (id === 'cfg-region') { await setRegion(page, value); continue; }
     const f = page.getByTestId(id);
     await f.fill(value);
     await f.press('Enter');
