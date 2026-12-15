@@ -269,6 +269,40 @@ test.describe('Playground: presentation fit (UAT P0.3)', () => {
   });
 });
 
+test.describe('Playground: a big board stays readable (UAT P0.2)', () => {
+  const types = ['cdn', 'lb', 'gateway', 'app', 'frontend', 'cache', 'db', 'replica', 'search', 'queue', 'worker', 'topic', 'storage', 'thirdparty', 'cron'];
+  const inside = (r: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) =>
+    r.x >= b.x - 1 && r.y >= b.y - 1 && r.x + r.width <= b.x + b.width + 1 && r.y + r.height <= b.y + b.height + 1;
+  const overlapping = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+  for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }, { width: 1024, height: 768 }]) test(`16 cards added by a click each land on the open screen, apart from each other (${vp.width}x${vp.height})`, async ({ pg, page }) => {
+    await page.setViewportSize(vp);
+    for (const t of types) await pg.addComponent(t);
+    await pg.page.getByTestId('pg-library-hide').click().catch(() => {});
+    const stage = (await pg.board.boundingBox())!;
+    const boxes = await Promise.all((await pg.nodes.all()).map(async (n) => (await n.boundingBox())!));
+    expect(boxes.length).toBe(16);
+    boxes.forEach((b, i) => expect(inside(b, stage), `card ${i} is on the screen`).toBe(true));
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) expect(overlapping(boxes[i], boxes[j]), `cards ${i} and ${j} overlap`).toBe(false);
+  });
+
+  test('«رتّب البورد» on unconnected cards makes a grid by category, not one tall column', async ({ pg, page }) => {
+    for (const t of types) await pg.addComponent(t);
+    await page.keyboard.press('Escape');
+    await pg.board.locator('[data-act="tidy"]').first().click();
+    await page.waitForTimeout(900);
+    const stage = (await pg.board.boundingBox())!;
+    const boxes = await Promise.all((await pg.nodes.all()).map(async (n) => (await n.boundingBox())!));
+    const xs = new Set(boxes.map((b) => Math.round(b.x / 20)));
+    expect(xs.size, 'cards are in several columns').toBeGreaterThanOrEqual(4);
+    boxes.forEach((b, i) => expect(inside(b, stage), `card ${i} is on the screen`).toBe(true));
+    // readable: the cards did not shrink to a thumbnail
+    const w = Math.min(...boxes.map((b) => b.width));
+    expect(w, 'zoom stays readable').toBeGreaterThan(110);
+  });
+});
+
 test.describe('Playground: keyboard and command palette (D15)', () => {
   test('Ctrl+K opens the palette, a search narrows it, Enter runs the command, Esc closes', async ({ pg, page }) => {
     await page.keyboard.press('Control+k');
