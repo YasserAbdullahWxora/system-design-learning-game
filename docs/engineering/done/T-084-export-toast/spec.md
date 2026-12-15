@@ -8,7 +8,7 @@
 | Assignee | Yasser Abdullah |
 | Priority | P2 |
 | Type | Fix |
-| PR | - (commit مباشر على main) |
+| PR | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/61 |
 | Summary | بعد التصدير مفيش feedback. toast باسم الملف لـ PNG وSVG وPDF. |
 | Created | 2026-12-15 |
 | Last updated | 2026-12-15 |
