@@ -1,0 +1,14 @@
+---
+description: Read the engineering and design-system docs before any task (see AGENTS.md)
+alwaysApply: true
+---
+
+# قواعد الريبو: اقرأ قبل أي task
+
+الملف الكامل: AGENTS.md (الجذر). الملخص الإجباري:
+
+1. قبل أي task: اقرأ آخر أسطر docs/engineering/release-tracker.md، وفهرس docs/engineering/README.md (TDRs وPRDs)، وspec.md بتاع الـ task في docs/engineering/version-N/T-NNN-slug/ لو متخططة. ما تعاكسش TDR accepted.
+2. أي تعديل UI (tsx/css): اقرأ docs/design-system/ (README, tokens, components, patterns) قبل ما تكتب، واستخدم الـ tokens بس.
+3. قرار تقني جديد = TDR جديد. scope اتغيّر = PRD. UI اتغيّر = حدّث docs/design-system/ + CHANGELOG.md.
+4. كل task ليها سطر T-NNN في docs/engineering/release-tracker.md (planned -> in progress -> shipped). الـ spec والـ mockups/POC جوه فولدر الـ task.
+5. قبل ما تقفّل: npm run check:docs لازم يعدّي.

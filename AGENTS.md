@@ -9,14 +9,15 @@ System Design Game: لعبة تعليم + Playground لتصميم الأنظمة
 | [docs/design-system/](docs/design-system/README.md) | **أي شكل أو UI**: tokens، components، patterns |
 | [docs/engineering/](docs/engineering/README.md) | القرارات (TDR)، الـ requirements (PRD)، وسجل الـ tasks |
 | [docs/engineering/release-tracker.md](docs/engineering/release-tracker.md) | رقم كل task `T-NNN` وإيه اتعمل |
-| [docs/specs/](docs/specs/) · [docs/competitors/](docs/competitors/README.md) | spec كل feature، ومعرفتنا عن المنافسين |
+| `docs/engineering/version-N/T-NNN-<slug>/` ([version-1](docs/engineering/version-1/README.md)) | **spec كل task** (`spec.md`) + `mockups/` و`notes/` لو في POC. **افتح فولدر الـ task قبل ما تشتغل عليها** |
+| [docs/competitors/](docs/competitors/README.md) · [docs/plan-*.md](docs) | معرفتنا عن المنافسين، والخطط الأصلية |
 
 ## القواعد (إجبارية، مش اختيارية)
 
 ### قبل ما تبدأ أي task
 1. اقرأ آخر 10 أسطر من [release-tracker.md](docs/engineering/release-tracker.md)، وفهرس [TDRs وPRDs](docs/engineering/README.md)، وافتح اللي يخص المنطقة اللي هتلمسها. **ما تعاكسش TDR `accepted`.** شايفه غلط؟ اقترح TDR جديد يحل محله واسأل Yasser.
 2. هتغيّر UI (أي `.tsx` أو `.css` ظاهر للمستخدم)؟ **اقرأ [docs/design-system/](docs/design-system/README.md) كله قبل ما تكتب سطر**: [tokens](docs/design-system/tokens.md)، [components](docs/design-system/components.md)، [patterns](docs/design-system/patterns.md). استخدم اللي موجود، ومفيش لون/ظل/radius/حجم مكتوب بإيدك.
-3. افتح سطر `T-NNN` في الـ tracker (الرقم = آخر رقم + 1) بـ Status = `in progress`.
+3. الـ task مخططة بالفعل (Status `planned`)؟ افتح الـ `spec.md` بتاعها من عمود الـ tracker واشتغل بيها، وغيّر Status لـ `in progress`. جديدة؟ سطر جديد برقم = آخر رقم + 1، وفولدر `docs/engineering/version-N/T-NNN-<slug>/spec.md` (skill `plan-new-feature` بيعمله).
 
 ### أثناء الشغل
 4. أخدت **قرار تقني** (مكتبة، شكل data، طريقة، قاعدة)؟ اكتب `TDR-NNNN` من [القالب](docs/engineering/decisions/_template.md) وضيفه لفهرس [engineering/README](docs/engineering/README.md).

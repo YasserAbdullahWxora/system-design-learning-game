@@ -8,8 +8,8 @@
 ## القواعد
 
 1. **الرقم:** آخر رقم في الجدول + 1. مفيش أرقام بتتخطى ومفيش تكرار. لو في PR بيتعمل على التوازي واتعارضوا في الرقم، اللي بيتعمله rebase ثاني بياخد الرقم اللي بعده.
-2. **السطر بيتكتب لما الـ task تبدأ** (Status: `in progress`) وبيتحدّث لـ `shipped` في الـ PR نفسه قبل الـ merge. `dropped` لو اتلغت (وبنسيب السطر).
-3. **كل سطر بيقول:** العنوان، التاريخ، الـ ID القديم لو في (A1/C12/D10 من [plan-playground-product](../plan-playground-product.md)، وهي الخطة اللي كانت بتستخدم أرقامها)، الـ PR أو الـ commit، والـ docs اللي اتلمست.
+2. **Status:** `planned` (متخطّطة ومعاها spec، لسه ما بدأتش) ← `in progress` ← `shipped` (في الـ PR/commit نفسه قبل الـ merge). `dropped` لو اتلغت (وبنسيب السطر). الـ task المخططة لها فولدر في [version-N/](version-1/README.md) وفيه `spec.md`، والعمود الأخير بيلينك عليه.
+3. **كل سطر بيقول:** العنوان، التاريخ، الـ ID القديم لو في (A1/C12/D10 و P0.1/P1.2 من [plan-playground-product](../plan-playground-product.md)، وهي الخطة اللي كانت بتستخدم أرقامها)، الـ PR أو الـ commit، والـ docs اللي اتلمست.
 4. **الـ docs اللي اتلمست:** `TDR-NNNN` لو في قرار تقني، `PRD-NNNN` لو الـ scope اتغيّر، `DS` لو الـ design system اتعدّل (وده معناه سطر في [CHANGELOG](../design-system/CHANGELOG.md))، أو `-` لو مفيش.
 5. الأسطر القديمة (T-001 لـ T-077) اتبنت **من تاريخ الـ git يوم 2026-12-15**: مفيش PR numbers لأغلبها (الـ commit هو المرجع)، والـ docs اللي اتلمست فاضية لأنها ماكانتش بتتسجّل وقتها.
 
@@ -98,8 +98,22 @@
 | T-071 | Playground UX fixes: in-app delete confirm, auto-connect, foldable problems | 2026-12-15 | - | `a623ae7` | shipped | - |
 | T-072 | Card bar: tidy wrapped layout, slides back inside the board | 2026-12-15 | - | `666bb6f` | shipped | - |
 | T-073 | Card bar: iOS-style settings list | 2026-12-15 | - | `9d591e0` | shipped | - |
-| T-074 | Connect: outside click keeps the recommended type | 2026-12-15 | - | `7e5a061` | shipped | - |
-| T-075 | Presentation: slides clear of the bar and follow the board | 2026-12-15 | - | `11192bc` | shipped | - |
-| T-076 | Layout: loose cards tidy into a category grid | 2026-12-15 | - | `128ca12` | shipped | - |
+| T-074 | Connect: outside click keeps the recommended type | 2026-12-15 | P0.1 | `7e5a061` | shipped | [spec](version-1/T-074-connect-keeps-every-edge/spec.md) |
+| T-075 | Presentation: slides clear of the bar and follow the board | 2026-12-15 | P0.3 | `11192bc` | shipped | [spec](version-1/T-075-presentation-fit-and-titles/spec.md) |
+| T-076 | Layout: loose cards tidy into a category grid | 2026-12-15 | P0.2 | `128ca12` | shipped | [spec](version-1/T-076-auto-layout-grid-by-category/spec.md) |
 | T-077 | Docs and skills: UAT report, deploy-readiness plan, competitor notes | 2026-12-15 | - | `ea0a0bf` | shipped | - |
 | T-078 | Design system كمرجع، فولدر engineering (TDR وPRD)، الـ release tracker، وقواعد AGENTS.md، وتعديل plan-new-feature وfinalize-task | 2026-12-15 | - | commit مباشر على `main` | shipped | TDR-0001..0007, PRD-0001..0002, DS |
+| T-079 | P1.1: Validation: الفرق بين «مشكلة» و«ملاحظة» | 2026-12-15 | P1.1 | - | planned | [spec](version-1/T-079-validation-problem-vs-note/spec.md) |
+| T-080 | P1.2: الـ region من قايمة | 2026-12-15 | P1.2 | - | planned | [spec](version-1/T-080-region-from-a-list/spec.md) |
+| T-081 | P1.3: الـ estimator أثناء الـ simulation ماياخدش الشاشة | 2026-12-15 | P1.3 | - | planned | [spec](version-1/T-081-simulation-keeps-the-zoom/spec.md) |
+| T-082 | P1.4: Catalog: WebSocket Gateway وPush Notification وService | 2026-12-15 | P1.4 | - | planned | [spec](version-1/T-082-catalog-websocket-push-service/spec.md) |
+| T-083 | P1.5: الـ edges: نقطة خروج لكل edge وlabels أكبر في الـ presentation | 2026-12-15 | P1.5 | - | planned | [spec](version-1/T-083-edges-exit-points-and-labels/spec.md) |
+| T-084 | P2.1: toast بعد التصدير | 2026-12-15 | P2.1 | - | planned | [spec](version-1/T-084-export-toast/spec.md) |
+| T-085 | P2.2: الـ frame الجديد يفتح في وضع تعديل الاسم | 2026-12-15 | P2.2 | - | planned | [spec](version-1/T-085-new-frame-opens-in-rename/spec.md) |
+| T-086 | P2.3: صياغة اتجاه الـ picker في الـ RTL | 2026-12-15 | P2.3 | - | planned | [spec](version-1/T-086-picker-arrows-wording/spec.md) |
+| T-087 | P2.4: triple-click جوه حقل الـ settings مايقفلش الـ panel | 2026-12-15 | P2.4 | - | planned | [spec](version-1/T-087-settings-triple-click/spec.md) |
+| T-088 | M1: قياس الأداء عند 16+ node مع الـ simulation | 2026-12-15 | M1 | - | planned | [spec](version-1/T-088-measure-perf-16-nodes-with-simulation/spec.md) |
+| T-089 | M2: التأكد إن PNG وSVG وPDF بينزلوا فعلًا | 2026-12-15 | M2 | - | planned | [spec](version-1/T-089-export-download-e2e/spec.md) |
+| T-090 | M3: tablet وdark mode على التصميم الكبير | 2026-12-15 | M3 | - | planned | [spec](version-1/T-090-tablet-and-dark-mode-big-design/spec.md) |
+| T-091 | M4: اختبار على 3 مستخدمين حقيقيين | 2026-12-15 | M4 | - | planned | [spec](version-1/T-091-real-user-test/spec.md) |
+| T-092 | UAT-2: إعادة الـ UAT ومقارنة الأرقام | 2026-12-15 | UAT-2 | - | planned | [spec](version-1/T-092-re-run-uat-and-compare/spec.md) |

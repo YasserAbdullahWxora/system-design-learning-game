@@ -1,6 +1,6 @@
 ---
 name: plan-new-feature
-description: Plans a new feature for the System Design game the spec-driven way, before any code: checks the competitor knowledge base (docs/competitors) and, when it has no answer, researches online with the browser; then writes a spec (the problem, why it matters, how, acceptance list, in/out of scope, which competitors have it) in docs/specs. Use as soon as the user says, in any words or language, that they want to build, add or plan a new feature, task or improvement ("عايزين نعمل فيتشر", "plan this", "اعمل spec", "نخطط الفيتشر دي", "هل حد عنده الفيتشر دي"), or when a task is large enough that its scope is unclear. The user does not have to invoke it by name. It writes docs only, never source code.
+description: Plans a new feature for the System Design game the spec-driven way, before any code: checks the competitor knowledge base (docs/competitors) and, when it has no answer, researches online with the browser; then writes a spec (the problem, why it matters, how, acceptance list, in/out of scope, which competitors have it) in docs/engineering/version-N/T-NNN-slug. Use as soon as the user says, in any words or language, that they want to build, add or plan a new feature, task or improvement ("عايزين نعمل فيتشر", "plan this", "اعمل spec", "نخطط الفيتشر دي", "هل حد عنده الفيتشر دي"), or when a task is large enough that its scope is unclear. The user does not have to invoke it by name. It writes docs only, never source code.
 ---
 
 # Plan a new feature (spec-driven)
@@ -9,7 +9,7 @@ Goal: before building, know **what problem we solve, who has already solved it a
 build, and how we will know it is done**. The output is one spec file the whole team can read and one updated
 knowledge base. Report in the user's language (Egyptian Arabic with English tech terms is the project's style).
 
-Do **not** edit source code in this skill. Files written: the spec (`docs/specs/`), competitor notes (`docs/competitors/`),
+Do **not** edit source code in this skill. Files written: the spec (`docs/engineering/version-N/T-NNN-<slug>/`), competitor notes (`docs/competitors/`),
 and the engineering records below (`docs/engineering/`, `docs/design-system/`). The mandatory sequence of every plan is in step 0 and step 6.
 
 ## 0. Read the repo's records first (mandatory, before anything else)
@@ -29,7 +29,7 @@ Everything else, take a sensible default and write it in the spec's "Assumptions
 
 - `docs/competitors/README.md` (the index and the feature matrix) and the folder of each competitor: **does anyone already have this feature, and how?**
   If the answer is there and fresh (the "Last verified" date is under 90 days old), **do not search online again**; cite it.
-- `docs/plan-*.md`, `docs/specs/`, `docs/uat-*.md`, `docs/deploy-readiness.md`: is it already planned, decided, or a known gap?
+- `docs/plan-*.md`, `docs/engineering/version-*/`, `docs/uat-*.md`, `docs/deploy-readiness.md`: is it already planned, decided, or a known gap?
 - The code: grep for the feature's words and its neighbours (`web/src/core`, `web/src/features`); say what already exists and which files this would touch.
 - Saved-state contract: boards live in localStorage (`sd2:playground`, `core/boards.ts`, `migrateDesign` in `core/nodeConfig.ts`); any new field must open old boards unchanged.
 
@@ -47,7 +47,9 @@ Use **Claude in Chrome** (`mcp__claude-in-chrome__*`; read the `anthropic-skills
 - Mark every claim as **verified** (you saw it on the page or used it), **reported** (a doc/article says so), or **unknown**. Never write a guess as a fact.
 - Close any browser tab you opened.
 
-## 4. Write the spec: `docs/specs/<slug>.md`
+## 4. Write the spec: `docs/engineering/version-N/T-NNN-<slug>/spec.md`
+
+`N` = the current version folder (ask if a new version starts). One folder per task, named after the reserved task number and a short slug. POCs and mock-ups go in `mockups/` inside that folder, research and screenshots in `notes/`. See `docs/engineering/version-1/README.md` and any `spec.md` there as the format example.
 
 Use this structure (skip a section only by writing "n/a" and why):
 
@@ -106,7 +108,8 @@ acceptance list can be turned into tests without asking anyone.
 
 The plan is not finished until the records match it. Do all of these (docs only):
 
-1. **Tracker:** add the next row to `docs/engineering/release-tracker.md`: `| T-NNN | <title> | <date> | - | (pending) | in progress | <docs> |`. NNN = last number + 1. If the feature splits into several PR-sized tasks (spec §8), reserve one row each, in order.
+0. Reserve the number **before** writing the spec (the folder name needs it).
+1. **Tracker:** add the next row to `docs/engineering/release-tracker.md`: `| T-NNN | <title> | <date> | - | - | planned | [spec](version-N/T-NNN-slug/spec.md) |` (`in progress` once building starts). NNN = last number + 1. If the feature splits into several PR-sized tasks (spec §8), reserve one row each, in order.
 2. **PRD:** new feature, or the scope of an existing PRD changed → write/update `docs/engineering/prd/PRD-NNNN-<slug>.md` from `_template.md` (link the spec and the T numbers, add a line to its "تاريخ التغيير"), and add it to the PRD index in `docs/engineering/README.md`.
 3. **TDR:** every real technical decision the plan made (data shape, library, a rule other code must follow, an alternative rejected) → `docs/engineering/decisions/TDR-NNNN-<slug>.md` from `_template.md` (`Status: proposed` until the user agrees), and add it to the TDR index. A decision that reverses an accepted TDR → new TDR + mark the old one `superseded by`.
 4. **Design system:** if the spec changes or adds UI, write the planned change under a "Planned" note in the right `docs/design-system/` page, or state in the spec which page changes at build time. The build task updates the page and adds a line to `docs/design-system/CHANGELOG.md` when the UI really lands.

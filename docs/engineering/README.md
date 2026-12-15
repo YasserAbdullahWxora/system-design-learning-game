@@ -10,19 +10,19 @@
 | [prd/](prd/) | **PRD** (Product Requirements): المشكلة، لمين، الـ scope، معايير القبول | feature جديدة، أو تغيير في scope موجود |
 | [release-tracker.md](release-tracker.md) | رقم كل task `T-NNN`، إيه اتعمل، إمتى، في أنهي PR، وإيه الـ docs اللي اتلمست | **كل task** |
 | [../design-system/](../design-system/) | الـ UI | أي تعديل في UI |
-| [../specs/](../specs/) | spec كل feature (من `plan-new-feature`) | بداية كل feature كبيرة |
+| [version-1/](version-1/README.md) (وكل `version-N/`) | فولدر لكل task باسمها: `T-NNN-<slug>/spec.md` + `mockups/` (POC وmock-ups) + `notes/` | بداية كل task (من `plan-new-feature`) |
 | [../competitors/](../competitors/) | معرفتنا عن المنافسين | لما تبحث عن حاجة جديدة |
 
 ## الفرق بينهم
 
 - **PRD** = *إيه* و*ليه* (المنتج). بيتغيّر لما الـ scope أو الـ acceptance يتغيّر.
-- **Spec** (`docs/specs/`) = *إزاي* لـ feature واحدة (الخطة التنفيذية). بتتقفل لما الـ feature تخلص.
+- **Spec** (`version-N/T-NNN-<slug>/spec.md`) = *إزاي* لـ task واحدة (الخطة التنفيذية). الـ POC والـ mock-ups بتتحط جنبها في `mockups/`. بتتقفل لما الـ task تخلص.
 - **TDR** = *اخترنا إيه من بين إيه، وليه*. **ما بيتعدّلش بعد ما يتقبل** (بنكتب TDR جديد يحل محله ونعلّم القديم `superseded by`).
 - **Tracker** = *إيه اللي حصل فعلًا*.
 
 ## القواعد لأي agent
 
-1. **قبل ما تخطط أو تبني:** اقرأ آخر 10 أسطر من [release-tracker.md](release-tracker.md)، وفهرس [decisions/](decisions/) و[prd/](prd/)، وافتح أي TDR/PRD يخص المنطقة اللي هتلمسها. **ما تعاكسش TDR مقبول.** لو شايف إنه غلط، اقترح TDR جديد يحل محله واسأل.
+1. **قبل ما تخطط أو تبني:** اقرأ (وافتح `spec.md` بتاعة الـ task لو متخططة) آخر 10 أسطر من [release-tracker.md](release-tracker.md)، وفهرس [decisions/](decisions/) و[prd/](prd/)، وافتح أي TDR/PRD يخص المنطقة اللي هتلمسها. **ما تعاكسش TDR مقبول.** لو شايف إنه غلط، اقترح TDR جديد يحل محله واسأل.
 2. **أثناء الشغل:** قرار جديد؟ اكتب `TDR-NNNN` من [القالب](decisions/_template.md). الـ scope اتغيّر؟ حدّث/اكتب PRD من [القالب](prd/_template.md).
 3. **قبل الـ PR:** سطر الـ task في الـ tracker (Status = shipped، والـ docs اللي اتلمست). `npm run check:docs` لازم يعدّي.
 4. الترقيم: `TDR-NNNN` و`PRD-NNNN` بـ 4 أرقام، آخر رقم + 1، ومش بيتعاد. الـ task `T-NNN` بـ 3 أرقام.
@@ -46,3 +46,4 @@
 |---|---|---|
 | [PRD-0001](prd/PRD-0001-playground-as-a-product.md) | الـ Playground كمنتج لوحده | building |
 | [PRD-0002](prd/PRD-0002-design-to-deploy.md) | من الـ design لـ infrastructure قابل للتنفيذ | draft |
+| [PRD-0003](prd/PRD-0003-version-1-uat-fixes.md) | Version 1: إصلاحات ما بعد الـ UAT (T-074..T-092) | building |
