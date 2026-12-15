@@ -1,0 +1,105 @@
+# Release tracker
+
+سجل **كل task** اتعمل في المنتج، بالترتيب. كل task ليها رقم `T-NNN` ثابت ومش بيتعاد استخدامه.
+ده مصدر الحقيقة لـ «إيه اللي اتعدّل، وإمتى، وبواسطة مين، وفي أنهي PR».
+
+> الـ agents: لازم تقرأ الملف ده قبل ما تبدأ task (آخر رقم = آخر سطر)، وتضيف سطرك **في نفس الـ PR** (انظر [AGENTS.md](../../AGENTS.md)).
+
+## القواعد
+
+1. **الرقم:** آخر رقم في الجدول + 1. مفيش أرقام بتتخطى ومفيش تكرار. لو في PR بيتعمل على التوازي واتعارضوا في الرقم، اللي بيتعمله rebase ثاني بياخد الرقم اللي بعده.
+2. **السطر بيتكتب لما الـ task تبدأ** (Status: `in progress`) وبيتحدّث لـ `shipped` في الـ PR نفسه قبل الـ merge. `dropped` لو اتلغت (وبنسيب السطر).
+3. **كل سطر بيقول:** العنوان، التاريخ، الـ ID القديم لو في (A1/C12/D10 من [plan-playground-product](../plan-playground-product.md)، وهي الخطة اللي كانت بتستخدم أرقامها)، الـ PR أو الـ commit، والـ docs اللي اتلمست.
+4. **الـ docs اللي اتلمست:** `TDR-NNNN` لو في قرار تقني، `PRD-NNNN` لو الـ scope اتغيّر، `DS` لو الـ design system اتعدّل (وده معناه سطر في [CHANGELOG](../design-system/CHANGELOG.md))، أو `-` لو مفيش.
+5. الأسطر القديمة (T-001 لـ T-077) اتبنت **من تاريخ الـ git يوم 2026-12-15**: مفيش PR numbers لأغلبها (الـ commit هو المرجع)، والـ docs اللي اتلمست فاضية لأنها ماكانتش بتتسجّل وقتها.
+
+## السيكونس الإجباري لأي task
+
+```
+اقرأ AGENTS.md + engineering/ + design-system/   ->   plan (spec)   ->   سجّل T-NNN (in progress)
+  ->   قرار جديد؟ TDR   ->   scope اتغيّر؟ PRD   ->   UI اتغيّر؟ design-system + CHANGELOG
+  ->   build + tests   ->   T-NNN = shipped + npm run check:docs   ->   finalize-task
+```
+
+## الجدول
+
+| Task | العنوان | التاريخ | ID قديم | PR / commit | Status | Docs اللي اتلمست |
+|---|---|---|---|---|---|---|
+| T-001 | React migration step 1: the game core as framework-free TypeScript with parity tests | 2026-12-08 | - | `fc3191c` | shipped | - |
+| T-002 | Split the repo into legacy/ and web/ | 2026-12-08 | - | `5b8dd5a` | shipped | - |
+| T-003 | Playground: Ink & Paper cards with right-angle arrows | 2026-12-08 | - | `8e3e27b` | shipped | - |
+| T-004 | Playground: Canvas-first layout (rail, drawer, scoreboard, dock) | 2026-12-08 | - | `21ac6eb` | shipped | - |
+| T-005 | React migration step 2: board adapter | 2026-12-08 | - | `fe0d456` | shipped | - |
+| T-006 | React migration step 3: Use cases + Help tabs and full screen | 2026-12-08 | - | `00ea49b` | shipped | - |
+| T-007 | React migration step 4: simulation panel | 2026-12-08 | - | `bdf9e8f` | shipped | - |
+| T-008 | React migration step 5: saving and custom components | 2026-12-08 | - | `f2094c5` | shipped | - |
+| T-009 | React migration step 6: the board itself in React | 2026-12-08 | - | `8ceb1cd` | shipped | - |
+| T-010 | Build as a work simulation in React (sprint board, ask/draw/submit) | 2026-12-08 | - | `5b4b51e` | shipped | - |
+| T-011 | Playground as a real tool: UI POC and tasks R1-R9 | 2026-12-09 | R1-R9 | `ebf8a13` | shipped | - |
+| T-012 | Traffic legend and plain tasks board in Build | 2026-12-09 | - | `e9d6d3f`, `67a934c` | shipped | - |
+| T-013 | Design schema v1, edge rules (JSON export removed later) | 2026-12-09 | R1 | `6ad9353` | shipped | - |
+| T-014 | Tasks board reads right to left | 2026-12-09 | - | `6a1e8ac` | shipped | - |
+| T-015 | Frames resize from four corners; live numbers inside cards; tidy board | 2026-12-09 | - | `29e114f`, `213ad20` | shipped | - |
+| T-016 | Arrow labels and the arrow inspector | 2026-12-09 | R2 | `fd0ad7c` | shipped | - |
+| T-017 | Use cases: cache-aside and Database to Replica | 2026-12-09 | - | `1274eaf` | shipped | - |
+| T-018 | Build: chat with Yehia beside the board; clearer arrow words | 2026-12-09 | - | `251404b`, `af4f1c0`, `13fd81e` | shipped | - |
+| T-019 | Advanced components (Gateway, Frontend, Search, Topic, Cron, 3rd party) | 2026-12-09 | R3 | `d148dd6` | shipped | - |
+| T-020 | Visual-only components and frames that say who is inside | 2026-12-09 | R4 | `06e0696` | shipped | - |
+| T-021 | Many boards, their versions, Export SVG | 2026-12-09 | R5 | `0ded8ee` | shipped | - |
+| T-022 | Clean board and a run-only side panel | 2026-12-09 | - | `9f547e9` | shipped | - |
+| T-023 | Requirements per use case, checked with a fix per miss | 2026-12-10 | - | `a3cd8f8` | shipped | - |
+| T-024 | Resizable cards, arrow bends, edge rules, connect picker, estimator | 2026-12-10 | - | `10a2093` | shipped | - |
+| T-025 | Export the board as SVG, PNG and PDF | 2026-12-10 | - | `0dcb132`, `d51d77b` | shipped | - |
+| T-026 | Wires you can shape; wire labels show only the protocol | 2026-12-10 | - | `ad4ba39`, `dbd92e6` | shipped | - |
+| T-027 | Estimation: the math behind every number | 2026-12-10 | A1 | `ade95f1` | shipped | - |
+| T-028 | Estimation: each board keeps its own numbers | 2026-12-10 | A2 | `a6c5840` | shipped | - |
+| T-029 | Simulation invariants and property tests over 1000 random graphs | 2026-12-14 | C1 | `2d0f031` | shipped | - |
+| T-030 | A 3rd-party API counts as one SPOF | 2026-12-14 | C5 | `3c697a1` | shipped | - |
+| T-031 | Engine: arrow traffic types, per-node instances/capacity/hit rate, p95 | 2026-12-14 | C2, C3, C4 | `b5b7ffc` | shipped | - |
+| T-032 | Persistence: refused-save banner, two tabs do not overwrite each other | 2026-12-14 | D6 | `37e212f` | shipped | - |
+| T-033 | Use cases: Chat, Payments, Search, Notifications, Ride-hailing | 2026-12-14 | B3 | `f698d9a` | shipped | - |
+| T-034 | Share link in the URL fragment, opened read-only | 2026-12-14 | D3 | `a35feb3` | shipped | - |
+| T-035 | Error boundary with a recovery screen | 2026-12-14 | D8 | `ec53c1a` | shipped | - |
+| T-036 | Arrow inspector picks what a connection carries | 2026-12-14 | C2 UI | `b793f16` | shipped | - |
+| T-037 | Export PDF as a design doc | 2026-12-14 | D2 | `01339bf` | shipped | - |
+| T-038 | Estimation: storage over the years and tiered monthly cost | 2026-12-14 | A3, A4 | `763440d` | shipped | - |
+| T-039 | Import: paste a Mermaid flowchart, export as Mermaid | 2026-12-14 | D4 | `86b623a` | shipped | - |
+| T-040 | Import: draw.io and Excalidraw files | 2026-12-14 | D5 | `0066869` | shipped | - |
+| T-041 | Templates core: a use case is drawing, requirements, estimate and brief | 2026-12-14 | B1, B2, B5, B7 | `13b7fcd` | shipped | - |
+| T-042 | Templates UI: gallery search and filters, save board as template | 2026-12-14 | B1, B2, B5, B7 UI | `ff99ab5` | shipped | - |
+| T-043 | Per-node config UI: instances / capacity / hit rate | 2026-12-14 | C3 UI | `48aa915` | shipped | - |
+| T-044 | p95 next to latency in the simulation panel | 2026-12-14 | C4 UI | `aaae2a6` | shipped | - |
+| T-045 | Validation before the run | 2026-12-14 | C8 | `5d715d1` | shipped | - |
+| T-046 | Layers: hide/show frames, details, notes, drawing-only | 2026-12-14 | D9 | `04e99f0` | shipped | - |
+| T-047 | Performance: memoized cards and arrows, perf tests | 2026-12-14 | D14 | `5040acf` | shipped | - |
+| T-048 | A note attached to a component, included in exports | 2026-12-14 | D12 | `f66bd35` | shipped | - |
+| T-049 | Design / simulation mode and a minimap | 2026-12-14 | D13 | `fdd62fd` | shipped | - |
+| T-050 | Golden designs: use-case numbers pinned in snapshots | 2026-12-14 | C6 | `2cd452c` | shipped | - |
+| T-051 | Presentation mode: frames play as slides | 2026-12-14 | D10 | `7bcb406` | shipped | - |
+| T-052 | A card says why requests fail, with the fix | 2026-12-14 | C9 | `0f87f49` | shipped | - |
+| T-053 | Pin a run and compare the next one | 2026-12-14 | C10 | `676743b` | shipped | - |
+| T-054 | Estimate: build the board from it and set it beside the simulation | 2026-12-14 | A5, A6 | `37754e3` | shipped | - |
+| T-055 | Ctrl+K command palette, keyboard access, focus ring | 2026-12-14 | D15 | `db0d854` | shipped | - |
+| T-056 | Breaking point and a cleaner simulation panel | 2026-12-14 | C11, C13 | `cef1e07` | shipped | - |
+| T-057 | Help page: what the simulation computes and does not | 2026-12-14 | C7 | `25a68c1` | shipped | - |
+| T-058 | Cloud names per board (AWS / GCP / Azure) | 2026-12-14 | D11 | `d9f9fb1` | shipped | - |
+| T-059 | Other solutions of a use case, and miniature incidents | 2026-12-14 | B4, B6 | `f609c7b` | shipped | - |
+| T-060 | Autoscaling with warmup and cost | 2026-12-14 | C16 | `8a19333` | shipped | - |
+| T-061 | Retries, timeouts, retry storm, Rate Limiter, Circuit Breaker | 2026-12-14 | C17 | `8464964` | shipped | - |
+| T-062 | Node config (autoscale, retries, timeout, limiter, breaker) behind a toggle | 2026-12-14 | - | `f6315ad` | shipped | - |
+| T-063 | Traffic that changes over time (spike, ramp, day, herd) | 2026-12-14 | C15 | `904c28d` | shipped | - |
+| T-064 | Fault experiments with a result | 2026-12-14 | C12 | `0aef8fd` | shipped | - |
+| T-065 | Cache modes (cache-aside, write-through, write-behind) | 2026-12-14 | C18 | `dd4bddf` | shipped | - |
+| T-066 | Workers sized to the backlog | 2026-12-14 | C19 | `0fcfae8` | shipped | - |
+| T-067 | Latency between regions | 2026-12-14 | C20 | `d0fb03c` | shipped | - |
+| T-068 | Playground on tablets: panels take turns, 44px touch targets | 2026-12-14 | - | `61a5e6c` | shipped | - |
+| T-069 | Mermaid subgraphs as frames, round-trip positions and copies | 2026-12-15 | - | `bb8b22e` | shipped | - |
+| T-070 | Rename any card; names and notes survive Mermaid | 2026-12-15 | - | `6b8a56f` | shipped | - |
+| T-071 | Playground UX fixes: in-app delete confirm, auto-connect, foldable problems | 2026-12-15 | - | `a623ae7` | shipped | - |
+| T-072 | Card bar: tidy wrapped layout, slides back inside the board | 2026-12-15 | - | `666bb6f` | shipped | - |
+| T-073 | Card bar: iOS-style settings list | 2026-12-15 | - | `9d591e0` | shipped | - |
+| T-074 | Connect: outside click keeps the recommended type | 2026-12-15 | - | `7e5a061` | shipped | - |
+| T-075 | Presentation: slides clear of the bar and follow the board | 2026-12-15 | - | `11192bc` | shipped | - |
+| T-076 | Layout: loose cards tidy into a category grid | 2026-12-15 | - | `128ca12` | shipped | - |
+| T-077 | Docs and skills: UAT report, deploy-readiness plan, competitor notes | 2026-12-15 | - | `ea0a0bf` | shipped | - |
+| T-078 | Design system كمرجع، فولدر engineering (TDR وPRD)، الـ release tracker، وقواعد AGENTS.md، وتعديل plan-new-feature وfinalize-task | 2026-12-15 | - | commit مباشر على `main` | shipped | TDR-0001..0007, PRD-0001..0002, DS |

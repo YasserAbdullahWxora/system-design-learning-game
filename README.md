@@ -8,6 +8,9 @@ legacy/        the current vanilla-JS game (HTML + CSS + JS, no build step): ind
 web/           the React port (Vite + React + TypeScript): src/core (game logic), src/features (screens), public/assets (art)
 e2e/           one Playwright suite that runs against both versions
 docs/          plans, research, specs
+  design-system/  the UI reference (tokens, components, patterns): read it before any UI change
+  engineering/    TDRs (decisions), PRDs, and the release tracker (T-001...)
+AGENTS.md      the rules every AI agent follows here (CLAUDE.md imports it)
 ```
 
 Run the legacy game with `npm run serve:legacy` (http://localhost:4173) or open `legacy/index.html` directly. Run React with `npm --prefix web run dev`.

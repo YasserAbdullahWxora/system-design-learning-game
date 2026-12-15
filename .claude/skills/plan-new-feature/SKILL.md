@@ -9,7 +9,15 @@ Goal: before building, know **what problem we solve, who has already solved it a
 build, and how we will know it is done**. The output is one spec file the whole team can read and one updated
 knowledge base. Report in the user's language (Egyptian Arabic with English tech terms is the project's style).
 
-Do **not** edit source code in this skill. Files written: the spec (`docs/specs/`) and competitor notes (`docs/competitors/`).
+Do **not** edit source code in this skill. Files written: the spec (`docs/specs/`), competitor notes (`docs/competitors/`),
+and the engineering records below (`docs/engineering/`, `docs/design-system/`). The mandatory sequence of every plan is in step 0 and step 6.
+
+## 0. Read the repo's records first (mandatory, before anything else)
+
+`AGENTS.md` is the rulebook. Then, in this order:
+1. `docs/engineering/release-tracker.md`: the last rows (what shipped recently, the last `T-NNN`).
+2. `docs/engineering/README.md`: the TDR and PRD indexes. Open every TDR/PRD that touches the area of the feature. **Do not plan against an `accepted` TDR**: if the feature needs to break one, say so in the spec and propose a new TDR that supersedes it.
+3. If the feature has any UI: `docs/design-system/README.md`, `tokens.md`, `components.md`, `patterns.md`. The spec's solution must name which existing components and tokens it reuses and which new variants it adds.
 
 ## 1. Understand the ask
 
@@ -94,7 +102,19 @@ Unit, e2e (which spec), the UAT use case to re-run (`uat-test` skill) and the sc
 Quality bar: a stranger can build it from the spec alone; every claim about a competitor has a source and a date; the
 acceptance list can be turned into tests without asking anyone.
 
-## 5. Hand back
+## 5. Reserve the task and record the decisions (mandatory)
 
-Final message: the spec path, the 3-line summary (problem, solution, scope), which competitors have it, the open questions, and the recommended first task.
-Then ask **one** question: start building task 1 now, or change the spec first? Do not start building on your own. When the work is built and the user says to close it, the `finalize-task` skill takes over; to judge "is it done" in a real browser, the `uat-test` skill does.
+The plan is not finished until the records match it. Do all of these (docs only):
+
+1. **Tracker:** add the next row to `docs/engineering/release-tracker.md`: `| T-NNN | <title> | <date> | - | (pending) | in progress | <docs> |`. NNN = last number + 1. If the feature splits into several PR-sized tasks (spec §8), reserve one row each, in order.
+2. **PRD:** new feature, or the scope of an existing PRD changed → write/update `docs/engineering/prd/PRD-NNNN-<slug>.md` from `_template.md` (link the spec and the T numbers, add a line to its "تاريخ التغيير"), and add it to the PRD index in `docs/engineering/README.md`.
+3. **TDR:** every real technical decision the plan made (data shape, library, a rule other code must follow, an alternative rejected) → `docs/engineering/decisions/TDR-NNNN-<slug>.md` from `_template.md` (`Status: proposed` until the user agrees), and add it to the TDR index. A decision that reverses an accepted TDR → new TDR + mark the old one `superseded by`.
+4. **Design system:** if the spec changes or adds UI, write the planned change under a "Planned" note in the right `docs/design-system/` page, or state in the spec which page changes at build time. The build task updates the page and adds a line to `docs/design-system/CHANGELOG.md` when the UI really lands.
+5. Link all of it from the spec (header: `PRD:`, `TDRs:`, `Tasks:`).
+
+Run `npm run check:docs` at the end; it must pass (it checks the tracker numbering).
+
+## 6. Hand back
+
+Final message: the spec path, the task numbers reserved (`T-NNN…`), the PRD/TDR files written or changed, the 3-line summary (problem, solution, scope), which competitors have it, the open questions, and the recommended first task.
+Then ask **one** question: start building task T-NNN now, or change the spec first? Do not start building on your own. When the work is built and the user says to close it, the `finalize-task` skill takes over; to judge "is it done" in a real browser, the `uat-test` skill does.

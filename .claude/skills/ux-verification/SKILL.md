@@ -86,6 +86,8 @@ Laws that matter most here: Cognitive Load, Hick's Law, Von Restorff, Selective 
 
 ### 6. Design system pass
 
+The repo's own reference is `docs/design-system/` (tokens, components, patterns). Judge against it first; the upstream files below are only for background. A real deviation from it is a finding; if the deviation is right, the fix is to update the design system and its `CHANGELOG.md`, not to leave them out of sync.
+
 The game's look is the Yehia Tech neo-brutalist system. The tokens and components live in
 `legacy/css/styles.css` (shared by the React port) plus `web/src/index.css`; the platform's reference is
 `/Users/yasser/Work/Projects/yehiatech-platform/Docs/DesignSystem/` (read `02-tokens-and-theme.md` and `04-practicals-game-design-system.md` when judging a deviation).

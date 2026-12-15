@@ -25,6 +25,17 @@ git log --oneline origin/main..HEAD
 - **Main checkout on another branch with an open PR for unrelated work?** Do not pile onto it: make a new branch from here (step 1) and say the PR will be stacked, or branch from `origin/main` if the commits do not depend on it (check with `git merge-base --is-ancestor`, or just try the rebase in step 3).
 - Note which commits belong to this task. Files the task did not touch (untracked notes, other people's edits) stay out; ask if unsure.
 
+## 0b. Docs gate (before committing)
+
+The repo's rule (`AGENTS.md`, TDR-0007): a change is not finished until the records match it.
+```bash
+npm run check:docs
+```
+- Fails on "UI files changed but the design system CHANGELOG did not" → update `docs/design-system/` and its `CHANGELOG.md` for what the task really changed, then rerun.
+- Fails on "no new T-NNN row" → add the task to `docs/engineering/release-tracker.md` (Status `shipped`, the PR number once known, the docs touched: `TDR-…`, `PRD-…`, `DS`).
+- Also check by hand: did the task take a technical decision (→ TDR) or change the scope (→ PRD)? If yes and the file is missing, write it first.
+Include these docs in the task's commit. Do not go on while the check fails.
+
 ## 1. Branch
 
 Never commit on `main`. Name: `claude/<short-slug-of-the-task>` (check `git branch -a` for a clash).
@@ -35,7 +46,7 @@ git switch -c claude/<slug>      # skip in a worktree that already has its own b
 
 ## 2. Commit
 
-Stage **only this task's files by name** (no `git add -A`). Never commit `.env`, credentials, `test-results/`, `playwright-report/`.
+Stage **only this task's files by name** (code, tests and its docs: tracker, design system, TDR/PRD) (no `git add -A`). Never commit `.env`, credentials, `test-results/`, `playwright-report/`.
 One commit per logical change (the way the task was done), each message: a short title, a blank line, why in 2–4 lines.
 End the message with the attribution line from the session's system reminder when there is one.
 If the work is already committed, skip this.

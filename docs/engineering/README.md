@@ -1,0 +1,48 @@
+# Engineering
+
+كل **القرارات** و**الـ requirements** والـ **release log** بتاعة المنتج. أي AI agent (أو إنسان) بيبدأ task لازم يقرأ هنا الأول، وبيكتب هنا لما بياخد قرار.
+
+## الفهرس
+
+| المجلد / الملف | فيه إيه | امتى تكتب فيه |
+|---|---|---|
+| [decisions/](decisions/) | **TDR** (Technical Decision Record): قرار تقني، ليه، وإيه البدايل | أي قرار بيصعب الرجوع فيه، أو بيأثر على أكتر من ملف، أو اتناقشنا فيه |
+| [prd/](prd/) | **PRD** (Product Requirements): المشكلة، لمين، الـ scope، معايير القبول | feature جديدة، أو تغيير في scope موجود |
+| [release-tracker.md](release-tracker.md) | رقم كل task `T-NNN`، إيه اتعمل، إمتى، في أنهي PR، وإيه الـ docs اللي اتلمست | **كل task** |
+| [../design-system/](../design-system/) | الـ UI | أي تعديل في UI |
+| [../specs/](../specs/) | spec كل feature (من `plan-new-feature`) | بداية كل feature كبيرة |
+| [../competitors/](../competitors/) | معرفتنا عن المنافسين | لما تبحث عن حاجة جديدة |
+
+## الفرق بينهم
+
+- **PRD** = *إيه* و*ليه* (المنتج). بيتغيّر لما الـ scope أو الـ acceptance يتغيّر.
+- **Spec** (`docs/specs/`) = *إزاي* لـ feature واحدة (الخطة التنفيذية). بتتقفل لما الـ feature تخلص.
+- **TDR** = *اخترنا إيه من بين إيه، وليه*. **ما بيتعدّلش بعد ما يتقبل** (بنكتب TDR جديد يحل محله ونعلّم القديم `superseded by`).
+- **Tracker** = *إيه اللي حصل فعلًا*.
+
+## القواعد لأي agent
+
+1. **قبل ما تخطط أو تبني:** اقرأ آخر 10 أسطر من [release-tracker.md](release-tracker.md)، وفهرس [decisions/](decisions/) و[prd/](prd/)، وافتح أي TDR/PRD يخص المنطقة اللي هتلمسها. **ما تعاكسش TDR مقبول.** لو شايف إنه غلط، اقترح TDR جديد يحل محله واسأل.
+2. **أثناء الشغل:** قرار جديد؟ اكتب `TDR-NNNN` من [القالب](decisions/_template.md). الـ scope اتغيّر؟ حدّث/اكتب PRD من [القالب](prd/_template.md).
+3. **قبل الـ PR:** سطر الـ task في الـ tracker (Status = shipped، والـ docs اللي اتلمست). `npm run check:docs` لازم يعدّي.
+4. الترقيم: `TDR-NNNN` و`PRD-NNNN` بـ 4 أرقام، آخر رقم + 1، ومش بيتعاد. الـ task `T-NNN` بـ 3 أرقام.
+5. اللغة: عربي مصري بـ English tech terms (زي باقي الـ docs). عناوين الملفات والـ IDs بالإنجليزي.
+
+## فهرس الـ TDRs
+
+| # | القرار | Status |
+|---|---|---|
+| [TDR-0001](decisions/TDR-0001-react-migration-screen-by-screen.md) | الانتقال لـ React (Vite + TS) شاشة بشاشة، والـ legacy متجمّد | accepted |
+| [TDR-0002](decisions/TDR-0002-framework-free-core.md) | منطق اللعبة في `core/` TypeScript من غير framework، ومعاه parity tests | accepted |
+| [TDR-0003](decisions/TDR-0003-boards-in-localstorage-versioned.md) | البوردات في localStorage بـ schema بيتعمله version وmigration، من غير backend | accepted |
+| [TDR-0004](decisions/TDR-0004-share-link-in-url-fragment.md) | الـ share link جوه الـ URL fragment | accepted |
+| [TDR-0005](decisions/TDR-0005-analytic-simulation-model.md) | الـ simulation نموذج تحليلي (queueing) مش benchmark | accepted |
+| [TDR-0006](decisions/TDR-0006-design-system-two-faces.md) | الـ design system له وجهين: game shell حاد، وPlayground بـ radius | accepted |
+| [TDR-0007](decisions/TDR-0007-spec-driven-and-docs-gate.md) | الشغل spec-driven، وكل task بتتسجّل وبتحدّث الـ docs | accepted |
+
+## فهرس الـ PRDs
+
+| # | المنتج | Status |
+|---|---|---|
+| [PRD-0001](prd/PRD-0001-playground-as-a-product.md) | الـ Playground كمنتج لوحده | building |
+| [PRD-0002](prd/PRD-0002-design-to-deploy.md) | من الـ design لـ infrastructure قابل للتنفيذ | draft |

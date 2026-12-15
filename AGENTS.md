@@ -1,0 +1,49 @@
+# AGENTS.md: اقرأ ده الأول (أي AI agent بيشتغل في الريبو)
+
+System Design Game: لعبة تعليم + Playground لتصميم الأنظمة. البنية في [README.md](README.md). التواصل مع Yasser بعربي مصري بـ English tech terms.
+
+## المراجع الإجبارية (database الريبو)
+
+| المجلد | بيحكم إيه |
+|---|---|
+| [docs/design-system/](docs/design-system/README.md) | **أي شكل أو UI**: tokens، components، patterns |
+| [docs/engineering/](docs/engineering/README.md) | القرارات (TDR)، الـ requirements (PRD)، وسجل الـ tasks |
+| [docs/engineering/release-tracker.md](docs/engineering/release-tracker.md) | رقم كل task `T-NNN` وإيه اتعمل |
+| [docs/specs/](docs/specs/) · [docs/competitors/](docs/competitors/README.md) | spec كل feature، ومعرفتنا عن المنافسين |
+
+## القواعد (إجبارية، مش اختيارية)
+
+### قبل ما تبدأ أي task
+1. اقرأ آخر 10 أسطر من [release-tracker.md](docs/engineering/release-tracker.md)، وفهرس [TDRs وPRDs](docs/engineering/README.md)، وافتح اللي يخص المنطقة اللي هتلمسها. **ما تعاكسش TDR `accepted`.** شايفه غلط؟ اقترح TDR جديد يحل محله واسأل Yasser.
+2. هتغيّر UI (أي `.tsx` أو `.css` ظاهر للمستخدم)؟ **اقرأ [docs/design-system/](docs/design-system/README.md) كله قبل ما تكتب سطر**: [tokens](docs/design-system/tokens.md)، [components](docs/design-system/components.md)، [patterns](docs/design-system/patterns.md). استخدم اللي موجود، ومفيش لون/ظل/radius/حجم مكتوب بإيدك.
+3. افتح سطر `T-NNN` في الـ tracker (الرقم = آخر رقم + 1) بـ Status = `in progress`.
+
+### أثناء الشغل
+4. أخدت **قرار تقني** (مكتبة، شكل data، طريقة، قاعدة)؟ اكتب `TDR-NNNN` من [القالب](docs/engineering/decisions/_template.md) وضيفه لفهرس [engineering/README](docs/engineering/README.md).
+5. الـ **scope اتغيّر** أو feature جديدة؟ اكتب/حدّث `PRD-NNNN` من [القالب](docs/engineering/prd/_template.md). feature كبيرة أو scope مش واضح: استخدم skill `plan-new-feature` الأول.
+6. غيّرت UI؟ **حدّث [docs/design-system/](docs/design-system/README.md)** (token/component/pattern اللي اتغيّر) **وضيف سطر في [CHANGELOG](docs/design-system/CHANGELOG.md)**. نفس الـ PR.
+7. غيّرت شكل بيانات متحفظة (board، template، share)؟ لازم migration، وفتح البوردات القديمة من غير تعديل ([TDR-0003](docs/engineering/decisions/TDR-0003-boards-in-localstorage-versioned.md)).
+
+### قبل ما تقفّل
+8. حدّث سطر الـ task: Status = `shipped`، ورقم الـ PR/commit، وعمود «Docs اللي اتلمست» (`TDR-…`، `PRD-…`، `DS`).
+9. شغّل `npm run check:docs`. لو فشل، **مش خلصت**. الـ skill `finalize-task` بيشغّله قبل الـ commit.
+
+## السيكونس لأي task
+
+```
+اقرأ المراجع → plan (spec لو كبيرة) → T-NNN in progress → TDR/PRD لو في قرار/scope
+  → build + tests → design-system + CHANGELOG لو UI → T-NNN shipped → npm run check:docs → finalize-task
+```
+
+## أوامر
+
+```bash
+cd web && npm run dev                          # React
+npm run serve:legacy                           # legacy على :4173
+cd web && npx tsc -p . --noEmit && npx vitest run
+E2E_TARGET=react E2E_PORT=<port> npx playwright test <spec>
+npm run check:docs                             # بوابة الـ docs
+```
+
+## Skills في `.claude/skills/`
+`plan-new-feature` (spec، وبيقرأ ويكتب في engineering/ والـ design system) · `ux-verification` (بيقيس على الـ design system) · `uat-test` · `performance-audit` · `finalize-task` (branch → PR → merge، وبيشغّل check:docs).

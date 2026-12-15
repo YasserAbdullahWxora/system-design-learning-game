@@ -8,7 +8,8 @@
     "test:e2e": "playwright test",
     "test:e2e:legacy": "E2E_TARGET=legacy playwright test",
     "test:e2e:react": "E2E_TARGET=react playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "check:docs": "node scripts/check-docs.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.49.0"

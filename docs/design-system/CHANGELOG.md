@@ -1,0 +1,15 @@
+# Design System changelog
+
+أحدث سطر فوق. كل تعديل في UI بيغيّر token أو component أو pattern لازم يتسجّل هنا **في نفس الـ PR**.
+
+الشكل: `التاريخ | Task | إيه اللي اتغيّر (وإيه كان قبله) | اللي عدّله`
+
+| التاريخ | Task | التغيير | بواسطة |
+|---|---|---|---|
+| 2026-12-15 | T-078 | إنشاء الـ design system كمرجع: tokens وcomponents وpatterns من الكود الحالي (من غير أي تغيير في الشكل) | Claude + Yasser |
+| 2026-12-15 | T-076 | الـ «رتّب البورد» بقى شبكة حسب الـ category والكروت الجديدة مش بتتكوّم (pattern: الـ Board) | (من تاريخ الـ git) |
+| 2026-12-15 | T-073 | الـ card bar: قايمة Settings بشكل iOS (`.nb-group`, `.nb-row`, `.nb-switch`, `.nb-fold`) بدل الحقول المتراصة | (من تاريخ الـ git) |
+| 2026-12-15 | T-071 | `ConfirmDialog` in-app بدل `window.confirm`؛ panel المشاكل ينطوي | (من تاريخ الـ git) |
+| 2026-12-14 | T-068 | touch targets ≥ 44px (`pointer: coarse`) والـ panels بتاخد دور على التابلت | (من تاريخ الـ git) |
+
+> الأسطر دي قبل T-078 اتعملت من تاريخ الـ git، مش من سجل لحظي.
