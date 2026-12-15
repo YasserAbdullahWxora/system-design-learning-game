@@ -38,11 +38,7 @@
 
 ## Notion sync
 
-قاعدة بيانات Notion: **System Design Tasks** (جوه صفحة System Design Practicals). لينكها في [AGENTS.md](../../AGENTS.md).
-
-- **أي task جديدة** = صف جديد في Notion بنفس الـ Task ID، والـ page body = Acceptance + Scope + Edge cases + Open questions + لينك للـ spec (الـ Summary property بس، مش في الـ body). بيتعمل في `plan-new-feature`.
-- **أي تغيير Status/PR/Last updated** في الـ spec أو الـ tracker لازم يتعمل في صف Notion بنفس الوقت (الـ Commit والـ Docs touched في الـ tracker بس) (`finalize-task` بيعمله). الـ spec في الريبو هو الأصل لو في اختلاف في النص، والـ Notion هو الأصل لـ Assignee.
-- لو أدوات Notion مش متاحة: اعمل التعديل المحلي، وقول صراحة إن Notion محتاج sync، وما تكتبش إنه اتزامن.
+التفاصيل كلها (الـ database، الـ properties، اللحظات التلات) في [notion-sync.md](notion-sync.md). الـ spec هو الأصل للنص، وNotion هو الأصل لـ Assignee. الأمر `npm run task -- new` بيعمل الـ spec من الكود-بلوك تحت (آخر ```markdown في الملف، فما تضيفش بلوك بعده).
 
 ---
 

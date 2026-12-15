@@ -25,24 +25,26 @@ git log --oneline origin/main..HEAD
 - **Main checkout on another branch with an open PR for unrelated work?** Do not pile onto it: make a new branch from here (step 1) and say the PR will be stacked, or branch from `origin/main` if the commits do not depend on it (check with `git merge-base --is-ancestor`, or just try the rebase in step 3).
 - Note which commits belong to this task. Files the task did not touch (untracked notes, other people's edits) stay out; ask if unsure.
 
-## 0b. Docs gate (before committing)
+## 0b. Records (one command, then the gate)
 
-The repo's rule (`AGENTS.md`, TDR-0007): a change is not finished until the records match it.
+The task's records are written **once, here** (implement-task leaves status In Progress):
 ```bash
+npm run task -- done T-NNN --docs "TDR-0009, DS"   # Shipped + review date + tracker "Docs touched" (omit --docs if none)
 npm run check:docs
 ```
-- Fails on "UI files changed but the design system CHANGELOG did not" → update `docs/design-system/` and its `CHANGELOG.md` for what the task really changed, then rerun.
-- Fails on "no new T-NNN row" → add the task to `docs/engineering/release-tracker.md` (Status `shipped`, the PR number once known, the docs touched: `TDR-…`, `PRD-…`, `DS`).
-- Also check by hand: did the task take a technical decision (→ TDR) or change the scope (→ PRD)? If yes and the file is missing, write it first.
-- **Notion:** the task's row in *System Design Tasks* (https://app.notion.com/p/43753313d7b18055a52ccea0fe1a15c8) must match the spec: set Status to `Shipped` and put the PR URL in the `PR` property as soon as the PR is opened (Commit and Docs touched go in the tracker row only; the spec's `PR` and `Last updated` rows change too). Never clear Task ID, Reporter, Assignee, Priority, Type or Created at (find the row by Task ID; its URL is in the spec's `Notion` field). Set the same values in the spec's header table. If the Notion tools are unavailable, say so in the final message.
-Include these docs in the task's commit. Do not go on while the check fails.
+- Fails on "UI files changed but the design system CHANGELOG did not" → update `docs/design-system/` and its `CHANGELOG.md`, rerun.
+- Work out the docs touched yourself (`git diff --name-only`: TDR/PRD files, `docs/design-system/` = `DS`) and pass them in `--docs`. Never ask the user to fill records.
+- Task never went through `implement-task` (status still `To Do`/no row)? Run `plan-new-feature`'s reservation (`npm run task -- new`) first, then continue; the user does not manage statuses.
+- Did the task take a technical decision (→ TDR) or change the scope (→ PRD)? Missing file = write it first.
+- Include these docs in the task's commit. Do not go on while the check fails.
+- Notion is updated after the PR exists (step 5b).
 
 ## 1. Branch
 
-Never commit on `main`. Name: `claude/<short-slug-of-the-task>` (check `git branch -a` for a clash).
+Never commit on `main`. If the current branch is already the task's (`claude/T-NNN-<slug>`, made by `implement-task`) or a worktree's own branch, use it. Otherwise create `claude/T-NNN-<slug>` from the task folder's name (reuse it if it already exists locally or on `origin`).
 
 ```bash
-git switch -c claude/<slug>      # skip in a worktree that already has its own branch
+git switch -c claude/T-NNN-<slug>   # skip if already on the task's branch or in a worktree with its own
 ```
 
 ## 2. Commit
@@ -87,6 +89,14 @@ gh pr create --base main --head <branch> --title "<short title>" --body "<body>"
 Body: what changed and why (3–6 bullets), how it was tested (commands and counts, real numbers), anything not in the PR,
 any pre-existing failure. Write GitHub handles in backticks. Base is `main` unless the branch is deliberately stacked (then say so in the body).
 Then bind it: `mcp__ccd_pr__get_status`; if it does not report this PR, `mcp__ccd_pr__bind_pr` with its URL.
+
+### 5b. PR link and Notion (one pass)
+
+```bash
+npm run task -- pr T-NNN <pr-url>      # spec + tracker PR field
+git add <that spec> docs/engineering/release-tracker.md && git commit -m "Records: PR link for T-NNN" && git push
+```
+Then Notion: `Status` = `Shipped`, `PR` = the URL (moment **finish** in `docs/engineering/notion-sync.md`). No Notion tools = say "Notion needs sync" in the final message.
 
 ## 6. CI
 
