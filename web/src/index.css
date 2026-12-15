@@ -521,7 +521,7 @@
 /* D10: presentation mode. The chrome hides, the board flies from frame to frame, a small bar says which slide. */
 .pg-shell.presenting .pg-filebar, .pg-shell.presenting .pg-rail, .pg-shell.presenting .pg-lib, .pg-shell.presenting .pg-view,
 .pg-shell.presenting .pg-run, .pg-shell.presenting .pg-dock, .pg-shell.presenting .tbox, .pg-shell.presenting .btools,
-.pg-shell.presenting .minimap, .pg-shell.presenting .nbar { display: none; }
+.pg-shell.presenting .minimap, .pg-shell.presenting .nbar, .pg-shell.presenting .zbox { display: none; }
 .pg-shell.presenting .pg-canvas { pointer-events: none; }
 .pg-shell .board .world.present-glide { transition: transform .55s cubic-bezier(.2, .8, .2, 1); }
 .pg-present { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: .6rem; padding: .35rem .5rem; direction: rtl; max-width: calc(100% - 24px); }

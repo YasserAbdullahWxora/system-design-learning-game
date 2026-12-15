@@ -184,21 +184,88 @@ test.describe('Playground: presentation mode (D10)', () => {
     ],
   };
 
-  test('the button needs a frame; frames play as slides in order, and Esc comes back', async ({ pg, page }) => {
+  test('the button needs a frame; the whole design opens, then frames play as slides in order, and Esc comes back', async ({ pg, page }) => {
     await expect(page.getByTestId('pg-present-btn')).toBeDisabled();
     await pg.loadDesign(design);
     await page.getByTestId('pg-present-btn').click();
-    await expect(page.getByTestId('pg-present-title')).toHaveText('الـ API');
+    await expect(page.getByTestId('pg-present-title')).toHaveText('نظرة عامة');
+    await expect(page.getByTestId('pg-present-count')).toHaveText('1 / 3');
     await expect(page.getByTestId('pg-filebar')).toBeHidden();
+    await expect(page.locator('.zbox')).toBeHidden(); // no zoom controls on a slide
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('pg-present-title')).toHaveText('الـ API');
     await page.keyboard.press('ArrowRight');
     await expect(page.getByTestId('pg-present-title')).toHaveText('التخزين');
-    await expect(page.getByTestId('pg-present-count')).toHaveText('2 / 2');
+    await expect(page.getByTestId('pg-present-count')).toHaveText('3 / 3');
     await expect(page.getByTestId('pg-present-next')).toBeDisabled();
     await page.keyboard.press('ArrowLeft');
     await expect(page.getByTestId('pg-present-title')).toHaveText('الـ API');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('pg-present')).toHaveCount(0);
     await expect(page.getByTestId('pg-filebar')).toBeVisible();
+  });
+
+  test('one frame is one slide: no overview in front of it', async ({ pg, page }) => {
+    await pg.loadDesign({ ...design, frames: [design.frames[1]] });
+    await page.getByTestId('pg-present-btn').click();
+    await expect(page.getByTestId('pg-present-title')).toHaveText('الـ API');
+    await expect(page.getByTestId('pg-present-count')).toHaveText('1 / 1');
+  });
+});
+
+test.describe('Playground: presentation fit (UAT P0.3)', () => {
+  // four frames in a 2×2 grid, like a big interview board; the design has a dangling CDN so the «قبل ما تشغّل» box exists
+  const big = {
+    nodes: [
+      { id: 'client', type: 'client', x: 0, y: 0 }, { id: 'c1', type: 'cdn', x: 20, y: 40 }, { id: 'lb', type: 'lb', x: 20, y: 160 },
+      { id: 'a1', type: 'app', x: 700, y: 40 }, { id: 'a2', type: 'app', x: 700, y: 160 },
+      { id: 'd1', type: 'db', x: 20, y: 600 }, { id: 'r1', type: 'replica', x: 20, y: 720 },
+      { id: 'q1', type: 'queue', x: 700, y: 600 }, { id: 'w1', type: 'worker', x: 700, y: 720 },
+    ],
+    edges: [{ from: 'client', to: 'lb' }, { from: 'lb', to: 'a1' }, { from: 'lb', to: 'a2' }, { from: 'a1', to: 'd1' }, { from: 'd1', to: 'r1' }, { from: 'a2', to: 'q1' }, { from: 'q1', to: 'w1' }],
+    frames: [
+      { id: 'fe', x: -20, y: 0, w: 560, h: 300, text: 'Edge' },
+      { id: 'fc', x: 660, y: 0, w: 560, h: 300, text: 'Core' },
+      { id: 'fd', x: -20, y: 560, w: 560, h: 300, text: 'Data' },
+      { id: 'fa', x: 660, y: 560, w: 560, h: 300, text: 'Async' },
+    ],
+  };
+  const rect = (r: { x: number; y: number; width: number; height: number }) => ({ l: r.x, t: r.y, r: r.x + r.width, b: r.y + r.height });
+  const overlap = (a: ReturnType<typeof rect>, b: ReturnType<typeof rect>) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+
+  test('every slide shows its whole frame, in the open screen: no panel, toast or bar over it', async ({ pg, page }) => {
+    await pg.loadDesign(big);
+    await pg.live.click(); // the simulation panel is open when the interviewer says «now show me the flow»
+    await expect(pg.metrics).toBeVisible();
+    await page.getByTestId('pg-present-btn').click();
+    await expect(page.getByTestId('pg-present')).toBeVisible();
+    // the opening slide: every card is on screen
+    await expect(page.getByTestId('pg-present-title')).toHaveText('نظرة عامة');
+    await page.waitForTimeout(700);
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/overview.png' });
+    const stage = rect((await pg.board.boundingBox())!);
+    for (const n of await pg.nodes.all()) {
+      const r = rect((await n.boundingBox())!);
+      expect(r.l >= stage.l - 1 && r.r <= stage.r + 1 && r.t >= stage.t - 1 && r.b <= stage.b + 1, 'overview shows every card').toBe(true);
+    }
+    const bar = rect((await page.getByTestId('pg-present').boundingBox())!);
+    for (const f of await pg.board.locator('.srect').all()) expect(overlap(rect((await f.boundingBox())!), bar), 'the slide bar sits on a frame').toBe(false);
+    await page.keyboard.press('ArrowRight');
+    const names = ['Edge', 'Core', 'Data', 'Async'];
+    for (let i = 0; i < names.length; i++) {
+      await expect(page.getByTestId('pg-present-title')).toHaveText(names[i]);
+      await page.waitForTimeout(700); // the glide
+      const board = rect((await pg.board.boundingBox())!);
+      const frame = rect((await pg.board.locator('.srect').filter({ hasText: names[i] }).boundingBox())!);
+      expect(frame.l >= board.l - 1 && frame.r <= board.r + 1 && frame.t >= board.t - 1 && frame.b <= board.b + 1, `${names[i]} is inside the board`).toBe(true);
+      // what covers the board while presenting
+      const covers = await page.evaluate(() => {
+        const sels = ['[data-testid=pg-present]', '[data-testid=pg-validation]', '[data-testid=pg-sim]', '[data-testid=pg-metrics]', '[data-testid=pg-estimator]', '[data-testid=pg-library]', '.toast-wrap', '[data-testid=pg-requirements]'];
+        return sels.flatMap((s) => [...document.querySelectorAll(s)].map((e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { s, x: r.x, y: r.y, width: r.width, height: r.height, shown: r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' }; })).filter((c) => c.shown);
+      });
+      for (const c of covers) expect(overlap(frame, rect(c)), `${c.s} covers the ${names[i]} slide`).toBe(false);
+      await page.keyboard.press('ArrowRight');
+    }
   });
 });
 
