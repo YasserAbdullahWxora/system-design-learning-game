@@ -6,6 +6,7 @@
 
 | التاريخ | Task | التغيير | بواسطة |
 |---|---|---|---|
+| 2026-12-15 | T-083 | كلمة السهم `.elab` بقت `.9rem` وخط السهم `2.5` في وضع العرض (`.pg-shell.presenting`)؛ والأسهم الخارجة من كارت واحد بقت لكل واحد نقطة خروج وممر انحناء خاص (من غير component أو token جديد) | Claude + Yasser |
 | 2026-12-15 | T-081 | الـ `.pg-run` بقى قابل للطي (`.folded` + زرار `.run-fold`، متذكَّر)، وتشغيل الـ simulation مابقاش يعمل refit للبورد (الـ zoom/pan ثابتين)؛ من غير token جديد | Claude + Yasser |
 | 2026-12-15 | T-082 | كارتين جداد في الـ Library: «WebSocket Gateway» (Network) و«Push Notification» (Compute) بأيقونات gateway / plug الموجودة وبنفس `.litem`؛ وزرار الـ custom بقى «Service (component بتاعك)». من غير token أو component جديد | Claude + Yasser |
 | 2026-12-15 | T-080 | حقل الـ region في Settings بقى `select` (من `regions.ts` + «غير ذلك» بحقل نص) في `.nb-group` ظاهر بدل ما كان input جوه «متقدم»؛ من غير component أو token جديد | Claude + Yasser |
