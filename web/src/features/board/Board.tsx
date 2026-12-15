@@ -537,6 +537,9 @@ function StickyNote({ ctrl, s, owns }: { ctrl: BoardController; s: Sticky; owns?
         </>
       )}
       <NoteText key={s.id + ':' + ctrl.editRev} ctrl={ctrl} text={s.text} editing={editing} />
+      {rect && ctrl.renameHint === s.id && (
+        <span className="rename-hint" data-testid="frame-rename-hint">دبل كليك للتسمية</span>
+      )}
       {rect && owns && (
         <span className="owns" data-testid="frame-owns" title="الحاجات اللي جوه الإطار ده">
           <b>owns</b> {owns}
@@ -958,6 +961,7 @@ function NoteText({ ctrl, text, editing }: { ctrl: BoardController; text: string
       ev.stopPropagation()
       if ((ev.key === 'Enter' && !ev.shiftKey) || ev.key === 'Escape') {
         ev.preventDefault()
+        if (ev.key === 'Escape') ctrl.editCancelled = true
         tx.blur()
       }
     }

@@ -10,11 +10,12 @@
  * .snote[data-nid], .edge-hit[data-i]...), exactly like the legacy board, so behavior and CSS stay identical.
  */
 import type { CloudId, Evaluation, Analysis, Graph, Traffic } from '@/core'
-import { cloudName, parseCloud, cleanConfig, configToSave, type NodeConfig, withConfig, chooseEdge, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, setCarries, tidyLayout, type EdgeChoice, type EdgeTraffic } from '@/core'
+import { defaultFrameName, cloudName, parseCloud, cleanConfig, configToSave, type NodeConfig, withConfig, chooseEdge, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, setCarries, tidyLayout, type EdgeChoice, type EdgeTraffic } from '@/core'
 import { CARD, NODE_MAX, NODE_MIN, TILE, ZOOM_MAX, ZOOM_MIN, center, clamp, edgePaths, labelPoint, nearestSide, resizeBox, sideAt, sizeOf, snap, type Corner, type EdgePaths, type Handle, type Side, type Size } from './geometry'
 import { sfx } from './legacyHelpers'
 import { LiveTraffic } from './liveTraffic'
 import { registry } from './registry'
+import { takeRenameHint } from './renameHint'
 import type { BoardApi, BoardGraph, BoardInput, BoardLabel, BoardNode, BoardEdge, BoardOptions, BoardPad, Pins, Sticky } from './types'
 
 export type Tool = 'select' | 'hand' | 'connect' | 'rect' | 'note' | 'eraser'
@@ -128,6 +129,12 @@ export class BoardController implements BoardApi {
   editing: string | null = null
   editRev = 0
   private editFresh = false
+  /** Escape pressed in the note being edited: finishEdit puts the old text back instead of saving the typed one */
+  editCancelled = false
+  /** the text a frame had when its edit began (what Escape goes back to) */
+  private editBefore = ''
+  /** "double-click to rename" shown under the first frame, once (Board.tsx owns whether it was seen before) */
+  renameHint: string | null = null
   /** hovered component (card mode): its connections light up */
   focus: string | null = null
   /** hovered arrow (card mode, `from>to`): its two ends stay lit, everything else steps back */
@@ -825,6 +832,9 @@ export class BoardController implements BoardApi {
     if (!this.stickies.some((t) => t.id === id)) return
     this.editing = id
     this.editFresh = fresh
+    this.editCancelled = false
+    this.renameHint = null
+    this.editBefore = this.stickies.find((t) => t.id === id)!.text
     this.emit()
   }
   finishEdit(raw: string) {
@@ -833,9 +843,18 @@ export class BoardController implements BoardApi {
     this.editing = null
     this.editRev++
     if (!t) return this.emit()
-    const text = raw.trim().slice(0, 280)
-    if (!text && t.kind === 'rect') {
-      t.text = ''
+    const cancelled = this.editCancelled
+    this.editCancelled = false
+    const text = (cancelled ? this.editBefore : raw).trim().slice(0, 280)
+    if (t.kind === 'rect') {
+      if (!text && this.editFresh) {
+        // a new frame never stays untitled
+        t.text = defaultFrameName(this.stickies.filter((x) => x.kind === 'rect' && x !== t).map((x) => x.text))
+      } else t.text = text
+      if (this.editFresh && takeRenameHint()) {
+        this.renameHint = t.id
+        setTimeout(() => { if (this.renameHint === t.id) { this.renameHint = null; this.emit() } }, 6000)
+      }
       this.emit()
       return this.changed()
     }
@@ -1101,6 +1120,8 @@ export class BoardController implements BoardApi {
       this.selectNote(t.id)
       sfx('drop')
       this.changed()
+      // a new frame opens straight in rename (T-085); Escape or an empty title keeps it as "Frame N"
+      this.editSticky(t.id, true)
     })
   }
   /** Drag a card's side or corner: the opposite side stays put, between NODE_MIN and NODE_MAX. */

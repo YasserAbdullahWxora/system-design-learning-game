@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Task | T-085 |
-| Status | To Do |
+| Status | In Progress |
 | Reporter | Yasser Abdullah |
 | Assignee | Yasser Abdullah |
 | Priority | P2 |
@@ -29,8 +29,8 @@ Files:
 - `web/src/features/board/Board.tsx`
 
 ## Acceptance criteria
-- [ ] [e2e] **B** رسم frame ثم كتابة الاسم من غير دبل كليك
-- [ ] [e2e] Escape يلغي من غير ما يبوّظ الـ frame
+- [x] [e2e] **B** رسم frame ثم كتابة الاسم من غير دبل كليك
+- [x] [e2e] Escape يلغي من غير ما يبوّظ الـ frame
 - [ ] [manual] الـ hint بيظهر مرة واحدة
 
 (**B** = blocker. Done = كل الـ B تعدّي و≥ 80% من الباقي.)
@@ -45,7 +45,7 @@ Files:
 - Escape واسم فاضي
 
 ## Open questions
-- اسم افتراضي لو فضل فاضي؟ مقترح: «Frame N». (يحسمها Yasser)
+- Assumed: الاسم الافتراضي «Frame N» (الرقم الأول غير المستخدم بعد عدد الـ frames المسمّاة، فـ Mermaid import بـ 3 frames يدّي «Frame 4») (2026-12-15).
 
 ## Competitors
 | Tool | Has it? | How | Source + date |
