@@ -28,7 +28,7 @@ import { useConfirm } from './ConfirmDialog'
 import { Library } from './Library'
 import { SimPanel } from './SimPanel'
 import { type SimSettings } from './traffic'
-import { CATS, CLOUDS, USECASES, cloudName, parseCloud, allTemplates, checkRequirements, designDoc, estimate as runEstimate, evaluate, fileSlug, makeTemplate, readTemplates, requirementsFor, shareLink, simGraph, templateRequirements, toMermaid, writeTemplates, type ImportedDiagram, type Traffic, type BoardData, type Graph, type EstimateInput, type DocSection, type Template } from '@/core'
+import { CATS, CLOUDS, USECASES, cloudName, parseCloud, allTemplates, checkRequirements, designDoc, estimate as runEstimate, evaluate, exportFileName, exportToastText, fileSlug, makeTemplate, readTemplates, requirementsFor, shareLink, simGraph, templateRequirements, toMermaid, writeTemplates, type ImportedDiagram, type Traffic, type BoardData, type Graph, type EstimateInput, type DocSection, type Template } from '@/core'
 import { downloadBlob, downloadText } from '@/app/files'
 import { boardToSVG, svgToPDF, svgToPNG } from '@/features/board/exportImage'
 import { UseCases, type SaveTemplateInput } from './UseCases'
@@ -504,17 +504,17 @@ export function Playground() {
     if (!b || exporting.current) return
     exporting.current = true
     const name = boards.current.name
-    const file = fileSlug(name) + '.' + format
+    const file = exportFileName(name, format)
     if (format === 'pdf') toast('بنجهّز الـ PDF…')
     try {
       // one SVG drawn from the board as it looks; PNG and PDF are made from it (features/board/exportImage.ts)
       const svg = await boardToSVG(b, name)
       if (format === 'svg') downloadText(file, svg, 'image/svg+xml')
       else downloadBlob(file, format === 'png' ? await svgToPNG(svg) : await svgToPDF(svg, name, buildDoc(b)))
-      toast('اتحفظت الصورة (' + format.toUpperCase() + ').', 'good')
+      toast(exportToastText(file), 'good')
     } catch (err) {
       console.error(err)
-      toast('معرفناش نطلّع الصورة. جرّب تاني.', 'bad')
+      toast('معرفناش نطلّع ' + file + '. جرّب تاني.', 'bad')
     } finally {
       exporting.current = false
     }

@@ -32,7 +32,7 @@ export { depthFromClient, tidyLayout } from './layout.ts';
 export type { LayoutEdge, LayoutNode, TidyOptions } from './layout.ts';
 export { EDGE_SIDES, EDGE_TRAFFIC, EDGE_TRAFFIC_LABEL, isNarrow, setCarries, choicesFor, chooseEdge, edgeInfo, edgeToSave, edgeWithChoice, labelOf, resetEdge } from './edges.ts';
 export type { EdgeChoice, EdgeInfo, EdgeLike, EdgeSide } from './edges.ts';
-export { AUTO_EVERY, BOARDS_KEY, BOARD_NAME, MAX_AUTO, boardKey, clock, fileSlug, memoryStorage, openBoards, uniqueName, versionsKey, whenLabel } from './boards.ts';
+export { AUTO_EVERY, BOARDS_KEY, BOARD_NAME, MAX_AUTO, boardKey, clock, exportFileName, exportToastText, fileSlug, memoryStorage, openBoards, uniqueName, versionsKey, whenLabel } from './boards.ts';
 export type { BoardData, BoardMeta, BoardStorage, Boards, BoardsOptions, Version } from './boards.ts';
 export { DEFAULT_AUTOSCALE, DESIGN_VERSION, MAX_INSTANCES, MAX_RETRIES, cleanConfig, configToSave, defaultCapacity, hasCapacity, hasHitRate, migrateDesign, withConfig, type NodeConfig } from './nodeConfig.ts';
 export { errorsOf, notesOf, problemsOf, validateDesign, type Issue, type IssueCode } from './validate.ts';

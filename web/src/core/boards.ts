@@ -120,6 +120,16 @@ export function fileSlug(name: string, fallback = 'system-design'): string {
   return s || fallback;
 }
 
+/** The file an export writes: the board's slug plus the format ("بورد 2", png → "بورد-2.png"). */
+export function exportFileName(boardName: string, format: string): string {
+  return fileSlug(boardName) + '.' + format;
+}
+
+/** The toast after a download finished, naming the file. */
+export function exportToastText(file: string): string {
+  return 'اتنزّل ' + file;
+}
+
 /* ---------- the store ---------- */
 
 function readJSON<T>(storage: BoardStorage, key: string): T | null {
