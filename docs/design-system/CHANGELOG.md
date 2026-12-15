@@ -6,6 +6,7 @@
 
 | التاريخ | Task | التغيير | بواسطة |
 |---|---|---|---|
+| 2026-12-15 | T-080 | حقل الـ region في Settings بقى `select` (من `regions.ts` + «غير ذلك» بحقل نص) في `.nb-group` ظاهر بدل ما كان input جوه «متقدم»؛ من غير component أو token جديد | Claude + Yasser |
 | 2026-12-15 | T-079 | قايمة الـ validation بقت مستويين: «مشاكل» زي ما كانت، و«ملاحظات» (`.pg-notes`, `.vi.info`) قسم مطوي منفصل داخل `.pg-valid-stack` | Claude + Yasser |
 | 2026-12-15 | T-078 | إنشاء الـ design system كمرجع: tokens وcomponents وpatterns من الكود الحالي (من غير أي تغيير في الشكل) | Claude + Yasser |
 | 2026-12-15 | T-076 | الـ «رتّب البورد» بقى شبكة حسب الـ category والكروت الجديدة مش بتتكوّم (pattern: الـ Board) | (من تاريخ الـ git) |

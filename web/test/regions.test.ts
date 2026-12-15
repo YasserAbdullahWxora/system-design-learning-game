@@ -1,6 +1,6 @@
 /* C20: latency between regions: the table, what a cross-region call adds, and the warning. */
 import { describe, expect, it } from 'vitest';
-import { analyze, crossRegionHops, evaluate, regionRtt, type Graph } from '@/core';
+import { analyze, crossRegionHops, evaluate, OTHER_REGION, regionChoice, regionRtt, type Graph } from '@/core';
 import { randomGraph } from './randomGraph.ts';
 
 const G = (appR?: string, dbR?: string): Graph => ({
@@ -59,5 +59,17 @@ describe('C20 regions', () => {
       expect(Number.isFinite(a.success) && a.success >= 0 && a.success <= 1 + 1e-9).toBe(true);
       expect(Number.isNaN(a.latency) || Number.isNaN(a.p95)).toBe(false);
     }
+  });
+});
+
+describe('T-080 region picker choice', () => {
+  it('a known region selects its list entry; none selects the empty entry', () => {
+    expect(regionChoice('us-east')).toEqual({ select: 'us-east', custom: '' });
+    expect(regionChoice(undefined)).toEqual({ select: '', custom: '' });
+    expect(regionChoice('')).toEqual({ select: '', custom: '' });
+  });
+  it('an old free-text region is kept and shown under «other» (TDR-0003: the saved string is untouched)', () => {
+    expect(regionChoice('mars-north-9')).toEqual({ select: OTHER_REGION, custom: 'mars-north-9' });
+    expect(regionChoice('us-east-1')).toEqual({ select: OTHER_REGION, custom: 'us-east-1' });
   });
 });
