@@ -32,6 +32,7 @@ The task's records are written **once, here** (implement-task leaves status In P
 npm run task -- done T-NNN --docs "TDR-0009, DS"   # Shipped + review date + tracker "Docs touched" (omit --docs if none)
 npm run check:docs
 ```
+- `done` also **moves the task folder** from `docs/engineering/v<N>/` to `docs/engineering/done/` and fixes the tracker's spec link. Check it: `ls docs/engineering/done | grep T-NNN` must hit and `ls docs/engineering/v*/ | grep T-NNN` must not. Stage the move (`git add -A docs/engineering/done docs/engineering/v*`) so the commit has the rename. Later steps (`task -- pr`) find the spec in `done/` by themselves.
 - Fails on "UI files changed but the design system CHANGELOG did not" → update `docs/design-system/` and its `CHANGELOG.md`, rerun.
 - Work out the docs touched yourself (`git diff --name-only`: TDR/PRD files, `docs/design-system/` = `DS`) and pass them in `--docs`. Never ask the user to fill records.
 - Task never went through `implement-task` (status still `To Do`/no row)? Run `plan-new-feature`'s reservation (`npm run task -- new`) first, then continue; the user does not manage statuses.
