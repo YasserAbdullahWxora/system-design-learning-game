@@ -8,7 +8,7 @@
 | Assignee | Yasser Abdullah |
 | Priority | P1 |
 | Type | Fix |
-| PR | - (commit مباشر على main) |
+| PR | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/58 |
 | Summary | 5 خطوط بتطلع من نفس النقطة على App Server متراكبة، والـ labels صغيرة. |
 | Created | 2026-12-15 |
 | Last updated | 2026-12-15 |
