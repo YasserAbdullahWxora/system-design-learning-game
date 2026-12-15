@@ -467,6 +467,9 @@ export class BoardController implements BoardApi {
     if (this.inspectsEdges) {
       this.selEdge = null
       this.pendingLink = { from: a, to: b }
+      // only one type makes sense for this pair: no question to ask, the arrow is added right away
+      const only = this.pendingOptions()
+      if (only.length === 1) { this.confirmLink(only[0]); return true }
       sfx('pick')
       this.emit()
       return true
@@ -935,6 +938,7 @@ export class BoardController implements BoardApi {
     if (e.shiftKey) return
     const t = TOOLS.find((x) => x[4].includes(e.code))
     if (!t || (!full && t[0] !== 'select' && t[0] !== 'hand')) return
+    if (full && t[0] !== this.tool && t[0] !== 'select') this.opts.onToast?.('الأداة اتغيّرت: ' + t[2] + '. دوس Esc ترجع للتحديد.')
     this.setTool(t[0])
   }
   private onKeyPan(e: KeyboardEvent) {

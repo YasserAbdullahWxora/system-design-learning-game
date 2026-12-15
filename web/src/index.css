@@ -35,6 +35,7 @@
 /* no drawn handles: the cursor changing at a side or corner says it can be resized */
 .board.running .node .nrz, .board.multi .node .nrz, .board.t-eraser .node .nrz, .board.linking .node .nrz { display: none; }
 /* a resized card shows the whole name: it wraps onto more lines instead of being cut with … */
+.board.cards .node .nl { unicode-bidi: plaintext; } /* a long English name is cut at its end («Company Bank Acc…»), not its start */
 .board.cards .node.sized .nl { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
 /* the edges layer covers the whole board: only the arrows' hit strokes catch the mouse (.edge-hit sets its own
    pointer-events), so a frame's border and corners under it can still be grabbed */
@@ -417,7 +418,9 @@
 .pg-run .run-mets > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 /* C8: what is wrong with the drawing, above the run button */
-.pg-dock .pg-valid { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); width: min(460px, 92vw); max-height: 36vh; overflow: auto; display: grid; gap: .3rem; padding: .55rem .6rem; background: hsl(var(--card)); color: hsl(var(--card-foreground)); border: 2px solid #000; border-radius: 12px; box-shadow: 0 4px 0 #000; direction: rtl; text-align: start; }
+.pg-dock .pg-valid { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); width: min(460px, 92vw); max-height: 28vh; overflow: auto; display: grid; gap: .3rem; padding: .55rem .6rem; background: hsl(var(--card)); color: hsl(var(--card-foreground)); border: 2px solid #000; border-radius: 12px; box-shadow: 0 4px 0 #000; direction: rtl; text-align: start; }
+.pg-valid .vi-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: start; }
+.pg-valid .vi-head:focus-visible { outline: 2px solid hsl(var(--accent)); outline-offset: 2px; }
 .pg-valid h4 { margin: 0; font-size: .8rem; font-weight: 900; }
 .pg-valid .vi { display: grid; gap: .1rem; padding: .3rem .5rem; border: 1.5px solid hsl(var(--foreground) / .25); border-inline-start: 5px solid hsl(var(--destructive)); border-radius: 8px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .pg-valid .vi.warn { border-inline-start-color: hsl(var(--accent)); }
