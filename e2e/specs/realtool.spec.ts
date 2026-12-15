@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, seedReturningLearner, test } from '../support/fixtures';
 import { PlaygroundPage } from '../pages/playground';
 import { target } from '../support/targets';
+import { openSettings } from '../support/settings';
 
 /* The Playground as a real tool (docs/plan-react-migration.md, R1–R9). New in React only: legacy is frozen. */
 test.describe('Real tool: frames', () => {
@@ -366,6 +367,7 @@ test.describe('Real tool: «رسم بس» and frames that say who is inside (R4)
 
     // select the Queue: its bar offers «رسم بس»
     await pg.node('queue').locator('.nl').click();
+    await openSettings(page);
     const toggle = page.getByTestId('node-visual-toggle');
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
     await toggle.click();

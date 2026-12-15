@@ -396,7 +396,7 @@
 .board:not(.mini) .node.sel .port { opacity: 0; }
 .board:not(.mini):not(.running) .node:hover .port, .board.linking .node .port { opacity: 1; }
 /* the bar above a selected card: small and quiet */
-.nbar { gap: .15rem; padding: .15rem; border: 1.5px solid hsl(var(--foreground) / .85); border-radius: 8px; box-shadow: 0 2px 6px hsl(var(--foreground) / .15); transform: translate(calc(-50% + var(--nb-shift, 0px)), calc(-100% - 10px)); flex-wrap: wrap; align-items: center; max-width: min(36rem, calc(100% - 16px)); width: max-content; }
+.nbar { gap: .15rem; padding: .15rem; border: 1.5px solid hsl(var(--foreground) / .85); border-radius: 8px; box-shadow: 0 2px 6px hsl(var(--foreground) / .15); transform: translate(calc(-50% + var(--nb-shift, 0px)), var(--nb-y, calc(-100% - 10px))); flex-wrap: wrap; align-items: center; max-width: min(36rem, calc(100% - 16px)); width: max-content; }
 .nbar button { padding: .15rem .4rem; font-size: .72rem; }
 .nbar .nb-sep { width: 1px; align-self: stretch; margin: .15rem .1rem; background: hsl(var(--foreground) / .15); }
 .nbar .nb-del { color: hsl(var(--destructive)); padding: .15rem .3rem; }
@@ -405,8 +405,6 @@
 .nbar .nb-info.on { background: hsl(var(--primary) / .12); color: hsl(var(--primary)); }
 
 /* C3: a component's numbers (copies, capacity, hit rate) in the bar over it */
-.nbar .nb-cfg { display: contents; } /* its fields sit in the bar's own row; the «more» block wraps under them */
-.nbar .nb-more { order: 9; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; max-width: 30rem; padding-top: .2rem; border-top: 1px dashed hsl(var(--foreground) / .3); }
 .nbar .nb-f { display: inline-flex; align-items: center; gap: .25rem; font-size: .68rem; font-weight: 800; color: hsl(var(--muted-foreground)); white-space: nowrap; cursor: text; }
 .nbar .nb-num { width: 3.1em; padding: .1rem .25rem; border: 1.5px solid #000; border-radius: 6px; background: hsl(var(--background)); color: hsl(var(--foreground)); font: inherit; font-size: .76rem; font-weight: 800; text-align: center; direction: ltr; }
 .nbar .nb-auto { padding: .1rem .45rem; border: 1.5px solid #000; border-radius: 6px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-size: .7rem; font-weight: 800; cursor: pointer; }
@@ -453,7 +451,6 @@
 
 /* D12: a note attached to a component. It sits under its card, so it moves with it; it is drawn on the board and in the export. */
 .anno { position: absolute; z-index: 2; box-sizing: border-box; padding: .3rem .5rem; border: 2px solid #000; border-radius: 4px; background: #fde68a; color: #0d0d0d; font-size: .76rem; font-weight: 700; line-height: 1.35; pointer-events: none; box-shadow: 0 2px 0 #000; white-space: pre-wrap; overflow-wrap: anywhere; }
-.nbar .nb-note { width: 170px; }
 
 /* ---------- Use cases gallery and «احفظ كـ template» (B5, B7) ---------- */
 .tpl-filters { display: flex; flex-direction: column; gap: .4rem; margin-bottom: .5rem; }
@@ -584,3 +581,28 @@
   .pg-rail .rb { min-height: 52px; min-width: 52px; }
   .pg-lib button, .pg-lib select { min-height: 44px; }
 }
+
+/* card bar, step 2: the iOS-style settings list under «Settings» (basic / by type / advanced-folded) */
+.nbar.open { overflow-y: auto; align-items: center; width: 22rem; max-width: min(22rem, calc(100% - 16px)); }
+.nbar.open .nb-name { flex: 1; width: auto; min-width: 0; }
+.nbar .nb-settings { background: hsl(var(--accent)); color: #0d0d0d; border: 1.5px solid #000; }
+.nbar .nb-settings.on { background: hsl(var(--foreground)); color: hsl(var(--background)); }
+.nbar .nb-sheet { order: 9; flex: 0 0 100%; display: grid; gap: .4rem; min-width: 0; margin-top: .15rem; padding-top: .35rem; border-top: 1.5px solid hsl(var(--foreground) / .2); }
+.nbar .nb-group { display: grid; padding: 0 .3rem; border: 1.5px solid hsl(var(--foreground) / .18); border-radius: 9px; background: hsl(var(--background)); }
+.nbar .nb-group > * + * { border-top: 1px solid hsl(var(--foreground) / .12); }
+.nbar .nb-row, .nbar .nb-group .nb-f { display: flex; align-items: center; justify-content: space-between; gap: .6rem; min-height: 2rem; padding: .15rem 0; font-size: .78rem; font-weight: 800; color: hsl(var(--foreground)); }
+.nbar .nb-group .nb-f > span { color: hsl(var(--foreground)); }
+.nbar .nb-group .nb-num { width: 4.2em; }
+.nbar .nb-group .nb-num.wide { width: 6.2em; }
+.nbar .nb-cap { padding: .3rem 0 .1rem; font-size: .62rem; letter-spacing: .06em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+.nbar .nb-note { width: 100%; margin: .25rem 0; padding: .3rem .45rem; border: 1.5px solid hsl(var(--foreground) / .3); border-radius: 7px; background: hsl(var(--card)); color: inherit; font: inherit; font-size: .76rem; font-weight: 700; }
+.nbar .nb-note:focus { outline: 2px solid hsl(var(--accent)); outline-offset: 1px; }
+.nbar .nb-fold { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 2rem; padding: .15rem 0; border-radius: 0; font-size: .78rem; color: hsl(var(--foreground)); }
+.nbar .nb-fold:hover, .nbar .nb-fold.on { background: none; color: hsl(var(--foreground)); }
+.nbar .nb-fold em { margin-inline-start: .4rem; padding: 0 .4rem; border-radius: 999px; background: hsl(var(--foreground)); color: hsl(var(--background)); font: 800 .62rem/1.4 var(--font-mono); font-style: normal; }
+.nbar .nb-switch { position: relative; flex: none; width: 2.3rem; height: 1.3rem; padding: 0; border: 1.5px solid #000; border-radius: 999px; background: hsl(var(--muted)); }
+.nbar .nb-switch i { position: absolute; top: 1px; left: 1px; width: calc(1.3rem - 5px); height: calc(1.3rem - 5px); border-radius: 50%; background: #000; transition: left .12s; }
+.nbar .nb-switch.on { background: hsl(var(--accent)); }
+.nbar .nb-switch.on i { left: calc(100% - 1.3rem + 2px); }
+.nbar .nb-switch:hover { background: hsl(var(--muted)); }
+.nbar .nb-switch.on:hover { background: hsl(var(--accent)); }

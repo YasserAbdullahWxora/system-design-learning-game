@@ -1,6 +1,7 @@
 import { test, expect } from '../support/fixtures';
 import { target } from '../support/targets';
 import { readFile } from 'node:fs/promises';
+import { openSettings } from '../support/settings';
 
 // D13 / D9 / D12: the view controls (mode, layers, minimap) and notes on components exist in the React app only.
 test.skip(target.name !== 'react', 'React app only');
@@ -57,6 +58,7 @@ test.describe('Playground: layers (D9)', () => {
     await pg.connect(pg.node('client'), pg.node('app'));
     await pg.connect(pg.node('app'), pg.node('db'));
     await pg.node('db').click();
+    await openSettings(page);
     await page.getByTestId('node-visual-toggle').click();
     await expect(pg.nodes).toHaveCount(3);
     await expect(pg.edges).toHaveCount(2);
@@ -104,6 +106,7 @@ test.describe('Playground: layers (D9)', () => {
 test.describe('Playground: notes on components (D12)', () => {
   const addNote = async (pg: import('../pages/playground').PlaygroundPage, page: import('@playwright/test').Page, type: string, text: string) => {
     await pg.node(type).click();
+    await openSettings(page);
     await page.getByTestId('node-note').fill(text);
     await page.getByTestId('node-note').press('Enter');
   };
@@ -122,8 +125,9 @@ test.describe('Playground: notes on components (D12)', () => {
     await page.mouse.up();
     const c1 = (await card.boundingBox())!, a1 = (await anno.boundingBox())!;
     expect(c1.x - c0.x).toBeGreaterThan(80);
-    expect(a1.x - a0.x).toBeCloseTo(c1.x - c0.x, 0);
-    expect(a1.y - a0.y).toBeCloseTo(c1.y - c0.y, 0);
+    // the card starts moving a couple of pixels after the pointer does (drag threshold), so allow that much
+    expect(Math.abs(a1.x - a0.x - (c1.x - c0.x))).toBeLessThan(3);
+    expect(Math.abs(a1.y - a0.y - (c1.y - c0.y))).toBeLessThan(3);
     await page.reload();
     await expect(page.getByTestId('node-anno')).toHaveText('بيشتغل على 3 سيرفرات');
   });
@@ -132,6 +136,7 @@ test.describe('Playground: notes on components (D12)', () => {
     await pg.addComponent('app');
     await addNote(pg, page, 'app', 'قديمة');
     await pg.node('app').click();
+    await openSettings(page);
     await page.getByTestId('node-note').fill('');
     await page.getByTestId('node-note').press('Enter');
     await expect(page.getByTestId('node-anno')).toHaveCount(0);

@@ -577,57 +577,43 @@ function infoAt(board: HTMLElement | null, n: BoardNode): TipAt | null {
   return el ? { type: n.type, label: n.label, rect: el.getBoundingClientRect(), side: 'below', id: n.id } : null
 }
 
+const BAR_TOP_CLEAR = 118
+const BAR_BOTTOM_CLEAR = 100
+
 function NodeBar({ ctrl, n, info, onInfo }: { ctrl: BoardController; n: BoardNode; info: boolean; onInfo: () => void }) {
-  const on = !!n.visualOnly
-  const left = (n.x + ctrl.sizeOf(n).w / 2) * ctrl.z + ctrl.pan.x
-  const top = n.y * ctrl.z + ctrl.pan.y
+  // step 1 (always): the name, Duplicate, Delete and «Settings». Step 2: the settings list opens under them.
+  const [open, setOpen] = useState(false)
   // every component can be named for what it is in this design («Wallet API», «Bank API»); only the user is fixed
   const renamable = n.type !== 'client'
-  // the bar is as wide as its contents: after every render slide it back inside the board if it sticks out
+  const sz = ctrl.sizeOf(n)
+  const left = (n.x + sz.w / 2) * ctrl.z + ctrl.pan.x
+  const top = n.y * ctrl.z + ctrl.pan.y
+  // the bar is as wide as its contents: after every render slide it back inside the board, and drop it under the card if there is no room above
   const bar = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = bar.current, host = el?.parentElement
     if (!el || !host) return
     el.style.setProperty('--nb-shift', '0px')
-    const r = el.getBoundingClientRect(), h = host.getBoundingClientRect()
+    el.style.removeProperty('--nb-y')
+    el.style.maxHeight = 'none'
+    // above the card if the bar fits there, else under it; if neither fits it takes the roomier side and scrolls
+    // keep clear of the bars the board carries on top (file / view controls) and of the dock under it
+    const nat = el.offsetHeight, above = top - 10 - BAR_TOP_CLEAR, below = host.clientHeight - (top + sz.h * ctrl.z) - 10 - BAR_BOTTOM_CLEAR
+    const under = nat > above && above < 260 && below > above
+    if (under) el.style.setProperty('--nb-y', sz.h * ctrl.z + 10 + 'px')
+    el.style.maxHeight = Math.max(120, under ? below : above) + 'px'
+    const h = host.getBoundingClientRect(), r = el.getBoundingClientRect()
     let d = 0
     if (r.right > h.right - 8) d = h.right - 8 - r.right
     if (r.left + d < h.left + 8) d = h.left + 8 - r.left
     el.style.setProperty('--nb-shift', d + 'px')
   })
   return (
-    <div ref={bar} className="nbar" role="toolbar" aria-label="الـ component" data-testid="node-bar" style={{ left, top }}>
+    <div ref={bar} className={cx('nbar', open && 'open')} role="toolbar" aria-label="الـ component" data-testid="node-bar" style={{ left, top }}>
       {renamable && <NodeName ctrl={ctrl} n={n} />}
-      {n.type !== 'client' && !n.visualOnly && <NodeConfig ctrl={ctrl} n={n} />}
-      <button
-        className={cx('nb-vo', on && 'on')}
-        aria-pressed={on}
-        data-testid="node-visual-toggle"
-        title={on ? 'رجّعه يتحسب في الـ simulation' : 'رسم بس: يفضل مرسوم على البورد، بس مش بيدخل في الـ simulation (لا حمل ولا تكلفة ولا SPOF)'}
-        onClick={() => ctrl.setVisualOnly(n.id, !on)}
-      >
-        <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="3" y="5" width="18" height="14" rx="2" strokeDasharray="4 3" />
-        </svg>
-        رسم بس
+      <button className="nb-dup" data-testid="node-dup" aria-label="Duplicate" title="نسخة تانية من الـ component ده (Ctrl+D)" onClick={() => ctrl.act('dup')}>
+        <Icon name="copy" size={14} />
       </button>
-      <NodeNote ctrl={ctrl} n={n} />
-      {on && (
-        <select
-          className="nb-conv"
-          data-testid="node-convert"
-          aria-label="حوّله لـ component"
-          title="حوّل الشكل ده لـ component حقيقي يدخل في الـ simulation"
-          value=""
-          onChange={(e) => e.target.value && ctrl.convertTo(n.id, e.target.value)}
-        >
-          <option value="">حوّله لـ…</option>
-          {Object.entries(registry.comp).filter(([k]) => k !== 'client').map(([k, d]) => (
-            <option key={k} value={k}>{d.label}</option>
-          ))}
-        </select>
-      )}
-      <span className="nb-sep" aria-hidden="true" />
       <button
         className={cx('nb-info', info && 'on')}
         data-testid="node-info"
@@ -644,63 +630,109 @@ function NodeBar({ ctrl, n, info, onInfo }: { ctrl: BoardController; n: BoardNod
       <button className="nb-del" data-testid="node-delete" aria-label="احذف" title="احذف (Del)" onClick={() => ctrl.deleteSelected()}>
         <Icon name="trash" size={14} />
       </button>
+      <span className="nb-sep" aria-hidden="true" />
+      <button className={cx('nb-settings', open && 'on')} data-testid="node-settings" aria-expanded={open} title="إعدادات الـ component: السعة، النسخ، رسم بس، ملاحظة…" onClick={() => setOpen(!open)}>
+        ⚙ Settings
+      </button>
+      {open && <NodeSheet ctrl={ctrl} n={n} />}
     </div>
   )
 }
 
 /**
- * C3: the numbers of one component: how many copies run, what one copy handles, and (CDN / Cache) how much it answers
- * itself. A field left empty (or set back to the default) is not saved. Enter / leaving the field saves.
+ * The settings list of one component, iOS-style: rows of «name … value», grouped.
+ *   basic     : نسخ، capacity، رسم بس، ملاحظة
+ *   by type   : hit % and the write mode (CDN / Cache)
+ *   advanced  : Autoscaling، retries، timeout، rate limit، circuit breaker، region (folded; the count says how many are set)
  */
-function NodeConfig({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
+function NodeSheet({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
+  const on = !!n.visualOnly
+  const base = registry.comp[n.type]?.base || n.type
+  const configurable = n.type !== 'client' && !on
   const def = defaultCapacity(n.type, registry.comp)
   const auto = n.autoscale ? autoOf(n) : null
-  const [more, setMore] = useState(!!(n.cacheMode || n.autoscale || n.retries || n.timeoutMs || n.rateLimit || n.breaker))
-  const scalable = hasCapacity(n.type, registry.comp) && !['cdn', 'storage'].includes(registry.comp[n.type]?.base || n.type) && !!n.type
+  const scalable = hasCapacity(n.type, registry.comp) && !['cdn', 'storage'].includes(base) && !!n.type
+  const advSet = [n.autoscale, n.retries, n.timeoutMs, n.rateLimit, n.breaker, n.region].filter(Boolean).length
+  const [more, setMore] = useState(advSet > 0 || !!n.cacheMode)
+  const typeRows = configurable && (hasHitRate(n.type, registry.comp) || base === 'cache')
   return (
-    <div className="nb-cfg" data-testid="node-config">
-      {!auto && (
-        <CfgField
-          key={"i" + instancesOf(n)}
-          label="نسخ"
-          title="كام نسخة من الـ component ده شغالة جنب بعض. الـ capacity والتكلفة بيتضربوا فيها، ولو واحدة وقعت الباقي بيكمّل"
-          testid="cfg-instances"
-          value={instancesOf(n)}
-          min={1}
-          max={MAX_INSTANCES}
-          onSave={(v) => ctrl.setNodeConfig(n.id, { instances: v })}
-        />
-      )}
-      {hasCapacity(n.type, registry.comp) && (
-        <CfgField
-          key={"c" + (n.capacity ?? def)}
-          label="capacity"
-          title={'اللي نسخة واحدة بتستحمله في الثانية (الأصلي ' + def + ')'}
-          testid="cfg-capacity"
-          value={n.capacity ?? def}
-          min={1}
-          max={1e9}
-          wide
-          onSave={(v) => ctrl.setNodeConfig(n.id, { capacity: v === def ? null : v })}
-        />
-      )}
-      {hasHitRate(n.type, registry.comp) && (
-        <CfgField
-          key={"h" + n.hitRate}
-          label="hit %"
-          title="نسبة الطلبات اللي بيرد عليها بنفسه من غير ما يسأل اللي وراه"
-          testid="cfg-hit"
-          value={n.hitRate != null ? Math.round(n.hitRate * 100) : Math.round((n.type === 'cdn' || registry.comp[n.type]?.base === 'cdn' ? HIT.cdn : HIT.cache) * 100)}
-          min={0}
-          max={100}
-          onSave={(v) => ctrl.setNodeConfig(n.id, { hitRate: v / 100 })}
-        />
-      )}
-      <button type="button" className={'nb-auto' + (more ? ' on' : '')} data-testid="cfg-more" aria-expanded={more} title="إعدادات أكتر: Autoscaling، retries، timeout، Rate Limiter، Circuit Breaker" onClick={() => setMore(!more)}>⚙</button>
-      {more && (
-        <div className="nb-more" data-testid="node-config-more">
-          {(registry.comp[n.type]?.base || n.type) === 'cache' && (
-            <label className="nb-f" title="Cache-aside: التطبيق بيكتب في الـ DB والكاش بيتملي من القراءة. Write-through: كل كتابة بتعدّي على الكاش وبعدها الـ DB. Write-behind: الكاش بيرد على الكتابة ويكتب في الـ DB بعدين على دفعات (أسرع، بس لو وقع الكتابات بتضيع)">
+    <div className="nb-sheet" data-testid="node-sheet">
+      <div className="nb-group">
+        {configurable && !auto && (
+          <CfgField
+            key={'i' + instancesOf(n)}
+            label="نسخ"
+            title="كام نسخة من الـ component ده شغالة جنب بعض. الـ capacity والتكلفة بيتضربوا فيها، ولو واحدة وقعت الباقي بيكمّل"
+            testid="cfg-instances"
+            value={instancesOf(n)}
+            min={1}
+            max={MAX_INSTANCES}
+            onSave={(v) => ctrl.setNodeConfig(n.id, { instances: v })}
+          />
+        )}
+        {configurable && hasCapacity(n.type, registry.comp) && (
+          <CfgField
+            key={'c' + (n.capacity ?? def)}
+            label="capacity"
+            title={'اللي نسخة واحدة بتستحمله في الثانية (الأصلي ' + def + ')'}
+            testid="cfg-capacity"
+            value={n.capacity ?? def}
+            min={1}
+            max={1e9}
+            wide
+            onSave={(v) => ctrl.setNodeConfig(n.id, { capacity: v === def ? null : v })}
+          />
+        )}
+        <div className="nb-f nb-row">
+          <span>رسم بس</span>
+          <button
+            className={cx('nb-vo', 'nb-switch', on && 'on')}
+            aria-pressed={on}
+            data-testid="node-visual-toggle"
+            title={on ? 'رجّعه يتحسب في الـ simulation' : 'رسم بس: يفضل مرسوم على البورد، بس مش بيدخل في الـ simulation (لا حمل ولا تكلفة ولا SPOF)'}
+            onClick={() => ctrl.setVisualOnly(n.id, !on)}
+          >
+            <i aria-hidden="true" />
+          </button>
+        </div>
+        {on && (
+          <label className="nb-f nb-row">
+            <span>حوّله لـ</span>
+            <select
+              className="nb-conv"
+              data-testid="node-convert"
+              aria-label="حوّله لـ component"
+              title="حوّل الشكل ده لـ component حقيقي يدخل في الـ simulation"
+              value=""
+              onChange={(e) => e.target.value && ctrl.convertTo(n.id, e.target.value)}
+            >
+              <option value="">اختار…</option>
+              {Object.entries(registry.comp).filter(([k]) => k !== 'client').map(([k, d]) => (
+                <option key={k} value={k}>{d.label}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        <NodeNote ctrl={ctrl} n={n} />
+      </div>
+
+      {typeRows && (
+        <div className="nb-group">
+          <div className="nb-cap latin">{base}</div>
+          {hasHitRate(n.type, registry.comp) && (
+            <CfgField
+              key={'h' + n.hitRate}
+              label="hit %"
+              title="نسبة الطلبات اللي بيرد عليها بنفسه من غير ما يسأل اللي وراه"
+              testid="cfg-hit"
+              value={n.hitRate != null ? Math.round(n.hitRate * 100) : Math.round((base === 'cdn' ? HIT.cdn : HIT.cache) * 100)}
+              min={0}
+              max={100}
+              onSave={(v) => ctrl.setNodeConfig(n.id, { hitRate: v / 100 })}
+            />
+          )}
+          {base === 'cache' && (
+            <label className="nb-f nb-row" title="Cache-aside: التطبيق بيكتب في الـ DB والكاش بيتملي من القراءة. Write-through: كل كتابة بتعدّي على الكاش وبعدها الـ DB. Write-behind: الكاش بيرد على الكتابة ويكتب في الـ DB بعدين على دفعات (أسرع، بس لو وقع الكتابات بتضيع)">
               <span className="latin">write</span>
               <select className="nb-num wide" data-testid="cfg-cachemode" value={n.cacheMode ?? 'aside'} onPointerDown={(e) => e.stopPropagation()} onChange={(e) => ctrl.setNodeConfig(n.id, { cacheMode: e.target.value === 'aside' ? null : (e.target.value as CacheMode) })}>
                 <option value="aside">cache-aside</option>
@@ -709,55 +741,66 @@ function NodeConfig({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
               </select>
             </label>
           )}
-      {scalable && (
-        <button
-          type="button"
-          className={'nb-auto' + (auto ? ' on' : '')}
-          data-testid="cfg-autoscale"
-          aria-pressed={!!auto}
-          title="Autoscaling: النسخ بتزيد وتقل مع الحمل بين min و max، والنسخة الجديدة بتستنى الـ warmup قبل ما تشتغل"
-          onClick={() => ctrl.setNodeConfig(n.id, auto ? { autoscale: null } : { autoscale: { ...DEFAULT_AUTOSCALE, min: instancesOf(n), max: Math.max(DEFAULT_AUTOSCALE.max, instancesOf(n)) } })}
-        >
-          Auto
-        </button>
+        </div>
       )}
-      {auto && (
-        <>
-          <CfgField key={"amin" + auto.min} label="min" title="أقل عدد نسخ بيقعد شغال" testid="cfg-as-min" value={auto.min} min={1} max={MAX_INSTANCES} onSave={(v) => ctrl.setNodeConfig(n.id, { autoscale: { ...auto, min: v, max: Math.max(v, auto.max) } })} />
-          <CfgField key={"amax" + auto.max} label="max" title="أكتر عدد نسخ مسموح (سقف التكلفة)" testid="cfg-as-max" value={auto.max} min={1} max={MAX_INSTANCES} onSave={(v) => ctrl.setNodeConfig(n.id, { autoscale: { ...auto, max: v, min: Math.min(v, auto.min) } })} />
-          <CfgField key={"atg" + auto.target} label="target %" title="نسبة الاستخدام اللي بيحاول يثبّت عندها" testid="cfg-as-target" value={Math.round(auto.target * 100)} min={20} max={95} onSave={(v) => ctrl.setNodeConfig(n.id, { autoscale: { ...auto, target: v / 100 } })} />
-          <CfgField key={"awm" + auto.warmup} label="warmup s" title="الثواني من طلب النسخة لحد ما تبدأ تخدم" testid="cfg-as-warmup" value={auto.warmup} min={0} max={3600} onSave={(v) => ctrl.setNodeConfig(n.id, { autoscale: { ...auto, warmup: v } })} />
-        </>
-      )}
-      <CfgField key={"rt" + (n.retries ?? 0)} label="retries" title="لو الـ call اللي بيعمله فشل، يعيده لحد كام مرة (0 = من غير). الـ retries الكتير بتعمل retry storm على اللي وراه" testid="cfg-retries" value={n.retries ?? 0} min={0} max={MAX_RETRIES} onSave={(v) => ctrl.setNodeConfig(n.id, { retries: v || null })} />
-      <CfgField key={"to" + (n.timeoutMs ?? 0)} label="timeout ms" title="يسيب الـ call لو خد أكتر من كده، ويعتبره فشل (0 = يستنى للأبد)" testid="cfg-timeout" value={n.timeoutMs ?? 0} min={0} max={600000} wide onSave={(v) => ctrl.setNodeConfig(n.id, { timeoutMs: v || null })} />
-      <CfgField key={"rl" + (n.rateLimit ?? 0)} label="limit/s" title="Rate Limiter: بيعدّي الرقم ده بس في الثانية ويرفض الباقي (429) علشان يحمي اللي وراه (0 = من غير)" testid="cfg-ratelimit" value={n.rateLimit ?? 0} min={0} max={1e9} wide onSave={(v) => ctrl.setNodeConfig(n.id, { rateLimit: v || null })} />
-      <button
-        type="button"
-        className={'nb-auto' + (n.breaker ? ' on' : '')}
-        data-testid="cfg-breaker"
-        aria-pressed={!!n.breaker}
-        title="Circuit Breaker: لو اللي بيندهله فشل أكتر من النص، يبطّل يندهله (يجرّب شوية بس) علشان يلحق يرجع"
-        onClick={() => ctrl.setNodeConfig(n.id, { breaker: n.breaker ? null : true })}
-      >
-        CB
-      </button>
-          <label className="nb-f" title="الـ region اللي الـ component شغال فيه: الندا على region تاني بيزود الـ latency (us-east ← أوروبا 80ms ← آسيا 180ms)، وتجربة الفشل تقدر توقّع region كامل">
-            <span className="latin">region</span>
-            <input
-              key={'rg' + (n.region ?? '')}
-              className="nb-num wide"
-              data-testid="cfg-region"
-              list="cfg-regions"
-              maxLength={24}
-              placeholder="—"
-              defaultValue={n.region ?? ''}
-              onPointerDown={(e) => e.stopPropagation()}
-              onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur() }}
-              onBlur={(e) => { const v = e.currentTarget.value.trim(); if (v !== (n.region ?? '')) ctrl.setNodeConfig(n.id, { region: v || null }) }}
-            />
-            <datalist id="cfg-regions">{REGIONS.map((r) => <option key={r.id} value={r.id} label={r.label} />)}</datalist>
-          </label>
+
+      {configurable && (
+        <div className="nb-group">
+          <button type="button" className={'nb-fold' + (more ? ' on' : '')} data-testid="cfg-more" aria-expanded={more} title="إعدادات أكتر: Autoscaling، retries، timeout، Rate Limiter، Circuit Breaker، region" onClick={() => setMore(!more)}>
+            <span>متقدم{advSet > 0 && <em>{advSet}</em>}</span>
+            <span aria-hidden="true">{more ? '▴' : '▾'}</span>
+          </button>
+          {more && (
+            <div data-testid="node-config-more">
+              {scalable && (
+                <div className="nb-f nb-row" title="Autoscaling: النسخ بتزيد وتقل مع الحمل بين min و max، والنسخة الجديدة بتستنى الـ warmup قبل ما تشتغل">
+                  <span>Autoscaling</span>
+                  <button
+                    type="button"
+                    className={cx('nb-switch', !!auto && 'on')}
+                    data-testid="cfg-autoscale"
+                    aria-pressed={!!auto}
+                    onClick={() => ctrl.setNodeConfig(n.id, auto ? { autoscale: null } : { autoscale: { ...DEFAULT_AUTOSCALE, min: instancesOf(n), max: Math.max(DEFAULT_AUTOSCALE.max, instancesOf(n)) } })}
+                  >
+                    <i aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+              {auto && (
+                <>
+                  <CfgField key={'amin' + auto.min} label="min" title="أقل عدد نسخ بيقعد شغال" testid="cfg-as-min" value={auto.min} min={1} max={MAX_INSTANCES} onSave={(v) => ctrl.setNodeConfig(n.id, { autoscale: { ...auto, min: v, max: Math.max(v, auto.max) } })} />
+                  <CfgField key={'amax' + auto.max} label="max" title="أكتر عدد نسخ مسموح (سقف التكلفة)" testid="cfg-as-max" value={auto.max} min={1} max={MAX_INSTANCES} onSave={(v) => ctrl.setNodeConfig(n.id, { autoscale: { ...auto, max: v, min: Math.min(v, auto.min) } })} />
+                  <CfgField key={'atg' + auto.target} label="target %" title="نسبة الاستخدام اللي بيحاول يثبّت عندها" testid="cfg-as-target" value={Math.round(auto.target * 100)} min={20} max={95} onSave={(v) => ctrl.setNodeConfig(n.id, { autoscale: { ...auto, target: v / 100 } })} />
+                  <CfgField key={'awm' + auto.warmup} label="warmup s" title="الثواني من طلب النسخة لحد ما تبدأ تخدم" testid="cfg-as-warmup" value={auto.warmup} min={0} max={3600} onSave={(v) => ctrl.setNodeConfig(n.id, { autoscale: { ...auto, warmup: v } })} />
+                </>
+              )}
+              <CfgField key={'rt' + (n.retries ?? 0)} label="retries" title="لو الـ call اللي بيعمله فشل، يعيده لحد كام مرة (0 = من غير). الـ retries الكتير بتعمل retry storm على اللي وراه" testid="cfg-retries" value={n.retries ?? 0} min={0} max={MAX_RETRIES} onSave={(v) => ctrl.setNodeConfig(n.id, { retries: v || null })} />
+              <CfgField key={'to' + (n.timeoutMs ?? 0)} label="timeout ms" title="يسيب الـ call لو خد أكتر من كده، ويعتبره فشل (0 = يستنى للأبد)" testid="cfg-timeout" value={n.timeoutMs ?? 0} min={0} max={600000} wide onSave={(v) => ctrl.setNodeConfig(n.id, { timeoutMs: v || null })} />
+              <CfgField key={'rl' + (n.rateLimit ?? 0)} label="limit/s" title="Rate Limiter: بيعدّي الرقم ده بس في الثانية ويرفض الباقي (429) علشان يحمي اللي وراه (0 = من غير)" testid="cfg-ratelimit" value={n.rateLimit ?? 0} min={0} max={1e9} wide onSave={(v) => ctrl.setNodeConfig(n.id, { rateLimit: v || null })} />
+              <div className="nb-f nb-row" title="Circuit Breaker: لو اللي بيندهله فشل أكتر من النص، يبطّل يندهله (يجرّب شوية بس) علشان يلحق يرجع">
+                <span>Circuit breaker</span>
+                <button type="button" className={cx('nb-switch', !!n.breaker && 'on')} data-testid="cfg-breaker" aria-pressed={!!n.breaker} onClick={() => ctrl.setNodeConfig(n.id, { breaker: n.breaker ? null : true })}>
+                  <i aria-hidden="true" />
+                </button>
+              </div>
+              <label className="nb-f nb-row" title="الـ region اللي الـ component شغال فيه: الندا على region تاني بيزود الـ latency (us-east ← أوروبا 80ms ← آسيا 180ms)، وتجربة الفشل تقدر توقّع region كامل">
+                <span className="latin">region</span>
+                <input
+                  key={'rg' + (n.region ?? '')}
+                  className="nb-num wide"
+                  data-testid="cfg-region"
+                  list="cfg-regions"
+                  maxLength={24}
+                  placeholder="—"
+                  defaultValue={n.region ?? ''}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur() }}
+                  onBlur={(e) => { const v = e.currentTarget.value.trim(); if (v !== (n.region ?? '')) ctrl.setNodeConfig(n.id, { region: v || null }) }}
+                />
+                <datalist id="cfg-regions">{REGIONS.map((r) => <option key={r.id} value={r.id} label={r.label} />)}</datalist>
+              </label>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -812,7 +855,7 @@ function NodeNote({ ctrl, n }: { ctrl: BoardController; n: BoardNode }) {
   }
   return (
     <input
-      className="nb-name nb-note"
+      className="nb-note"
       data-testid="node-note"
       aria-label="ملاحظة على الـ component"
       dir="auto"
