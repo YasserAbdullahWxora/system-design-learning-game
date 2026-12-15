@@ -1,0 +1,100 @@
+---
+name: plan-new-feature
+description: Plans a new feature for the System Design game the spec-driven way, before any code: checks the competitor knowledge base (docs/competitors) and, when it has no answer, researches online with the browser; then writes a spec (the problem, why it matters, how, acceptance list, in/out of scope, which competitors have it) in docs/specs. Use as soon as the user says, in any words or language, that they want to build, add or plan a new feature, task or improvement ("عايزين نعمل فيتشر", "plan this", "اعمل spec", "نخطط الفيتشر دي", "هل حد عنده الفيتشر دي"), or when a task is large enough that its scope is unclear. The user does not have to invoke it by name. It writes docs only, never source code.
+---
+
+# Plan a new feature (spec-driven)
+
+Goal: before building, know **what problem we solve, who has already solved it and how, what exactly we will
+build, and how we will know it is done**. The output is one spec file the whole team can read and one updated
+knowledge base. Report in the user's language (Egyptian Arabic with English tech terms is the project's style).
+
+Do **not** edit source code in this skill. Files written: the spec (`docs/specs/`) and competitor notes (`docs/competitors/`).
+
+## 1. Understand the ask
+
+Restate the feature in one sentence and name the persona it serves (interviewee, instructor, learner, later: AI-builder user).
+Ask the user **one question at a time, only** about things that change the plan and that the code and docs cannot answer.
+Everything else, take a sensible default and write it in the spec's "Assumptions".
+
+## 2. Look inside first (cheap)
+
+- `docs/competitors/README.md` (the index and the feature matrix) and the folder of each competitor: **does anyone already have this feature, and how?**
+  If the answer is there and fresh (the "Last verified" date is under 90 days old), **do not search online again**; cite it.
+- `docs/plan-*.md`, `docs/specs/`, `docs/uat-*.md`, `docs/deploy-readiness.md`: is it already planned, decided, or a known gap?
+- The code: grep for the feature's words and its neighbours (`web/src/core`, `web/src/features`); say what already exists and which files this would touch.
+- Saved-state contract: boards live in localStorage (`sd2:playground`, `core/boards.ts`, `migrateDesign` in `core/nodeConfig.ts`); any new field must open old boards unchanged.
+
+## 3. Research online (when the knowledge base has no fresh answer)
+
+Use **Claude in Chrome** (`mcp__claude-in-chrome__*`; read the `anthropic-skills:chrome-browser` skill, load its tools with one ToolSearch call;
+`browser_batch` for several steps). If it is not connected, say so and ask before using the built-in browser or WebSearch.
+
+- Look at the **four closest competitors first** (the folders in `docs/competitors/`: PaperDraw, Breakscale, systemInPain, System Design Sandbox), then add others
+  that are really relevant (SysSimulator, Eraser, Cloudcraft, Brainboard, Excalidraw-based tools; for IaC and AI-builder features: Brainboard, AWS Infrastructure Composer, Pulumi, Terraform, Cloudcraft).
+- Read their docs, README, changelog, pricing and the app itself. **Use the product** when the feature is about interaction (no sign-in, no account creation, no terms accepted, no credentials; if blocked, say so).
+- `get_page_text` is the cheap way to read an article; `javascript_tool` on a page returns only about 1,400 characters per call (read in slices); `read_page` shortens text to ~100 chars per node.
+- Record: **what exactly they do, what the user experience is (steps, clicks), limits/pricing, the source URL and today's date.** Summarize in your own words; never paste long copied text.
+- **Write what you learned into `docs/competitors/<name>/`** (create the folder from the template in `docs/competitors/README.md` if the tool is new), update the feature matrix, and set "Last verified". This is the point of the knowledge base: the next feature does not search again.
+- Mark every claim as **verified** (you saw it on the page or used it), **reported** (a doc/article says so), or **unknown**. Never write a guess as a fact.
+- Close any browser tab you opened.
+
+## 4. Write the spec: `docs/specs/<slug>.md`
+
+Use this structure (skip a section only by writing "n/a" and why):
+
+```markdown
+# <Feature name>
+
+Status: draft | agreed | building | done        Date: <YYYY-MM-DD>        Owner: <who>
+Persona: <interviewee | instructor | learner | AI-builder user>
+
+## 1. Problem
+What hurts today, for whom, with a real example (quote a UAT finding, a user message or a screenshot). One short paragraph.
+
+## 2. Why it matters
+The cost of not doing it; how it connects to the product goal (explain a big design in an interview; teach a class; later: design → deployable infra → AI builder).
+
+## 3. What the others do (the four closest competitors)
+| Tool | Has it? (yes / partial / no / unknown) | How (their UX in 1–2 lines) | Source + date |
+|---|---|---|---|
+| PaperDraw | | | |
+| Breakscale | | | |
+| systemInPain | | | |
+| System Design Sandbox | | | |
+Plus other tools that matter. What we learn from them; what we deliberately do differently and why.
+
+## 4. The solution (how)
+The approach in plain words, the user flow step by step, what the user sees and clicks. Data model changes (fields, defaults, migration of saved boards).
+Which files and modules change (`path`), what is pure `core/` logic (unit-testable) and what is UI. Alternatives considered and why not.
+
+## 5. Scope
+**In scope:** a short list. **Out of scope (not now):** a short list, with the reason or the later phase.
+
+## 6. Compatibility
+- Existing boards and saved state: opens unchanged? migration?
+- Existing features it touches (simulation, estimator, export, share link, presentation, import, cloud names, templates, Build/Learn).
+- Competitor/standard compatibility: formats or protocols we must match (Mermaid, draw.io, Terraform, MCP…), if any.
+- Skills and tests that change: e2e specs, `docs/uat-*.md` acceptance list, `finalize-task`.
+
+## 7. Acceptance list
+Checkboxes, each **testable and measurable** ("a 16-node board tidies to ≥ 4 columns and every card stays on screen at 1024×768", not "layout is nicer").
+Mark each: `[unit]`, `[e2e]`, `[UAT]` (judged in a real browser run), `[manual]`. A blocker is marked **B**. Done = every B passes and ≥ 80% of the rest.
+
+## 8. Tasks
+PR-sized steps in order, each with its files, its tests, and its "done when". The riskiest or most valuable first. Say which steps can run in parallel.
+
+## 9. Risks and open questions
+Things that could go wrong, things nobody has decided, with a recommended answer for each.
+
+## 10. Test plan
+Unit, e2e (which spec), the UAT use case to re-run (`uat-test` skill) and the scorecard row we expect to move.
+```
+
+Quality bar: a stranger can build it from the spec alone; every claim about a competitor has a source and a date; the
+acceptance list can be turned into tests without asking anyone.
+
+## 5. Hand back
+
+Final message: the spec path, the 3-line summary (problem, solution, scope), which competitors have it, the open questions, and the recommended first task.
+Then ask **one** question: start building task 1 now, or change the spec first? Do not start building on your own. When the work is built and the user says to close it, the `finalize-task` skill takes over; to judge "is it done" in a real browser, the `uat-test` skill does.
