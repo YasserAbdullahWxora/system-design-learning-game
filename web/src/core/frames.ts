@@ -36,3 +36,14 @@ export function ownership(
   }
   return own;
 }
+
+/**
+ * The name a frame gets when its owner leaves the title empty: "Frame N", N = the first number whose name is not
+ * taken yet (counting from how many frames exist, so a Mermaid-imported board with 3 frames gives "Frame 4").
+ */
+export function defaultFrameName(existing: string[]): string {
+  const taken = new Set(existing.map((t) => t.trim().toLowerCase()));
+  let n = existing.filter((t) => t.trim()).length + 1;
+  while (taken.has(`frame ${n}`)) n++;
+  return `Frame ${n}`;
+}

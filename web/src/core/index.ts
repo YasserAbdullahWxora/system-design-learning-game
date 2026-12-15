@@ -19,7 +19,7 @@ export { BREAK_CAP, BREAK_SUCCESS, breakingPoint, fmtFactor } from './breaking.t
 export type { Breaking } from './breaking.ts';
 export { changeOf, compareRuns, summarizeRun } from './compare.ts';
 export type { Comparison, Delta, RunSummary } from './compare.ts';
-export { NODE_SIZE, ownership } from './frames.ts';
+export { NODE_SIZE, ownership, defaultFrameName } from './frames.ts';
 export type { FrameBox, Ownership } from './frames.ts';
 export type { PracticeCtx } from './engine.ts';
 export * from './work.ts';
