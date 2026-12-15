@@ -4,21 +4,15 @@
 |---|---|
 | Task | T-089 |
 | Status | To Do |
+| Reporter | Yasser Abdullah |
+| Assignee | Yasser Abdullah |
 | Priority | Measure |
 | Type | Measure |
-| Author (Reporter) | Yasser Abdullah |
-| Assignee | Yasser Abdullah |
-| Version | Version 1 |
-| Created | 2026-12-15 |
 | PR | - (commit مباشر على main) |
-| Commit | - |
-| Legacy ID | M2 |
-| Docs touched | - |
-| PRD | [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) |
-| Notion | https://app.notion.com/p/43753313d7b181098948c8e338402a0d |
+| Summary | ما اتأكدناش إن الملفات بتنزل. e2e على الـ download event لكل صيغة. |
+| Created | 2026-12-15 |
 
-## Summary
-التأكد إن PNG وSVG وPDF بينزلوا فعلًا: الـ export هو اللي بيطلع من الأداة للـ interviewer.
+PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b181098948c8e338402a0d
 
 ## What / Why / How
 **What:** ما اتأكدناش إن الملفات بتنزل؛ SVG وPDF وShare link وMermaid ما اتجرّبوش في الـ UAT.
@@ -66,5 +60,10 @@ n/a
 
 ## Test plan
 e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة الـ UAT في [T-092](../T-092-re-run-uat-and-compare/spec.md). **ابدأ بـ test بيفشل يثبت المشكلة.**
+
+## Review after a month
+(بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
+- Review date: -
+- Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.

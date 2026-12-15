@@ -4,23 +4,17 @@
 |---|---|
 | Task | T-074 |
 | Status | Shipped (built, awaiting verification in T-092) |
+| Reporter | Yasser Abdullah |
+| Assignee | Yasser Abdullah |
 | Priority | P0 |
 | Type | Fix |
-| Author (Reporter) | Yasser Abdullah |
-| Assignee | Yasser Abdullah |
-| Version | Version 1 |
-| Created | 2026-12-15 |
 | PR | - (commit مباشر على main) |
-| Commit | `7e5a061` (+ `a623ae7`) |
-| Legacy ID | P0.1 |
-| Docs touched | - |
-| PRD | [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) |
-| Notion | https://app.notion.com/p/43753313d7b18105921eebf8b3ff5d58 |
+| Summary | edge بيضيع بصمت لما picker جديد بيمسح القديم أو الرقم بيتداس من غير picker. اتبنى، مستني التحقق في T-092. |
+| Created | 2026-12-15 |
+
+PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b18105921eebf8b3ff5d58
 
 > **حالة البناء:** اتبنى في T-074 (commit `7e5a061`: الضغط برا الـ picker بيحتفظ بالنوع الموصى بيه، وكل سهم جديد بيقول حاجة) وT-071 (auto-connect لو خيار واحد). **ما اتراجعش على قائمة القبول دي حرفيًا**: التحقق في T-092.
-
-## Summary
-الـ connect ما يضيّعش edge بصمت: الـ interviewer شايف الـ candidate بيوصّل، وأي edge بيضيع من غير ما يتقال بيخلي الشرح غلط أو بيحرجه.
 
 ## What / Why / How
 **What:** في الـ UAT، لما فتحت picker جديد قبل ما أحسم القديم، القديم اتمسح. ولما دوست رقم (1/2) من غير picker مفتوح، الـ tool رجع لـ select من غير رسالة ومن غير edge. اتفقد 3 edges من 16 ([uat-interview-comparison.md](../../../uat-interview-comparison.md) friction #2).
@@ -74,5 +68,10 @@ Files:
 
 ## Test plan
 e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة الـ UAT في [T-092](../T-092-re-run-uat-and-compare/spec.md). **ابدأ بـ test بيفشل يثبت المشكلة.**
+
+## Review after a month
+(بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
+- Review date: -
+- Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.

@@ -22,8 +22,8 @@ System Design Game: لعبة تعليم + Playground لتصميم الأنظمة
 3. الـ task مخططة بالفعل (Status `planned`)؟ افتح الـ `spec.md` بتاعها من عمود الـ tracker واشتغل بيها، وغيّر Status لـ `in progress`. جديدة؟ سطر جديد برقم = آخر رقم + 1، وفولدر `docs/engineering/version-N/T-NNN-<slug>/spec.md` (skill `plan-new-feature` بيعمله).
 
 ### Notion (لوحة الـ tasks)
-- **task جديدة:** اكتب الـ spec بـ [القالب](docs/engineering/task-template.md) **وضيف صف في Notion** (نفس Task ID والحقول: Status، Priority، Type، Reporter، Assignee، Version، Legacy ID، Summary، Spec)، وحط لينك الصف في حقل Notion في الـ spec.
-- **كل تغيير Status / PR / Commit / Docs touched:** حدّثه في الـ spec والـ tracker **وصف Notion** في نفس الوقت. لو Notion مش متاح، قول صراحة إنه محتاج sync.
+- **task جديدة:** اكتب الـ spec بـ [القالب](docs/engineering/task-template.md) **وضيف صف في Notion** (نفس Task ID والحقول: Status، Priority، Type، Reporter، Assignee، Priority، Type، Summary، PR)، وحط لينك الصف في حقل Notion في الـ spec.
+- **كل تغيير Status / PR:** حدّثه في الـ spec والـ tracker **وصف Notion** (الـ Commit والـ Docs touched في الـ tracker بس) في نفس الوقت. لو Notion مش متاح، قول صراحة إنه محتاج sync.
 - الـ spec في الريبو هو الأصل للنص، وNotion هو الأصل للـ Assignee.
 
 ### أثناء الشغل
@@ -54,4 +54,10 @@ npm run check:docs                             # بوابة الـ docs
 ```
 
 ## Skills في `.claude/skills/`
-`plan-new-feature` (spec، وبيقرأ ويكتب في engineering/ والـ design system) · `ux-verification` (بيقيس على الـ design system) · `uat-test` · `performance-audit` · `finalize-task` (branch → PR → merge، وبيشغّل check:docs).
+- `plan-new-feature`: بيكتب الـ spec بالقالب ويحجز `T-NNN` ويضيف صف Notion (docs بس).
+- `groom-task`: بحث ومقارنة بالمنافسين (من `docs/competitors` وأونلاين) وتفكير معاك: أسئلة، تحسينات، variants وPOC. بيعدّل الـ spec والـ docs بس، ومش بيبني.
+- `implement-task`: بينفّذ task واحدة بالظبط من الـ spec. بيوقف ويسألك لو في `[CRITICAL]` open question، وبيغيّر Status في الـ spec والـ tracker وNotion (To Do ← In Progress ← Shipped).
+- `finalize-task`: branch ← commit ← PR ← merge، وبيشغّل `check:docs` وبيحدّث Notion.
+- `ux-verification` · `uat-test` · `performance-audit`: قياس وتحقق.
+
+**الترتيب المعتاد للـ task:** `plan-new-feature` ← `groom-task` (اختياري) ← `implement-task` ← `finalize-task`.

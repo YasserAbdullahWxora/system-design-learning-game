@@ -4,21 +4,15 @@
 |---|---|
 | Task | T-090 |
 | Status | To Do |
+| Reporter | Yasser Abdullah |
+| Assignee | Yasser Abdullah |
 | Priority | Measure |
 | Type | Measure |
-| Author (Reporter) | Yasser Abdullah |
-| Assignee | Yasser Abdullah |
-| Version | Version 1 |
-| Created | 2026-12-15 |
 | PR | - (commit مباشر على main) |
-| Commit | - |
-| Legacy ID | M3 |
-| Docs touched | - |
-| PRD | [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) |
-| Notion | https://app.notion.com/p/43753313d7b1813ba1b1c116952828ca |
+| Summary | ما اتجرّبش tablet ولا dark mode على بورد 16 node. |
+| Created | 2026-12-15 |
 
-## Summary
-tablet وdark mode على التصميم الكبير: الـ interviewer ممكن يكون على iPad.
+PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b1813ba1b1c116952828ca
 
 ## What / Why / How
 **What:** ما اتجرّبش tablet ولا dark mode على بورد 16 node.
@@ -66,5 +60,10 @@ n/a
 
 ## Test plan
 e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة الـ UAT في [T-092](../T-092-re-run-uat-and-compare/spec.md). **ابدأ بـ test بيفشل يثبت المشكلة.**
+
+## Review after a month
+(بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
+- Review date: -
+- Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.

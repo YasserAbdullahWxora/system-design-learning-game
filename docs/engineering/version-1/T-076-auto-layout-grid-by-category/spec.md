@@ -4,23 +4,17 @@
 |---|---|
 | Task | T-076 |
 | Status | Shipped (built, awaiting verification in T-092) |
+| Reporter | Yasser Abdullah |
+| Assignee | Yasser Abdullah |
 | Priority | P0 |
 | Type | Fix |
-| Author (Reporter) | Yasser Abdullah |
-| Assignee | Yasser Abdullah |
-| Version | Version 1 |
-| Created | 2026-12-15 |
 | PR | - (commit مباشر على main) |
-| Commit | `128ca12` |
-| Legacy ID | P0.2 |
-| Docs touched | DS |
-| PRD | [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) |
-| Notion | https://app.notion.com/p/43753313d7b181359a1def7b4dcb52cf |
+| Summary | «رتّب البورد» كان بيرصّ عمود واحد والإضافة بتحط كروت برا الشاشة. اتبنى، مستني التحقق. |
+| Created | 2026-12-15 |
+
+PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b181359a1def7b4dcb52cf
 
 > **حالة البناء:** اتبنى في T-076 (commit `128ca12`: «loose cards tidy into a grid by category, new cards never pile up or leave the screen»). التحقق من الأرقام (≥ 70%) في T-092.
-
-## Summary
-Auto-layout بـ grid حسب الـ category: أول حاجة بيشوفها الـ interviewer هي البورد.
 
 ## What / Why / How
 **What:** «رتّب البورد» رصّ كل الكروت في عمود واحد عند zoom 52%، والإضافة بالضغط كانت بتحط كروت برا الشاشة (Database، Topic). 14 drag يدوي عشان البورد تبقى قابلة للشرح (friction #1).
@@ -72,5 +66,10 @@ Files:
 
 ## Test plan
 e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة الـ UAT في [T-092](../T-092-re-run-uat-and-compare/spec.md). **ابدأ بـ test بيفشل يثبت المشكلة.**
+
+## Review after a month
+(بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
+- Review date: -
+- Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.

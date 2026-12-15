@@ -4,21 +4,15 @@
 |---|---|
 | Task | T-082 |
 | Status | To Do |
+| Reporter | Yasser Abdullah |
+| Assignee | Yasser Abdullah |
 | Priority | P1 |
 | Type | Feature |
-| Author (Reporter) | Yasser Abdullah |
-| Assignee | Yasser Abdullah |
-| Version | Version 1 |
-| Created | 2026-12-15 |
 | PR | - (commit مباشر على main) |
-| Commit | - |
-| Legacy ID | P1.4 |
-| Docs touched | - |
-| PRD | [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) |
-| Notion | https://app.notion.com/p/43753313d7b181f98ca1f3ae1b5b8b54 |
+| Summary | مفيش WebSocket Gateway ولا Push Notification ولا Service عام في الـ catalog. |
+| Created | 2026-12-15 |
 
-## Summary
-Catalog: WebSocket Gateway وPush Notification وService: أي تصميم chat أو notifications بيحتاجهم
+PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b181f98ca1f3ae1b5b8b54
 
 ## What / Why / How
 **What:** مفيش WebSocket gateway ولا push notification ولا generic service. استخدمت Web Frontend كـ WS gateway و3rd-party API كـ push (friction #11).
@@ -74,5 +68,10 @@ Files:
 
 ## Test plan
 e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة الـ UAT في [T-092](../T-092-re-run-uat-and-compare/spec.md). **ابدأ بـ test بيفشل يثبت المشكلة.**
+
+## Review after a month
+(بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
+- Review date: -
+- Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.

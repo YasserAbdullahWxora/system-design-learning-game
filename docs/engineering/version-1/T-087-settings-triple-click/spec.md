@@ -4,21 +4,15 @@
 |---|---|
 | Task | T-087 |
 | Status | To Do |
+| Reporter | Yasser Abdullah |
+| Assignee | Yasser Abdullah |
 | Priority | P2 |
 | Type | Fix |
-| Author (Reporter) | Yasser Abdullah |
-| Assignee | Yasser Abdullah |
-| Version | Version 1 |
-| Created | 2026-12-15 |
 | PR | - (commit مباشر على main) |
-| Commit | - |
-| Legacy ID | P2.4 |
-| Docs touched | - |
-| PRD | [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) |
-| Notion | https://app.notion.com/p/43753313d7b181d68a00f8a8624aea47 |
+| Summary | triple-click على حقل الـ instances بيقفل الـ card bar. |
+| Created | 2026-12-15 |
 
-## Summary
-triple-click جوه حقل الـ settings مايقفلش الـ panel: تحديد الرقم بـ triple-click هو الطريقة الطبيعية لتعديله.
+PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b181d68a00f8a8624aea47
 
 ## What / Why / How
 **What:** الـ panel اتقفل لما عملت triple-click على حقل الـ instances (friction #5، آخرها).
@@ -65,5 +59,10 @@ Files:
 
 ## Test plan
 e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة الـ UAT في [T-092](../T-092-re-run-uat-and-compare/spec.md). **ابدأ بـ test بيفشل يثبت المشكلة.**
+
+## Review after a month
+(بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
+- Review date: -
+- Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.

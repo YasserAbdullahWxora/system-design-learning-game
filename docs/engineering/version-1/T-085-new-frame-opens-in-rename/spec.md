@@ -4,21 +4,15 @@
 |---|---|
 | Task | T-085 |
 | Status | To Do |
+| Reporter | Yasser Abdullah |
+| Assignee | Yasser Abdullah |
 | Priority | P2 |
 | Type | Fix |
-| Author (Reporter) | Yasser Abdullah |
-| Assignee | Yasser Abdullah |
-| Version | Version 1 |
-| Created | 2026-12-15 |
 | PR | - (commit مباشر على main) |
-| Commit | - |
-| Legacy ID | P2.2 |
-| Docs touched | - |
-| PRD | [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) |
-| Notion | https://app.notion.com/p/43753313d7b181d1836cc36560001177 |
+| Summary | تسمية الـ frame بتحتاج دبل كليك من غير hint. الـ frame الجديد يفتح في التعديل مباشرة. |
+| Created | 2026-12-15 |
 
-## Summary
-الـ frame الجديد يفتح في وضع تعديل الاسم: تسمية الـ frame هي اللي بتعمل الـ slides
+PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b181d1836cc36560001177
 
 ## What / Why / How
 **What:** العنوان صغير جدًا عند 52% وكليك واحد ما بيفتحه؛ لازم دبل كليك من غير hint، ولازم Enter بعد الكتابة (friction #6).
@@ -68,5 +62,10 @@ n/a
 
 ## Test plan
 e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة الـ UAT في [T-092](../T-092-re-run-uat-and-compare/spec.md). **ابدأ بـ test بيفشل يثبت المشكلة.**
+
+## Review after a month
+(بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
+- Review date: -
+- Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.

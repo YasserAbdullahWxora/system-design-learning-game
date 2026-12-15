@@ -4,21 +4,15 @@
 |---|---|
 | Task | T-092 |
 | Status | To Do |
+| Reporter | Yasser Abdullah |
+| Assignee | Yasser Abdullah |
 | Priority | Measure |
 | Type | Measure |
-| Author (Reporter) | Yasser Abdullah |
-| Assignee | Yasser Abdullah |
-| Version | Version 1 |
-| Created | 2026-12-15 |
 | PR | - (commit مباشر على main) |
-| Commit | - |
-| Legacy ID | UAT-2 |
-| Docs touched | - |
-| PRD | [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) |
-| Notion | https://app.notion.com/p/43753313d7b1817382ddcf5850197ab3 |
+| Summary | نعيد الـ UAT على نفس السيناريو (chat، 16 node) ونقارن، ونتحقق من T-074..T-076. |
+| Created | 2026-12-15 |
 
-## Summary
-إعادة الـ UAT ومقارنة الأرقام: بدونها «خلصنا» مجرد إحساس.
+PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b1817382ddcf5850197ab3
 
 ## What / Why / How
 **What:** محتاجين نعرف هل الإصلاحات حرّكت الأرقام، وهل T-074/T-075/T-076 اللي اتبنت بتحقق معايير القبول بتاعتها.
@@ -69,5 +63,10 @@ Files:
 
 ## Test plan
 e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة الـ UAT في [T-092](../T-092-re-run-uat-and-compare/spec.md). **ابدأ بـ test بيفشل يثبت المشكلة.**
+
+## Review after a month
+(بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
+- Review date: -
+- Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.
