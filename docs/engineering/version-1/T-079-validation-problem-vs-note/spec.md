@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Task | T-079 |
-| Status | To Do |
+| Status | Shipped |
 | Reporter | Yasser Abdullah |
 | Assignee | Yasser Abdullah |
 | Priority | P1 |
@@ -31,11 +31,11 @@ Files:
 - `واجهة` قايمة الـ validation (فوق زرار التشغيل)
 
 ## Acceptance criteria
-- [ ] [unit] **B** CDN من غير مخرج = info مش warn
-- [ ] [unit] **B** Cache من غير DB = warn
-- [ ] [unit] كل رسالة فيها سبب
-- [ ] [e2e] الـ info مش بيمنع تشغيل ولا بيتعدّ في «مشاكل»
-- [ ] [unit] مفيش تغيير في باقي قواعد `validate.ts`
+- [x] [unit] **B** CDN من غير مخرج = info مش warn
+- [x] [unit] **B** Cache من غير DB = warn
+- [x] [unit] كل رسالة فيها سبب
+- [x] [e2e] الـ info مش بيمنع تشغيل ولا بيتعدّ في «مشاكل»
+- [x] [unit] مفيش تغيير في باقي قواعد `validate.ts`
 
 (**B** = blocker. Done = كل الـ B تعدّي و≥ 80% من الباقي.)
 
@@ -50,7 +50,7 @@ Files:
 - Queue من غير Worker يفضل مشكلة
 
 ## Open questions
-- الملاحظات الكتير: نطويها بعدد؟ مقترح: آه، مطوية. (يحسمها Yasser)
+- الملاحظات الكتير: نطويها بعدد؟ Assumed: آه، قسم «ملاحظات (n)» مطوي دايمًا (2026-12-15). Yasser يغيّره لو عايز غير كده.
 
 ## Competitors
 | Tool | Has it? | How | Source + date |
@@ -71,7 +71,7 @@ e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة ال
 
 ## Review after a month
 (بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
-- Review date: -
+- Review date: 2027-01-14
 - Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.

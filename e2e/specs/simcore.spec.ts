@@ -114,4 +114,24 @@ test.describe('Simulation core', () => {
     await pg.live.click();
     await expect(page.getByTestId('pg-validation')).toHaveCount(0);
   });
+  test('T-079: a CDN that ends the line is a folded note, not a problem; a Cache with no Database is a problem; notes never block a run', async ({ pg, page }) => {
+    await pg.open();
+    await pg.addComponent('cdn');
+    await pg.connect(pg.board.locator('[data-type="client"]').first(), pg.node('cdn'));
+    await expect(page.getByTestId('pg-validation')).toHaveCount(0); // a note is not a problem
+    const notes = page.getByTestId('pg-notes');
+    await expect(notes).toBeVisible();
+    await expect(page.getByTestId('pg-note-item')).toHaveCount(0); // folded
+    await page.getByTestId('pg-notes-toggle').click();
+    await expect(notes.locator('[data-code="no-exit"]')).toContainText('لأن');
+    // the run is not blocked
+    await pg.live.click();
+    await expect(page.getByTestId('pg-notes')).toHaveCount(0);
+    await pg.live.click();
+    // a Cache that leads nowhere is a problem and is counted
+    await pg.addComponent('cache');
+    await pg.connect(pg.board.locator('[data-type="client"]').first(), pg.node('cache'));
+    await expect(page.getByTestId('pg-validation').locator('[data-code="no-exit"]')).toContainText('لأن');
+    await expect(page.getByTestId('pg-validation').locator('h4')).toContainText('في مشكلة');
+  });
 });

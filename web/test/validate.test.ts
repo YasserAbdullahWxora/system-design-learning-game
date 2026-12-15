@@ -1,6 +1,8 @@
 /* C8: what is wrong with a drawing is found before it runs. */
 import { describe, expect, it } from 'vitest';
-import { errorsOf, validateDesign, type Graph, type GraphNode } from '@/core';
+import { errorsOf, notesOf, problemsOf, validateDesign, type Graph, type GraphNode } from '@/core';
+import { ALL_COMP } from '@/core/data.ts';
+import type { ComponentCatalog } from '@/core';
 import { randomGraph } from './randomGraph.ts';
 
 const g = (nodes: [string, string, Partial<GraphNode>?][], edges: [string, string][]): Pick<Graph, 'nodes' | 'edges'> => ({
@@ -63,4 +65,34 @@ describe('validateDesign', () => {
       }
     }
   }, 60_000);
+});
+
+describe('T-079: a problem is not a note', () => {
+  const noExit = (G: Pick<Graph, 'nodes' | 'edges'>, id: string) => validateDesign(G).find((i) => i.code === 'no-exit' && i.ids[0] === id);
+  it('a CDN with no way out is a note (info), with the reason', () => {
+    const i = noExit(g([['c', 'client'], ['n', 'cdn']], [['c', 'n']]), 'n')!;
+    expect(i.sev).toBe('info');
+    expect(i.text).toContain('لأن');
+  });
+  it('a Cache with no Database behind it stays a warning, with the reason', () => {
+    const i = noExit(g([['c', 'client'], ['a', 'app'], ['k', 'cache'], ['d', 'db']], [['c', 'a'], ['a', 'k'], ['a', 'd']]), 'k')!;
+    expect(i.sev).toBe('warn');
+    expect(i.text).toContain('لأن');
+  });
+  it('a custom component built on a CDN is a note too', () => {
+    const comp = { ...ALL_COMP, edge2: { ...ALL_COMP.cdn, base: 'cdn' } } as ComponentCatalog;
+    const G = g([['c', 'client'], ['n', 'edge2']], [['c', 'n']]);
+    expect(validateDesign(G, comp).find((i) => i.ids[0] === 'n')!.sev).toBe('info');
+  });
+  it('the other no-exit rules are untouched: an App is an error, a Load Balancer a warning, a Queue without a Worker an error', () => {
+    expect(noExit(g([['c', 'client'], ['a', 'app']], [['c', 'a']]), 'a')!.sev).toBe('error');
+    expect(noExit(g([['c', 'client'], ['l', 'lb']], [['c', 'l']]), 'l')!.sev).toBe('warn');
+    expect(validateDesign(g([['c', 'client'], ['a', 'app'], ['q', 'queue']], [['c', 'a'], ['a', 'q']])).find((i) => i.code === 'queue-no-worker')!.sev).toBe('error');
+  });
+  it('problemsOf counts errors and warnings, notesOf only the info; notes never block a run', () => {
+    const issues = validateDesign(g([['c', 'client'], ['n', 'cdn'], ['a', 'app'], ['k', 'cache'], ['d', 'db']], [['c', 'n'], ['c', 'a'], ['a', 'k'], ['a', 'd']]));
+    expect(notesOf(issues).map((i) => i.ids[0])).toEqual(['n']);
+    expect(problemsOf(issues).map((i) => i.ids[0])).toEqual(['k']);
+    expect(errorsOf(issues)).toEqual([]);
+  });
 });

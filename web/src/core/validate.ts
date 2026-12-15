@@ -13,8 +13,9 @@ export type IssueCode = 'dangling-edge' | 'self-loop' | 'duplicate-edge' | 'edge
 
 export interface Issue {
   code: IssueCode;
-  /** error = it cannot work this way; warn = it works but probably not as meant. */
-  sev: 'error' | 'warn';
+  /** Two levels. A problem: error = it cannot work this way; warn = it works but probably not as meant.
+   *  A note: info = a normal design choice worth knowing (a CDN that ends the line). Notes never block a run. */
+  sev: 'error' | 'warn' | 'info';
   /** The cards (or, for an arrow, both its ends) to point at. */
   ids: string[];
   /** What is wrong, in plain words. */
@@ -39,6 +40,7 @@ export function validateDesign(G: Pick<Graph, 'nodes' | 'edges'>, comp: Componen
     const n = byId.get(id) || all.nodes.find((x) => x.id === id);
     return n ? ('label' in n && (n as { label?: string }).label) || comp[n.type]?.label || n.type : id;
   };
+  const isCdn = (type: string) => (comp[type]?.base || type) === 'cdn';
   const beh = (id: string) => behaviorOf(byId.get(id)!.type, comp);
 
   const seen = new Set<string>();
@@ -90,8 +92,15 @@ export function validateDesign(G: Pick<Graph, 'nodes' | 'edges'>, comp: Componen
         text: name(n.id) + ' مالوش مخرج: الطلب بيوصل له وبيقف.',
         fix: b === 'client' ? 'وصّل المستخدم بأول حاجة بتستقبل الطلب (Load Balancer أو App Server).' : 'وصّله بالحاجة اللي بعده (App Server ← Database).',
       });
-    else if ((b === 'edge' || b === 'worker' || b === 'cache') && !out.get(n.id) && (into.get(n.id) || 0) > 0)
-      issues.push({ code: 'no-exit', sev: 'warn', ids: [n.id], text: name(n.id) + ' مالوش مخرج.', fix: 'وصّله بالحاجة اللي بعده.' });
+    else if ((b === 'edge' || b === 'worker' || b === 'cache') && !out.get(n.id) && (into.get(n.id) || 0) > 0) {
+      if (isCdn(n.type))
+        // a CDN can be the end of the line (static files it already holds); only what it misses needs an origin
+        issues.push({ code: 'no-exit', sev: 'info', ids: [n.id], text: name(n.id) + ' مالوش مخرج، لأن الـ CDN ممكن يرد من اللي عنده. اللي مش لاقيه (الـ miss) مالوش origin يجيبه منه.', fix: 'لو عايز الـ miss يتجاب، وصّله بالـ Load Balancer أو الـ App Server أو الـ Storage.' });
+      else if (b === 'cache')
+        issues.push({ code: 'no-exit', sev: 'warn', ids: [n.id], text: name(n.id) + ' مالوش مخرج، لأن أي طلب مش لاقيه فيه (miss) هيقف عنده بدل ما يروح للـ Database.', fix: 'وصّل الـ Cache بالـ Database.' });
+      else
+        issues.push({ code: 'no-exit', sev: 'warn', ids: [n.id], text: name(n.id) + ' مالوش مخرج.', fix: 'وصّله بالحاجة اللي بعده.' });
+    }
     if (b === 'worker' && !all.edges.some((e) => e.to === n.id && byId.has(e.from) && beh(e.from) === 'queue') && !all.edges.some((e) => e.to === n.id && byId.has(e.from) && beh(e.from) === 'topic'))
       issues.push({ code: 'worker-no-queue', sev: 'warn', ids: [n.id], text: name(n.id) + ' مش واخد شغل من Queue.', fix: 'وصّل Queue بالـ Worker ده.' });
   }
@@ -100,3 +109,7 @@ export function validateDesign(G: Pick<Graph, 'nodes' | 'edges'>, comp: Componen
 
 /** Only the ones that stop the design from working. */
 export const errorsOf = (issues: Issue[]) => issues.filter((i) => i.sev === 'error');
+/** The problems: errors and warnings. This is what «مشاكل» counts. */
+export const problemsOf = (issues: Issue[]) => issues.filter((i) => i.sev !== 'info');
+/** The notes: information only; they do not count and do not stop a run. */
+export const notesOf = (issues: Issue[]) => issues.filter((i) => i.sev === 'info');

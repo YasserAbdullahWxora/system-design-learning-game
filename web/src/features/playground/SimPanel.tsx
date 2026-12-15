@@ -9,7 +9,7 @@
  * numbered pins on problem components) and feeds the live simulation.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
-import { CRON_BURST, analyze, breakingPoint, fmtFactor, chaosVictim, checkRequirements, compareRuns, evaluate, fmtDowntime, instancesOf, simGraph, summarizeRun, validateDesign, type Evaluation, type Graph, type Requirement, type RunSummary, type TrafficType } from '@/core'
+import { CRON_BURST, analyze, breakingPoint, fmtFactor, chaosVictim, checkRequirements, compareRuns, evaluate, fmtDowntime, instancesOf, simGraph, notesOf, problemsOf, summarizeRun, validateDesign, type Evaluation, type Graph, type Requirement, type RunSummary, type TrafficType } from '@/core'
 import { Icon } from '@/features/board/Icon'
 import { RING_COLOR_VAR, TRAFFIC_COLOR_VAR } from '@/features/board/liveTraffic'
 import { registry } from '@/features/board/registry'
@@ -92,7 +92,11 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
   const brk = useMemo(() => (G && real ? breakingPoint(G, registry.comp) : null), [G, real])
 
   // C8: what is wrong with the drawing itself, said before the student runs it
-  const issues = useMemo(() => (design ? validateDesign(design, registry.comp) : []), [design])
+  const allIssues = useMemo(() => (design ? validateDesign(design, registry.comp) : []), [design])
+  // a problem (error / warn) counts and is open by default; a note (info) is only information and stays folded
+  const issues = useMemo(() => problemsOf(allIssues), [allIssues])
+  const notes = useMemo(() => notesOf(allIssues), [allIssues])
+  const [notesOpen, setNotesOpen] = useState(false)
   // a long list hides the board: it starts folded when there are more than two, and the user's choice wins after that
   const [validPref, setValidPref] = useState<boolean | null>(null)
   const validOpen = validPref ?? issues.length <= 2
@@ -417,7 +421,8 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
 
       <div className="pg-dock fl" ref={dockRef}>
         {live && <TrafficLegend />}
-        {!live && issues.length > 0 && (
+        {!live && (issues.length > 0 || notes.length > 0) && <div className="pg-valid-stack">
+        {issues.length > 0 && (
           <section className="pg-valid" data-testid="pg-validation" aria-label="قبل ما تشغّل">
             <button
               type="button"
@@ -446,6 +451,36 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
             ))}
           </section>
         )}
+        {notes.length > 0 && (
+          <section className="pg-valid pg-notes" data-testid="pg-notes" aria-label="ملاحظات">
+            <button
+              type="button"
+              className="vi-head"
+              data-testid="pg-notes-toggle"
+              aria-expanded={notesOpen}
+              title={notesOpen ? 'صغّر الملاحظات' : 'افتح الملاحظات'}
+              onClick={() => setNotesOpen(!notesOpen)}
+            >
+              <h4>{notes.length === 1 ? 'ملاحظة' : notes.length + ' ملاحظات'}</h4>
+              <span aria-hidden="true">{notesOpen ? '▾' : '▴'}</span>
+            </button>
+            {notesOpen && notes.map((x, i) => (
+              <button
+                key={x.code + i}
+                className="vi info"
+                data-testid="pg-note-item"
+                data-code={x.code}
+                onMouseEnter={() => board?.highlight(x.ids)}
+                onMouseLeave={() => board?.highlight([])}
+                onClick={() => jumpTo(x.ids)}
+              >
+                <span className="vi-t">{x.text}</span>
+                <span className="vi-f">{x.fix}</span>
+              </button>
+            ))}
+          </section>
+        )}
+        </div>}
         <button className={'pbtn big ' + (live ? 'danger' : 'accent')} id="pg-live" data-testid="pg-live" onClick={toggleLive}>
           <Icon name={live ? 'stop' : 'play'} size={18} />
           <span>{live ? 'وقّف الـ traffic' : 'شغّل الـ traffic'}</span>
