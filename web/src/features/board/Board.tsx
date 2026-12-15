@@ -234,7 +234,7 @@ export function Board({ onReady, className, testId, onChange, onSelect, onToast,
         />
         {ctrl.inspectsEdges && ctrl.selEdge && ctrl.edgeInspector && !ctrl.running && <EdgeInspector ctrl={ctrl} edgeKey={ctrl.selEdge} />}
         {sel && sel.type !== 'client' && !ctrl.pendingLink && (
-          <NodeBar ctrl={ctrl} n={sel} info={info === sel.id} onInfo={() => setInfo(info === sel.id ? null : sel.id)} />
+          <NodeBar key={sel.id} ctrl={ctrl} n={sel} info={info === sel.id} onInfo={() => setInfo(info === sel.id ? null : sel.id)} />
         )}
         {sel && info === sel.id && <ComponentTip at={infoTip} />}
         {ctrl.inspectsEdges && ctrl.pendingLink && !ctrl.running && <ConnectPicker ctrl={ctrl} />}
@@ -585,8 +585,8 @@ function NodeBar({ ctrl, n, info, onInfo }: { ctrl: BoardController; n: BoardNod
   const renamable = n.type !== 'client'
   return (
     <div className="nbar" role="toolbar" aria-label="الـ component" data-testid="node-bar" style={{ left, top }}>
-      {renamable && <NodeName key={n.id} ctrl={ctrl} n={n} />}
-      {n.type !== 'client' && !n.visualOnly && <NodeConfig key={n.id} ctrl={ctrl} n={n} />}
+      {renamable && <NodeName ctrl={ctrl} n={n} />}
+      {n.type !== 'client' && !n.visualOnly && <NodeConfig ctrl={ctrl} n={n} />}
       <button
         className={cx('nb-vo', on && 'on')}
         aria-pressed={on}
@@ -599,7 +599,7 @@ function NodeBar({ ctrl, n, info, onInfo }: { ctrl: BoardController; n: BoardNod
         </svg>
         رسم بس
       </button>
-      <NodeNote key={'note' + n.id} ctrl={ctrl} n={n} />
+      <NodeNote ctrl={ctrl} n={n} />
       {on && (
         <select
           className="nb-conv"

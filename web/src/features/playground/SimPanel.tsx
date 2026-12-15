@@ -93,6 +93,10 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
 
   // C8: what is wrong with the drawing itself, said before the student runs it
   const issues = useMemo(() => (design ? validateDesign(design, registry.comp) : []), [design])
+  // a long list hides the board: it starts folded when there are more than two, and the user's choice wins after that
+  const [validPref, setValidPref] = useState<boolean | null>(null)
+  const validOpen = validPref ?? issues.length <= 2
+  const setValidOpen = (v: boolean) => setValidPref(v)
   const crons = useMemo(() => idsLike(G, 'cron'), [G])
   /** The analysis the live traffic shows: the load, plus whatever the scenario says. */
   const scenarioAn = (s: Scenario = scn.current) =>
@@ -415,8 +419,18 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
         {live && <TrafficLegend />}
         {!live && issues.length > 0 && (
           <section className="pg-valid" data-testid="pg-validation" aria-label="قبل ما تشغّل">
-            <h4>قبل ما تشغّل: {issues.length === 1 ? 'في مشكلة' : issues.length + ' مشاكل'}</h4>
-            {issues.map((x, i) => (
+            <button
+              type="button"
+              className="vi-head"
+              data-testid="pg-validation-toggle"
+              aria-expanded={validOpen}
+              title={validOpen ? 'صغّر القايمة' : 'افتح القايمة'}
+              onClick={() => setValidOpen(!validOpen)}
+            >
+              <h4>قبل ما تشغّل: {issues.length === 1 ? 'في مشكلة' : issues.length + ' مشاكل'}</h4>
+              <span aria-hidden="true">{validOpen ? '▾' : '▴'}</span>
+            </button>
+            {validOpen && issues.map((x, i) => (
               <button
                 key={x.code + i}
                 className={'vi ' + x.sev}

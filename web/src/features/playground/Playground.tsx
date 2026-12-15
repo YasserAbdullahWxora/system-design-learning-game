@@ -24,6 +24,7 @@ import { FileBar, type ExportFormat } from './FileBar'
 import { Estimator } from './Estimator'
 import { Help } from './Help'
 import { ImportDialog } from './ImportDialog'
+import { useConfirm } from './ConfirmDialog'
 import { Library } from './Library'
 import { SimPanel } from './SimPanel'
 import { type SimSettings } from './traffic'
@@ -86,6 +87,7 @@ export function Playground() {
   const { initial, boards, save, ui, setUi } = usePlaygroundStore(registry.comp)
   // the file bar re-reads the boards after each save or board change (`boardsRev`); `saves` flashes «اتحفظ»
   const [boardsRev, setBoardsRev] = useState(0)
+  const [confirmAsk, confirmNode] = useConfirm()
   const [saves, setSaves] = useState(0)
   // the drawer starts open on an empty board (you need components), except on phones; a design gets the screen
   const [libOpen, setLibOpen] = useState(() => window.innerWidth >= 700 && initial.design.nodes.length <= 1)
@@ -311,9 +313,9 @@ export function Playground() {
     sfx('unlock')
     toast('اتحفظ الـ template: ' + t.title + '. هتلاقيه في Use cases.', 'good')
   }
-  const deleteTemplate = (id: string) => {
+  const deleteTemplate = async (id: string) => {
     const t = mine.find((x) => x.id === id)
-    if (!t || !window.confirm('تمسح الـ template "' + t.title + '"؟ البورد اللي مفتوحة مش هتتأثر.')) return
+    if (!t || !(await confirmAsk('تمسح الـ template "' + t.title + '"؟ البورد اللي مفتوحة مش هتتأثر.'))) return
     const next = mine.filter((x) => x.id !== id)
     writeTemplates(safeStorage(), next)
     setMine(next)
@@ -353,12 +355,12 @@ export function Playground() {
     sfx('unlock')
     toast(isNew ? `${c.label} اتضاف تحت ${catLabel(c.catId)}. اسحبه على الـ board.` : `اتحفظ ${c.label}.`, 'good')
   }
-  const deleteCustom = (id: string) => {
+  const deleteCustom = async (id: string) => {
     const b = board.current
     const c = registry.comp[id]
     if (!b || !c) return
     const used = b.nodes.filter((n) => n.type === id)
-    if (!window.confirm('تمسح "' + c.label + '"؟' + (used.length ? ' هيتمسح كمان من الـ board (' + used.length + ').' : ''))) return
+    if (!(await confirmAsk('تمسح "' + c.label + '"؟' + (used.length ? ' هيتمسح كمان من الـ board (' + used.length + ').' : '')))) return
     if (used.length) {
       b.setSelection(used.map((n) => n.id), [])
       b.deleteSelected()
@@ -417,9 +419,9 @@ export function Playground() {
   const renameBoard = (id: string, name: string) => {
     if (boards.rename(id, name)) setBoardsRev((n) => n + 1)
   }
-  const deleteBoard = (id: string) => {
+  const deleteBoard = async (id: string) => {
     const b = boards.list().find((x) => x.id === id)
-    if (!b || !window.confirm('تمسح البورد "' + b.name + '" ونسخها؟ مش هتقدر ترجّعها.')) return
+    if (!b || !(await confirmAsk('تمسح البورد "' + b.name + '" ونسخها؟ مش هتقدر ترجّعها.'))) return
     const wasCurrent = id === boards.current.id
     if (!boards.remove(id)) return
     if (wasCurrent) show(boards.load())
@@ -727,6 +729,7 @@ export function Playground() {
       {cmdk && <CommandPalette build={commands} onClose={() => setCmdk(false)} />}
       {presenting && inst && <Presenter board={inst} onExit={stopPresent} />}
       {importing && <ImportDialog onImport={applyImport} onClose={() => setImporting(false)} />}
+      {confirmNode}
       {cc && <CustomComponentModal existing={cc.existing} presetName={cc.name} onSave={saveCustom} onClose={() => setCc(null)} />}
     </div>
   )
