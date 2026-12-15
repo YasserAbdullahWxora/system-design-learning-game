@@ -416,12 +416,14 @@
 .pg-run .run-mets > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 /* C8: what is wrong with the drawing, above the run button */
-.pg-dock .pg-valid { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); width: min(460px, 92vw); max-height: 28vh; overflow: auto; display: grid; gap: .3rem; padding: .55rem .6rem; background: hsl(var(--card)); color: hsl(var(--card-foreground)); border: 2px solid #000; border-radius: 12px; box-shadow: 0 4px 0 #000; direction: rtl; text-align: start; }
+.pg-dock .pg-valid-stack { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); width: min(460px, 92vw); display: grid; gap: .4rem; }
+.pg-dock .pg-valid { width: 100%; max-height: 28vh; overflow: auto; display: grid; gap: .3rem; padding: .55rem .6rem; background: hsl(var(--card)); color: hsl(var(--card-foreground)); border: 2px solid #000; border-radius: 12px; box-shadow: 0 4px 0 #000; direction: rtl; text-align: start; }
 .pg-valid .vi-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: start; }
 .pg-valid .vi-head:focus-visible { outline: 2px solid hsl(var(--accent)); outline-offset: 2px; }
 .pg-valid h4 { margin: 0; font-size: .8rem; font-weight: 900; }
 .pg-valid .vi { display: grid; gap: .1rem; padding: .3rem .5rem; border: 1.5px solid hsl(var(--foreground) / .25); border-inline-start: 5px solid hsl(var(--destructive)); border-radius: 8px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .pg-valid .vi.warn { border-inline-start-color: hsl(var(--accent)); }
+.pg-valid .vi.info { border-inline-start-color: hsl(var(--muted-foreground)); }
 .pg-valid .vi:hover { background: hsl(var(--muted)); }
 .pg-valid .vi-t { font-size: .76rem; font-weight: 800; line-height: 1.45; }
 .pg-valid .vi-f { font-size: .72rem; color: hsl(var(--muted-foreground)); line-height: 1.4; }

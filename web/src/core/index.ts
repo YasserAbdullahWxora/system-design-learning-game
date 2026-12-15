@@ -35,7 +35,7 @@ export type { EdgeChoice, EdgeInfo, EdgeLike, EdgeSide } from './edges.ts';
 export { AUTO_EVERY, BOARDS_KEY, BOARD_NAME, MAX_AUTO, boardKey, clock, fileSlug, memoryStorage, openBoards, uniqueName, versionsKey, whenLabel } from './boards.ts';
 export type { BoardData, BoardMeta, BoardStorage, Boards, BoardsOptions, Version } from './boards.ts';
 export { DEFAULT_AUTOSCALE, DESIGN_VERSION, MAX_INSTANCES, MAX_RETRIES, cleanConfig, configToSave, defaultCapacity, hasCapacity, hasHitRate, migrateDesign, withConfig, type NodeConfig } from './nodeConfig.ts';
-export { errorsOf, validateDesign, type Issue, type IssueCode } from './validate.ts';
+export { errorsOf, notesOf, problemsOf, validateDesign, type Issue, type IssueCode } from './validate.ts';
 export { MAX_SHARE_BYTES, MAX_SHARE_CHARS, SHARE_PREFIX, decodeShare, encodeShare, shareFromArg, shareLink } from './share.ts';
 export type { SharedBoard } from './share.ts';
 export { designDoc } from './designDoc.ts';
