@@ -42,7 +42,7 @@ After the user agrees on direction (or says to write it down):
 1. Update the **spec**: Edge cases, Open questions (decided ones become `Decided: ... (date)`, still-open critical ones get `[CRITICAL]`), Competitors table (with sources), Scope (in/out), Acceptance criteria, and a short "Variants considered" note in How (the chosen one and why the others lost).
 2. Mockups/POCs and research notes into the task folder (`mockups/`, `notes/`).
 3. A real technical decision -> a TDR (`proposed`); a scope change -> the PRD. Both indexed in `docs/engineering/README.md`.
-4. **Notion:** update the task's row body (Acceptance, Scope, Edge cases, Open questions) and `Summary` if the scope changed, so it matches the spec. If Notion is not reachable, say so.
+4. **Notion:** update only the row body (and `Summary` if scope changed) to match the spec; see `docs/engineering/notion-sync.md`. Not reachable = say so.
 5. If grooming reveals a separate piece of work, propose it as a new task (`plan-new-feature` reserves the `T-NNN`); do not widen this one.
 `npm run check:docs` must still pass.
 

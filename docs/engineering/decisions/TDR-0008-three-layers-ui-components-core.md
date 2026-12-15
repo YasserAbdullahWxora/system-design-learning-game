@@ -16,7 +16,7 @@ Task: T-095        Decided by: Yasser
 ## النتايج
 - **بنكسب:** unit tests سريعة من غير browser، المنطق قابل لإعادة الاستخدام، والـ UI بتتغيّر من غير ما الأرقام تتأثر.
 - **بنتحمّل:** كل ميزة بتتقسم لجزء `core/` وجزء UI، وده شغل زيادة بسيط؛ و`BoardController.ts` الكبير فيه دين تقني (ما بنضيفش فيه قواعد).
-- **بتتفرض بـ:** `AGENTS.md` و`.claude/rules` و`.cursor/rules` والـ skills `plan-new-feature` و`implement-task`، وcode review.
+- **بتتفرض بـ:** `AGENTS.md` و`.cursor/rules` (مؤشر لـ AGENTS.md) والـ skills `plan-new-feature` و`implement-task`، وcode review.
 
 ## المراجع
 [architecture.md](../architecture.md) · [TDR-0002](TDR-0002-framework-free-core.md)
