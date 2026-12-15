@@ -150,7 +150,7 @@ test.describe('Real tool: arrows (R2)', () => {
     await expect(page.getByTestId('edge-label')).toHaveText('gRPC · sync');
   });
 
-  test('a 3rd-party API can be renamed, and the name is saved', async ({ pg, page }) => {
+  test('a component can be renamed, and the name is saved; only the user has no name field', async ({ pg, page }) => {
     await pg.open();
     await pg.addComponent('thirdparty');
     await pg.node('thirdparty').click({ force: true });
@@ -160,10 +160,14 @@ test.describe('Real tool: arrows (R2)', () => {
     await expect(pg.node('thirdparty')).toContainText('Stripe');
     await page.reload();
     await expect(pg.node('thirdparty')).toContainText('Stripe');
-    // other components have no name field
+    // any other component can be named for what it is in this design
     await pg.addComponent('app');
     await pg.node('app').click({ force: true });
-    await expect(page.getByTestId('node-bar')).toBeVisible();
+    await page.getByTestId('node-rename').fill('Wallet API');
+    await page.getByTestId('node-rename').press('Enter');
+    await expect(pg.node('app')).toContainText('Wallet API');
+    // the user is the one fixed card
+    await pg.node('client').click({ force: true });
     await expect(page.getByTestId('node-rename')).toHaveCount(0);
   });
 
