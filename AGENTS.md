@@ -36,7 +36,7 @@ Notion بيتحدّث 3 مرات بس: plan (صف جديد)، start (In Progress
 ## الـ flow
 
 ```
-plan-new-feature (spec + T-NNN + Notion)  →  groom-task (اختياري)  →  implement-task (start → build → verify)  →  finalize-task (done + PR + merge + Notion)
+plan-new-feature (spec + T-NNN + Notion)  →  groom-task (اختياري)  →  implement-task (start → build → verify)  →  finalize-task (done + PR + merge + Notion + مسح الـ branch بتاع الـ task)
 ```
 
 الـ records بتتكتب مرة عند البداية ومرة عند الـ finalize، مش بين كده.

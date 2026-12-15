@@ -8,7 +8,7 @@ description: Finishes the task just completed in this session: puts the work on 
 Run this when the user says the task is finished, in plain words (no slash command needed), and the work is **done and verified**
 (tests you ran pass, the change does what was asked). If it is not verified yet, verify first, then continue.
 The user's words authorize: commit, rebase, push, open the PR, wait for CI, merge. Nothing beyond that
-(no deleting other branches, no touching other PRs, no force-push to anything but this task's own branch).
+(no deleting other branches except this task's own after the merge, no touching other PRs, no force-push to anything but this task's own branch).
 
 Report in the user's language. Keep each step to one line of output unless something goes wrong.
 
@@ -117,7 +117,17 @@ gh pr merge <n> --rebase      # or the method the repo allows; try --squash, the
 - Prefer `--rebase` (linear history, matches step 3); fall back only if the repo refuses it, and say which method was used.
 - Do not enable auto-merge, do not bypass branch protection (`--admin`), do not merge with a failing check or a requested-changes review.
 - If the PR's base is another unmerged branch (a stack), merging only moves the work into that branch: say clearly that it has **not reached `main`** yet.
-- After merging: `git fetch origin`, and in the main checkout `git switch main && git pull --ff-only`. Leave the remote and local task branch in place unless the user asks to delete them (in a worktree, leave the worktree for the app to clean up).
+- After merging: `git fetch origin`, then **delete this task's own branch, remote and local, automatically** (the user's words already authorize it):
+  ```bash
+  B=<the task branch>                      # claude/T-NNN-<slug>; never main, never another branch
+  gh pr view <n> --json state -q .state    # must be MERGED
+  git switch main && git pull --ff-only    # leave the branch first (main checkout)
+  git push origin --delete "$B"
+  git branch -D "$B"                       # -D because a rebase-merge leaves the local commits "unmerged"
+  ```
+  - Worktree: the branch is checked out there, so delete only the remote one and leave the worktree (and its local branch) for the app to clean up.
+  - `git switch main` refused because of uncommitted work of someone else: do not stash or discard it. Delete the remote branch, keep the local one, and say so in the final message.
+  - PR not `MERGED` (stacked on another branch, or refused): delete nothing.
 
 ## Stop and ask
 
@@ -130,4 +140,4 @@ Stop, say why in one line, and ask one question, when:
 
 ## Final message
 
-Four lines: branch, PR link, CI result (or "no checks"), merge result (method, and whether it reached `main`). Plus anything left undone.
+Four lines: branch (and that it was deleted, or why not), PR link, CI result (or "no checks"), merge result (method, and whether it reached `main`). Plus anything left undone.
