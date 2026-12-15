@@ -8,7 +8,7 @@
 | Assignee | Yasser Abdullah |
 | Priority | P1 |
 | Type | Feature |
-| PR | - (commit مباشر على main) |
+| PR | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/57 |
 | Summary | مفيش WebSocket Gateway ولا Push Notification ولا Service عام في الـ catalog. |
 | Created | 2026-12-15 |
 | Last updated | 2026-12-15 |
