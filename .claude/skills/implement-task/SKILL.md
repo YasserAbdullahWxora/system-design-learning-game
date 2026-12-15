@@ -35,6 +35,8 @@ If the spec's Assignee is empty or not the git user, set it from `git config use
 
 ## 3. Build (test first)
 
+- **Layers first** (`docs/engineering/architecture.md`, TDR-0008): read it before the first line of code. Business rules, calculations, validation and data shapes go in `web/src/core/` (pure TS: no react, document, window or direct localStorage; storage is injected) with a unit test in `web/test/` that needs no UI. Screens only compose components and call `core`; components take props and emit events. Never add a rule to a component, a hook or `BoardController.ts`: put it in `core/` and call it. Before finishing, grep `core/` for `react|document\.|window\.|localStorage`.
+
 - Start with a **failing test** that proves the problem (the spec's "step 0"), then fix it. Unit in `web/test/` (pure logic goes in `web/src/core/`, TDR-0002), e2e in `e2e/specs/` (`E2E_TARGET=react E2E_PORT=<vite port> npx playwright test <spec>`).
 - Follow the spec's *How* and *Scope*. **Out of scope stays out**; a good idea that is out of scope goes to Edge cases / Open questions in the spec, or to a new task via `plan-new-feature`, not into this change.
 - Saved state must open old boards unchanged (TDR-0003, `migrateDesign`). Numbers changed on purpose: update golden snapshots deliberately and say so.

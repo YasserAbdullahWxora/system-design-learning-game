@@ -14,3 +14,4 @@ alwaysApply: true
 5. قبل ما تقفّل: npm run check:docs لازم يعدّي.
 6. كل task spec.md بقالب docs/engineering/task-template.md. وكل task ليها صف في Notion (System Design Tasks: https://app.notion.com/p/43753313d7b18055a52ccea0fe1a15c8) بنفس T-NNN، وأي تغيير Status/PR بيتحدّث في الريبو وNotion مع بعض. لو Notion مش متاح قول كده صراحة.
 7. skills: plan-new-feature (spec) ← groom-task (بحث وتفكير مع Yasser) ← implement-task (تنفيذ task واحدة، بيسأل لو في [CRITICAL] open question، وبيغيّر Status في الـ spec والـ tracker وNotion) ← finalize-task.
+8. أي كود في web/: اقرا docs/engineering/architecture.md الأول. UI وcomponents مفيهمش business logic؛ المنطق كله في web/src/core/ (من غير react/DOM/storage مباشر) ومعاه unit test في web/test/. TDR-0008.

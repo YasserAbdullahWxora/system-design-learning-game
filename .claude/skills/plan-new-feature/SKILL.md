@@ -92,6 +92,8 @@ Checkboxes, each **testable and measurable** ("a 16-node board tidies to ≥ 4 c
 Mark each: `[unit]`, `[e2e]`, `[UAT]` (judged in a real browser run), `[manual]`. A blocker is marked **B**. Done = every B passes and ≥ 80% of the rest.
 
 ## 8. Tasks
+Read `docs/engineering/architecture.md` first: for every step of the How say which layer it lives in (UI screen, component, or `core/`), and put every business rule in `core/` with its unit test named in the Test plan. A plan that puts a rule in a component or hook is wrong.
+
 PR-sized steps in order, each with its files, its tests, and its "done when". The riskiest or most valuable first. Say which steps can run in parallel.
 
 ## 9. Risks and open questions

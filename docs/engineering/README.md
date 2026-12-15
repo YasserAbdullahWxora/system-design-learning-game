@@ -8,6 +8,7 @@
 |---|---|---|
 | [decisions/](decisions/) | **TDR** (Technical Decision Record): قرار تقني، ليه، وإيه البدايل | أي قرار بيصعب الرجوع فيه، أو بيأثر على أكتر من ملف، أو اتناقشنا فيه |
 | [prd/](prd/) | **PRD** (Product Requirements): المشكلة، لمين، الـ scope، معايير القبول | feature جديدة، أو تغيير في scope موجود |
+| [architecture.md](architecture.md) | **تقسيم الكود لـ UI / components / core** وقواعد الـ dependencies والاختبار | أي task فيها كود في `web/` |
 | [task-template.md](task-template.md) | **قالب أي task** والحقول اللي بتتزامن مع Notion | عند كتابة أي spec |
 | [release-tracker.md](release-tracker.md) | رقم كل task `T-NNN`، إيه اتعمل، إمتى، في أنهي PR، وإيه الـ docs اللي اتلمست | **كل task** |
 | [../design-system/](../design-system/) | الـ UI | أي تعديل في UI |
@@ -40,6 +41,7 @@
 | [TDR-0005](decisions/TDR-0005-analytic-simulation-model.md) | الـ simulation نموذج تحليلي (queueing) مش benchmark | accepted |
 | [TDR-0006](decisions/TDR-0006-design-system-two-faces.md) | الـ design system له وجهين: game shell حاد، وPlayground بـ radius | accepted |
 | [TDR-0007](decisions/TDR-0007-spec-driven-and-docs-gate.md) | الشغل spec-driven، وكل task بتتسجّل وبتحدّث الـ docs | accepted |
+| [TDR-0008](decisions/TDR-0008-three-layers-ui-components-core.md) | تلات طبقات: UI، components، وbusiness logic في `core/` لوحده | accepted |
 
 ## فهرس الـ PRDs
 

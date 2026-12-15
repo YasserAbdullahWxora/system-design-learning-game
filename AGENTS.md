@@ -7,6 +7,7 @@ System Design Game: لعبة تعليم + Playground لتصميم الأنظمة
 | المجلد | بيحكم إيه |
 |---|---|
 | [docs/design-system/](docs/design-system/README.md) | **أي شكل أو UI**: tokens، components، patterns |
+| [docs/engineering/architecture.md](docs/engineering/architecture.md) | **أي كود في `web/`**: UI / components / business logic (`core/`) والـ dependencies والاختبار ([TDR-0008](docs/engineering/decisions/TDR-0008-three-layers-ui-components-core.md)) |
 | [docs/engineering/](docs/engineering/README.md) | القرارات (TDR)، الـ requirements (PRD)، وسجل الـ tasks |
 | [docs/engineering/release-tracker.md](docs/engineering/release-tracker.md) | رقم كل task `T-NNN` وإيه اتعمل |
 | [docs/engineering/task-template.md](docs/engineering/task-template.md) | **قالب أي task** (الحقول والأقسام). كل `spec.md` لازم يتبعه |
@@ -19,6 +20,7 @@ System Design Game: لعبة تعليم + Playground لتصميم الأنظمة
 ### قبل ما تبدأ أي task
 1. اقرأ آخر 10 أسطر من [release-tracker.md](docs/engineering/release-tracker.md)، وفهرس [TDRs وPRDs](docs/engineering/README.md)، وافتح اللي يخص المنطقة اللي هتلمسها. **ما تعاكسش TDR `accepted`.** شايفه غلط؟ اقترح TDR جديد يحل محله واسأل Yasser.
 2. هتغيّر UI (أي `.tsx` أو `.css` ظاهر للمستخدم)؟ **اقرأ [docs/design-system/](docs/design-system/README.md) كله قبل ما تكتب سطر**: [tokens](docs/design-system/tokens.md)، [components](docs/design-system/components.md)، [patterns](docs/design-system/patterns.md). استخدم اللي موجود، ومفيش لون/ظل/radius/حجم مكتوب بإيدك.
+2b. هتكتب أو تغيّر كود في `web/`؟ **اقرا [architecture.md](docs/engineering/architecture.md) قبل ما تكتب سطر**: الـ UI تعرض، الـ components بتاخد props وبتطلّع events، و**كل الـ business logic في `core/`** من غير React ولا DOM ولا storage مباشر، ومعاه unit test في `web/test/` من غير ما الـ UI تدخل. ما تحطش قاعدة جديدة في component أو hook أو `BoardController.ts`. الـ spec لازم تقول كل خطوة في الـ How في أنهي طبقة.
 3. الـ task مخططة بالفعل (Status `planned`)؟ افتح الـ `spec.md` بتاعها من عمود الـ tracker واشتغل بيها، وغيّر Status لـ `in progress`. جديدة؟ سطر جديد برقم = آخر رقم + 1، وفولدر `docs/engineering/version-N/T-NNN-<slug>/spec.md` (skill `plan-new-feature` بيعمله).
 
 ### Notion (لوحة الـ tasks)
