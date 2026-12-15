@@ -8,7 +8,7 @@
 | Assignee | Yasser Abdullah |
 | Priority | P2 |
 | Type | Fix |
-| PR | - (commit مباشر على main) |
+| PR | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/62 |
 | Summary | تسمية الـ frame بتحتاج دبل كليك من غير hint. الـ frame الجديد يفتح في التعديل مباشرة. |
 | Created | 2026-12-15 |
 | Last updated | 2026-12-15 |
