@@ -2,6 +2,8 @@
  * «رتّب البورد»: lay the design out in columns by distance from the user (left → right). Pure: no React, no DOM.
  * Column 0 = the user(s); every arrow points to a later column. Components no arrow reaches go in a last column.
  * Inside a column a card sits near its parents (then the old top-to-bottom order), centered on the old middle.
+ * The cards no arrow reaches (a fresh board of loose cards) are not one tall column: they go in a grid after the
+ * others, one group of columns per category (edge → compute → data → async), at most `maxRows` cards tall.
  */
 /** w, h = a resized card's own size (missing = the default card size in TidyOptions). */
 export interface LayoutNode { id: string; type: string; x: number; y: number; w?: number; h?: number }
@@ -16,7 +18,14 @@ export interface TidyOptions {
   gapY?: number;
   /** grid the positions snap to */
   grid?: number;
+  /** a component type's category (edge / compute / data / async…): the cards no arrow reaches are grouped by it */
+  cat?: (type: string) => string;
+  /** the most cards in one column of the cards no arrow reaches (more go in the next column of their category) */
+  maxRows?: number;
 }
+
+/** The order of the categories among the cards no arrow reaches: the way a request travels. */
+const CAT_ORDER = ['edge', 'compute', 'data', 'async'];
 
 /**
  * Each component's column: the longest chain of arrows from the user, so every arrow points to a later column
@@ -60,11 +69,19 @@ export function tidyLayout(nodes: LayoutNode[], edges: LayoutEdge[], o: TidyOpti
   const depth = depthFromClient(nodes, edges);
   const last = Math.max(-1, ...depth.values()) + 1;
   const cols = new Map<number, LayoutNode[]>();
+  const loose: LayoutNode[] = [];
   for (const n of [...nodes].sort((a, b) => a.y - b.y || a.x - b.x)) {
-    const d = depth.get(n.id) ?? last;
+    const d = depth.get(n.id);
+    if (d === undefined) { loose.push(n); continue; }
     if (!cols.has(d)) cols.set(d, []);
     cols.get(d)!.push(n);
   }
+  // the loose cards: a group of columns per category, in the order a request travels, each at most maxRows tall
+  const maxRows = Math.max(1, o.maxRows ?? 5);
+  const catOf = (n: LayoutNode) => (o.cat ? o.cat(n.type) : 'other');
+  const groups = [...new Set([...CAT_ORDER, ...loose.map(catOf)])].map((c) => loose.filter((n) => catOf(n) === c)).filter((g) => g.length);
+  let colKey = last;
+  for (const g of groups) for (let i = 0; i < g.length; i += maxRows) cols.set(colKey++, g.slice(i, i + maxRows));
   // inside a column, a card sits near the cards that point at it (fewer crossing arrows); ties keep the old order
   const row = new Map<string, number>();
   for (const d of [...cols.keys()].sort((a, b) => a - b)) {

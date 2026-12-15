@@ -1,7 +1,8 @@
 /*
  * The connect picker: opens when you connect two components in the Playground, before the arrow is added.
  * It offers only what makes sense for the pair (core/edgeRules.ts optionsFor): App → Read Replica gets SQL, never an
- * async Event. Click (or 1–4, Enter for the first) adds the arrow; Esc, × or a click outside adds nothing.
+ * async Event. Click (or 1–4, Enter for the first) adds the arrow. A click outside keeps the recommended (first) type, so
+ * connecting several pairs in a row never loses an arrow; Esc or × adds nothing.
  */
 import { useEffect, useRef } from 'react'
 import type { BoardController } from './BoardController'
@@ -24,9 +25,9 @@ export function ConnectPicker({ ctrl }: { ctrl: BoardController }) {
         ctrl.confirmLink(options[n - 1])
       }
     }
-    // a click anywhere outside the picker cancels (capture: before the board acts on it)
+    // a click anywhere outside the picker moves on and keeps the recommended type (capture: before the board acts on it)
     const down = (ev: PointerEvent) => {
-      if (box.current && !box.current.contains(ev.target as Node)) ctrl.confirmLink(null)
+      if (box.current && !box.current.contains(ev.target as Node)) ctrl.confirmLink(options[0] ?? null)
     }
     window.addEventListener('keydown', key, true)
     window.addEventListener('pointerdown', down, true)

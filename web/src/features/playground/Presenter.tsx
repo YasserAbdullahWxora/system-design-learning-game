@@ -4,12 +4,21 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import type { BoardApi } from '@/features/board/types'
-import { slidesOf, viewFor, type SlideBox } from '@/features/board/slides'
+import { overviewOf, slidesOf, viewFor, type SlideBox } from '@/features/board/slides'
+
+/** the slide bar (36px + its 18px gap) must never sit on a slide */
+const BAR = 64
 
 type Props = { board: BoardApi; onExit: () => void }
 
 export function Presenter({ board, onExit }: Props) {
-  const [slides] = useState<SlideBox[]>(() => slidesOf(board.getGraph().stickies || []))
+  // the whole design first (when there are two frames or more), then every frame in reading order
+  const [slides] = useState<SlideBox[]>(() => {
+    const g = board.getGraph()
+    const frames = slidesOf(g.stickies || [])
+    const all = overviewOf(g.nodes, frames, 'نظرة عامة')
+    return all ? [all, ...frames] : frames
+  })
   const before = useRef<{ x: number; y: number; z: number } | null>(null)
   const [i, setI] = useState(0)
   const n = slides.length
@@ -29,12 +38,15 @@ export function Presenter({ board, onExit }: Props) {
     const go = () => {
       const s = slides[i]
       if (!s) return
-      const v = viewFor(s, board.el.clientWidth, board.el.clientHeight)
+      const v = viewFor(s, board.el.clientWidth, board.el.clientHeight, 48, BAR)
       board.setView(v.x, v.y, v.z)
     }
     go()
+    // the board changes size when the panels hide for the show (no window resize): follow the board itself
+    const ro = new ResizeObserver(go)
+    ro.observe(board.el)
     window.addEventListener('resize', go)
-    return () => window.removeEventListener('resize', go)
+    return () => { ro.disconnect(); window.removeEventListener('resize', go) }
   }, [board, i, slides])
 
   useEffect(() => {
@@ -65,7 +77,7 @@ export function Presenter({ board, onExit }: Props) {
         ›
       </button>
       <span className="pp-count latin" data-testid="pg-present-count" aria-live="polite">{i + 1} / {n}</span>
-      <b className="pp-title" data-testid="pg-present-title" dir="auto">{cur?.text || 'سلايد ' + (i + 1)}</b>
+      <b className="pp-title" data-testid="pg-present-title" dir="auto">{cur?.text || 'Frame ' + (i + 1)}</b>
       <button className="pp-btn" data-testid="pg-present-next" aria-label="السلايد اللي بعده" disabled={i === n - 1} onClick={() => setI(i + 1)}>
         ‹
       </button>

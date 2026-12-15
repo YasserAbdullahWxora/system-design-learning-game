@@ -414,8 +414,21 @@ export class BoardController implements BoardApi {
         if (!this.nodes.some((n) => Math.abs(n.x - x) < NW + 8 && Math.abs(n.y - y) < NH + 8)) return { x, y }
       }
     }
-    return { x: snap((left + 150 + Math.random() * 100 - px) / z), y: snap((top + Math.random() * 100 - py) / z) }
+    // the roomy spots are taken: pack the open screen tighter, row by row
+    const free = (x: number, y: number) => !this.nodes.some((n) => Math.abs(n.x - x) < NW + 8 && Math.abs(n.y - y) < NH + 8)
+    const x1 = W - right - 10 - NW * z, y1 = H - 70 - NH * z
+    for (let vy = top; vy <= y1; vy += (NH + 14) * z) {
+      for (let vx = left + 10; vx <= x1; vx += (NW + 16) * z) {
+        const x = snap((vx - px) / z), y = snap((vy - py) / z)
+        if (free(x, y)) return { x, y }
+      }
+    }
+    // the screen is full: go under everything and zoom out to show it (addNode refits)
+    this.refitAfterAdd = true
+    const bottom = Math.max(...this.nodes.map((n) => n.y + this.sizeOf(n).h)), x0 = Math.min(...this.nodes.map((n) => n.x))
+    return { x: snap(x0), y: snap(bottom + 16) }
   }
+  private refitAfterAdd = false
 
   /** Add a component; x, y (if given) are view-local (relative to the board's top-left). */
   addNode(type: string, x?: number, y?: number, silent?: boolean) {
@@ -430,6 +443,7 @@ export class BoardController implements BoardApi {
     this.nodes.push(n)
     this.popped.add(n.id)
     this.redraw()
+    if (this.refitAfterAdd) { this.refitAfterAdd = false; if (this.tools === 'full') this.fit() }
     if (!silent) {
       sfx('drop')
       this.select(n.id)
@@ -500,6 +514,9 @@ export class BoardController implements BoardApi {
     sfx('connect')
     this.redraw()
     this.changed()
+    // say it: a connection that is added without a visible step must not look like one that was lost
+    const name = (n: typeof a) => n.label || registry.comp[n.type]?.label || n.id
+    this.opts.onToast?.(`اتوصّل: ${name(a)} ← ${name(b)} (${c.protocol})`, 'good')
   }
   /** Set a component's instances / capacity / hit rate (null = back to the default). One undo step. */
   setNodeConfig(id: string, patch: { [K in keyof NodeConfig]?: NodeConfig[K] | null }) {
@@ -763,7 +780,7 @@ export class BoardController implements BoardApi {
   tidy() {
     if (this.running || this.tidying || this.nodes.length < 2) return
     const cards = this.cards
-    const pos = tidyLayout(this.nodes, this.edges, { ...this.size, gapX: cards ? 90 : 60, gapY: cards ? 40 : 30 })
+    const pos = tidyLayout(this.nodes, this.edges, { ...this.size, gapX: cards ? 90 : 60, gapY: cards ? 40 : 30, cat: (t) => registry.comp[t]?.cat || 'other' })
     if (this.nodes.every((n) => pos[n.id] && pos[n.id].x === n.x && pos[n.id].y === n.y)) {
       this.opts.onToast?.('البورد مترتّبة أصلاً.')
       return
