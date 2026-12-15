@@ -13,13 +13,14 @@
 | [notion-sync.md](notion-sync.md) | مرجع Notion الوحيد: الـ database، الـ properties، ومتى بيتحدّث | plan / start / finish |
 | [release-tracker.md](release-tracker.md) | رقم كل task `T-NNN`، إيه اتعمل، إمتى، في أنهي PR، وإيه الـ docs اللي اتلمست | **كل task** |
 | [../design-system/](../design-system/) | الـ UI | أي تعديل في UI |
-| [version-1/](version-1/README.md) (وكل `version-N/`) | فولدر لكل task باسمها: `T-NNN-<slug>/spec.md` + `mockups/` (POC وmock-ups) + `notes/` | بداية كل task (من `plan-new-feature`) |
+| [v1/](v1/README.md) (وكل `v<N>/`) | الـ tasks اللي لسه ماخلصتش، فولدر لكل task باسمها: `T-NNN-<slug>/spec.md` + `mockups/` (POC وmock-ups) + `notes/` | بداية كل task (من `plan-new-feature`) |
+| `done/` | نفس شكل الفولدرات، بس للـ tasks اللي Status بتاعها Shipped. `npm run task -- done` بينقل الفولدر هنا لوحده | لما تحتاج spec task خلصت |
 | [../competitors/](../competitors/) | معرفتنا عن المنافسين | لما تبحث عن حاجة جديدة |
 
 ## الفرق بينهم
 
 - **PRD** = *إيه* و*ليه* (المنتج). بيتغيّر لما الـ scope أو الـ acceptance يتغيّر.
-- **Spec** (`version-N/T-NNN-<slug>/spec.md`) = *إزاي* لـ task واحدة (الخطة التنفيذية). الـ POC والـ mock-ups بتتحط جنبها في `mockups/`. بتتقفل لما الـ task تخلص.
+- **Spec** (`v<N>/T-NNN-<slug>/spec.md`) = *إزاي* لـ task واحدة (الخطة التنفيذية). الـ POC والـ mock-ups بتتحط جنبها في `mockups/`. بتتقفل لما الـ task تخلص، وفولدرها بيتنقل من `v<N>/` لـ `done/`.
 - **TDR** = *اخترنا إيه من بين إيه، وليه*. **ما بيتعدّلش بعد ما يتقبل** (بنكتب TDR جديد يحل محله ونعلّم القديم `superseded by`).
 - **Tracker** = *إيه اللي حصل فعلًا*.
 

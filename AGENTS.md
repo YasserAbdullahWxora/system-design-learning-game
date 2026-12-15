@@ -8,7 +8,7 @@ System Design Game: لعبة تعليم + Playground لتصميم الأنظمة
 
 | بتعمل إيه | اقرا إيه |
 |---|---|
-| أي task | `spec.md` بتاعها في `docs/engineering/version-N/T-NNN-<slug>/` + الـ TDR/PRD اللي الـ spec بتشاور عليهم. **ما تعاكسش TDR `accepted`** (شايفه غلط؟ اقترح TDR جديد واسأل Yasser) |
+| أي task | `spec.md` بتاعها في `docs/engineering/v<N>/T-NNN-<slug>/` (لسه ماخلصتش) أو `docs/engineering/done/T-NNN-<slug>/` (Shipped) + الـ TDR/PRD اللي الـ spec بتشاور عليهم. **ما تعاكسش TDR `accepted`** (شايفه غلط؟ اقترح TDR جديد واسأل Yasser) |
 | task جديدة | `tail -10` من [release-tracker.md](docs/engineering/release-tracker.md)، و`grep` في `decisions/` و`prd/` على كلمات الفيتشر. مش الفهرس كله |
 | كود في `web/` | [architecture.md](docs/engineering/architecture.md) مرة واحدة: UI تعرض، components props/events، **كل الـ business logic في `core/`** (من غير React ولا DOM ولا storage مباشر) ومعاها unit test في `web/test/` ([TDR-0008](docs/engineering/decisions/TDR-0008-three-layers-ui-components-core.md)) |
 | UI (`.tsx`/`.css` ظاهر) | [design-system/README.md](docs/design-system/README.md) (الفهرس) وبعدين الصفحة اللي محتاجها بس (tokens / components / patterns). استخدم الموجود، ومفيش لون/ظل/radius/حجم مكتوب بإيدك |

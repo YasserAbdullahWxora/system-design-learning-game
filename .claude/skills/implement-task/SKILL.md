@@ -1,6 +1,6 @@
 ---
 name: implement-task
-description: Implements ONE planned task of the System Design game (a T-NNN with a spec in docs/engineering/version-N/T-NNN-slug/spec.md), end to end, flipping the status to In Progress at the start (spec, tracker, Notion). Stops and asks first if the spec has a [CRITICAL] open question. Use when the user says, in any words or language, to build/implement/start/execute a specific task: "implement T-079", "نفّذ التاسك دي", "ابدأ T-081", "اشتغل على التاسك اللي احنا فيها", "implement task". Works on the one task only, never its neighbours. For planning use plan-new-feature; for research and variants use groom-task; to close, mark Shipped and merge use finalize-task.
+description: Implements ONE planned task of the System Design game (a T-NNN with a spec in docs/engineering/v<N>/T-NNN-slug/spec.md), end to end, flipping the status to In Progress at the start (spec, tracker, Notion). Stops and asks first if the spec has a [CRITICAL] open question. Use when the user says, in any words or language, to build/implement/start/execute a specific task: "implement T-079", "نفّذ التاسك دي", "ابدأ T-081", "اشتغل على التاسك اللي احنا فيها", "implement task". Works on the one task only, never its neighbours. For planning use plan-new-feature; for research and variants use groom-task; to close, mark Shipped and merge use finalize-task.
 ---
 
 # Implement one task
