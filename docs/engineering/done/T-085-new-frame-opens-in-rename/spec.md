@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Task | T-085 |
-| Status | In Progress |
+| Status | Shipped |
 | Reporter | Yasser Abdullah |
 | Assignee | Yasser Abdullah |
 | Priority | P2 |
@@ -66,7 +66,7 @@ e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة ال
 
 ## Review after a month
 (بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
-- Review date: -
+- Review date: 2027-01-14
 - Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.
