@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Task | T-081 |
-| Status | To Do |
+| Status | Shipped |
 | Reporter | Yasser Abdullah |
 | Assignee | Yasser Abdullah |
 | Priority | P1 |
@@ -32,8 +32,8 @@ Files:
 - `web/src/index.css` (حسب الـ design system، patterns.md → Layout)
 
 ## Acceptance criteria
-- [ ] [e2e] **B** الـ zoom قبل التشغيل = بعده
-- [ ] [e2e] **B** الـ panel بيتطوي وبيفتح
+- [x] [e2e] **B** الـ zoom قبل التشغيل = بعده (`e2e/specs/uat-sim-keeps-zoom.spec.ts`)
+- [x] [e2e] **B** الـ panel بيتطوي وبيفتح ويفتكر
 - [ ] [ux] الـ board ظاهرة ≥ 70% من العرض أثناء التشغيل عند 1440 و1024
 - [ ] [ux] مفيش تغطية للـ board من الـ pre-flight
 - [ ] [UAT] tablet
@@ -51,7 +51,7 @@ Files:
 - تشغيل وإيقاف متكرر
 
 ## Open questions
-- الـ panel يبدأ مفتوح ولا مطوي؟ مقترح: مفتوح أول مرة ويفتكر آخر حالة. (يحسمها Yasser، بعد الـ mockup)
+- الـ panel يبدأ مفتوح ولا مطوي؟ Assumed: مفتوح أول مرة ويفتكر آخر حالة (2026-12-15). الـ pre-flight (`.pg-valid-stack`) ما اتغيّرش: بيختفي وقت التشغيل أصلًا.
 
 ## Competitors
 | Tool | Has it? | How | Source + date |
@@ -72,7 +72,7 @@ e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة ال
 
 ## Review after a month
 (بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
-- Review date: -
+- Review date: 2027-01-14
 - Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.

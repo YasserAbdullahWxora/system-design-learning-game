@@ -54,9 +54,20 @@ type Props = {
   off?: boolean
 }
 
+const FOLD_KEY = 'sdg.simPanelFolded'
+
 export function SimPanel({ board, design, sim, requirements, title: ucTitle, open, setOpen, scoreRef, dockRef, off, onLive }: Props) {
   // live traffic runs; the side panel only shows then
   const [live, setLive] = useState(false)
+  // the panel can be folded to its header; the choice is remembered (the board keeps its zoom either way)
+  const [folded, setFolded] = useState(() => {
+    try { return localStorage.getItem(FOLD_KEY) === '1' } catch { return false }
+  })
+  const toggleFold = () => {
+    const v = !folded
+    setFolded(v)
+    try { localStorage.setItem(FOLD_KEY, v ? '1' : '0') } catch { /* storage unavailable: the choice lasts for this visit */ }
+  }
   useEffect(() => onLive?.(live), [live, onLive])
   const scn = useRef<Scenario>(CALM)
   // the scenario as the buttons show it, and the design it was set on (a board edit brings everything back)
@@ -251,7 +262,7 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
 
   return (
     <>
-      <aside className="pg-run fl" data-testid="pg-sim" ref={scoreRef} hidden={!live} aria-label="نتيجة التشغيل">
+      <aside className={'pg-run fl' + (folded ? ' folded' : '')} data-testid="pg-sim" data-folded={folded} ref={scoreRef} hidden={!live} aria-label="نتيجة التشغيل">
         <header className="run-head">
           <span className="run-live">
             <i />
@@ -260,6 +271,9 @@ export function SimPanel({ board, design, sim, requirements, title: ucTitle, ope
           <span className="run-peak">
             الذروة <b className="latin">x{sim.spike}</b>
           </span>
+          <button className="run-fold" data-testid="pg-sim-fold" aria-expanded={!folded} aria-label={folded ? 'افتح نتيجة التشغيل' : 'اطوي نتيجة التشغيل'} onClick={toggleFold}>
+            <Icon name="chev" size={14} className="chev" />
+          </button>
         </header>
 
         <div id="verdict" data-testid="pg-verdict">

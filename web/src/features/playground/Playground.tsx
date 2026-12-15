@@ -132,7 +132,6 @@ export function Playground() {
   const rail = useRef<HTMLElement>(null)
   const lib = useRef<HTMLElement>(null)
   const score = useRef<HTMLElement>(null)
-  const panelShown = useRef(false)
   const dock = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -199,13 +198,7 @@ export function Playground() {
       // on a small tablet the results are a sheet under the bars, so the design fits below it instead of beside it
       const sheet = narrow && scoreW ? score.current!.offsetTop + score.current!.offsetHeight : 0
       b.fitPad = { top: Math.max(sh.clientWidth < COMPACT_BELOW ? bars + 12 : 64, sheet + 12), right, left: narrow ? 20 : scoreW ? scoreW + 30 : 64, bottom: dock.current!.offsetHeight + 30 }
-      // the side panel just came or went (traffic started / stopped): glide the design into the free area
-      if (!!scoreW !== panelShown.current) {
-        panelShown.current = !!scoreW
-        b.world?.classList.add('glide')
-        b.fit()
-        setTimeout(() => b.world?.classList.remove('glide'), 400)
-      }
+      // the side panel coming or going never moves the user's view (zoom and pan stay as they set them)
       // the dock centers in the free area, never under the drawer
       sh.style.setProperty('--freeR', right + 'px')
       sh.classList.toggle('dock-compact', sh.clientWidth - right - 140 < 800)

@@ -246,6 +246,12 @@
    ink so it reads), the bottleneck, then the notes as plain rows. No boxes inside boxes. */
 .pg-run { top: 10px; left: 10px; width: 300px; direction: rtl; display: flex; flex-direction: column; max-height: calc(100% - 120px); overflow: hidden; animation: run-in .18s ease-out; }
 .pg-run[hidden] { display: none; }
+.pg-run .run-fold { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-inline-start: .4rem; border: 0; border-radius: 8px; background: transparent; color: hsl(var(--muted-foreground)); cursor: pointer; }
+.pg-run .run-fold:hover { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
+.pg-run .run-fold .chev { transform: rotate(180deg); transition: transform .15s; }
+.pg-run.folded .run-fold .chev { transform: none; }
+.pg-run.folded { width: auto; min-width: 190px; }
+.pg-run.folded > :not(.run-head) { display: none; }
 @keyframes run-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .pg-run .run-head { display: flex; align-items: center; justify-content: space-between; padding: .6rem .85rem .2rem; font-size: .78rem; font-weight: 800; color: hsl(var(--muted-foreground)); }
 .pg-run .run-live { display: inline-flex; align-items: center; gap: .4rem; color: hsl(var(--foreground)); }
