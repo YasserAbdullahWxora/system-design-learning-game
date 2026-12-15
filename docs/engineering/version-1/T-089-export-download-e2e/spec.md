@@ -1,47 +1,70 @@
-# T-089 (M2): التأكد إن PNG وSVG وPDF بينزلوا فعلًا
+# T-089: التأكد إن PNG وSVG وPDF بينزلوا فعلًا
 
-Status: planned        Date: 2026-12-15        Owner: Yasser
-Version: 1 (قياس)        Persona: interviewee
-PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md)        TDRs: —        Source: [plan-uat-fixes.md](../../../plan-uat-fixes.md), [uat-interview-comparison.md](../../../uat-interview-comparison.md)
+| Field | Value |
+|---|---|
+| Task | T-089 |
+| Status | To Do |
+| Priority | Measure |
+| Type | Measure |
+| Author (Reporter) | Yasser Abdullah |
+| Assignee | Yasser Abdullah |
+| Version | Version 1 |
+| Created | 2026-12-15 |
+| PR | - (commit مباشر على main) |
+| Commit | - |
+| Legacy ID | M2 |
+| Docs touched | - |
+| PRD | [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) |
+| Notion | https://app.notion.com/p/43753313d7b181098948c8e338402a0d |
 
-## 1. المشكلة
-ما اتأكدناش إن الملفات بتنزل؛ SVG وPDF وShare link وMermaid ما اتجرّبوش في الـ UAT.
+## Summary
+التأكد إن PNG وSVG وPDF بينزلوا فعلًا: الـ export هو اللي بيطلع من الأداة للـ interviewer.
 
-## 2. ليه مهم
-الـ export هو اللي بيطلع من الأداة للـ interviewer.
+## What / Why / How
+**What:** ما اتأكدناش إن الملفات بتنزل؛ SVG وPDF وShare link وMermaid ما اتجرّبوش في الـ UAT.
 
-## 3. اللي عند المنافسين
-| Tool | عنده؟ | إزاي | مصدر + تاريخ |
-|---|---|---|---|
-| PaperDraw | جزئي/مختلف | PNG: داس ومفيش ملف ظاهر (verified). | [UAT](../../../uat-interview-comparison.md) 2026-12-15 |
-| Breakscale / systemInPain / System Design Sandbox | unknown | ما اتبحثش لهذا التاسك؛ راجع [docs/competitors/](../../../competitors/README.md) قبل البناء | — |
+**Why:** الـ export هو اللي بيطلع من الأداة للـ interviewer.
 
-## 4. الحل
+**How:**
 - e2e بيستنى `download` event لكل صيغة ويتأكد إن الملف مش فاضي.
 
-**الملفات:**
+Files:
 - `e2e/specs/`
 
-## 5. الـ scope
-**جوه:** PNG، SVG، PDF، Mermaid، Share link
-**برا (دلوقتي):** —
-
-## 6. التوافق
-- البوردات المحفوظة تفتح من غير تغيير ([TDR-0003](../../decisions/TDR-0003-boards-in-localstorage-versioned.md)).
-- أي تغيير في الأرقام يتراجع مقابل golden designs ([TDR-0005](../../decisions/TDR-0005-analytic-simulation-model.md)).
-- لو التاسك بتغيّر UI: [design-system](../../../design-system/README.md) + سطر في CHANGELOG (إجباري، [AGENTS.md](../../../../AGENTS.md)).
-
-## 7. معايير القبول
+## Acceptance criteria
 - [ ] [e2e] **B** download event + حجم > 0 لكل صيغة
 - [ ] [e2e] Share link يفتح read-only
 
 (**B** = blocker. Done = كل الـ B تعدّي و≥ 80% من الباقي.)
 
-## 8. المخاطر
+## Scope
+**In scope:** PNG، SVG، PDF، Mermaid، Share link
+**Out of scope:** —
+
+## Edge cases
+- download blocker
+- PDF كبير
+- Safari
+- اسم عربي
+
+## Open questions
+- نتحقق من المحتوى ولا الحجم بس؟ مقترح: الحجم + الـ signature (PNG/PDF/SVG header).
+
+## Competitors
+| Tool | Has it? | How | Source + date |
+|---|---|---|---|
+| PaperDraw | جزئي/مختلف | PNG: داس ومفيش ملف ظاهر (verified). | [UAT](../../../uat-interview-comparison.md) 2026-12-15 |
+| Breakscale / systemInPain / System Design Sandbox | unknown | ما اتبحثش؛ راجع [docs/competitors/](../../../competitors/README.md) قبل البناء | - |
+
+## Compatibility
+- البوردات المحفوظة تفتح من غير تغيير ([TDR-0003](../../decisions/TDR-0003-boards-in-localstorage-versioned.md)).
+- أي تغيير في الأرقام يتراجع مقابل golden designs ([TDR-0005](../../decisions/TDR-0005-analytic-simulation-model.md)).
+- لو التاسك بتغيّر UI: [design-system](../../../design-system/README.md) + سطر في CHANGELOG ([AGENTS.md](../../../../AGENTS.md)).
+
+## Risks
 n/a
 
-## 9. خطة الاختبار
-الـ e2e في `e2e/specs/uat-*.spec.ts` (التاسك دي بتضيف spec أو أكتر)، والـ unit في `web/test/`، وإعادة الـ UAT في [T-092](../T-092-re-run-uat-and-compare/spec.md). **ابدأ بـ test بيفشل يثبت المشكلة** (خطوة 0 في [الخطة](../../../plan-uat-fixes.md)).
+## Test plan
+e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة الـ UAT في [T-092](../T-092-re-run-uat-and-compare/spec.md). **ابدأ بـ test بيفشل يثبت المشكلة.**
 
-## 10. ملفات إضافية في الفولدر
-`mockups/` للـ mockups/POC (HTML)، و`notes/` لأي بحث. فاضيين لحد ما حد يحتاجهم.
+`mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.

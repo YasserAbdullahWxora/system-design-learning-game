@@ -8,6 +8,7 @@
 |---|---|---|
 | [decisions/](decisions/) | **TDR** (Technical Decision Record): قرار تقني، ليه، وإيه البدايل | أي قرار بيصعب الرجوع فيه، أو بيأثر على أكتر من ملف، أو اتناقشنا فيه |
 | [prd/](prd/) | **PRD** (Product Requirements): المشكلة، لمين، الـ scope، معايير القبول | feature جديدة، أو تغيير في scope موجود |
+| [task-template.md](task-template.md) | **قالب أي task** والحقول اللي بتتزامن مع Notion | عند كتابة أي spec |
 | [release-tracker.md](release-tracker.md) | رقم كل task `T-NNN`، إيه اتعمل، إمتى، في أنهي PR، وإيه الـ docs اللي اتلمست | **كل task** |
 | [../design-system/](../design-system/) | الـ UI | أي تعديل في UI |
 | [version-1/](version-1/README.md) (وكل `version-N/`) | فولدر لكل task باسمها: `T-NNN-<slug>/spec.md` + `mockups/` (POC وmock-ups) + `notes/` | بداية كل task (من `plan-new-feature`) |

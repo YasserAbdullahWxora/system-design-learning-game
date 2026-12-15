@@ -1,40 +1,40 @@
-# T-083 (P1.5): الـ edges: نقطة خروج لكل edge وlabels أكبر في الـ presentation
+# T-083: الـ edges: نقطة خروج لكل edge وlabels أكبر في الـ presentation
 
-Status: planned        Date: 2026-12-15        Owner: Yasser
-Version: 1 (P1)        Persona: interviewee
-PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md)        TDRs: —        Source: [plan-uat-fixes.md](../../../plan-uat-fixes.md), [uat-interview-comparison.md](../../../uat-interview-comparison.md)
+| Field | Value |
+|---|---|
+| Task | T-083 |
+| Status | To Do |
+| Priority | P1 |
+| Type | Fix |
+| Author (Reporter) | Yasser Abdullah |
+| Assignee | Yasser Abdullah |
+| Version | Version 1 |
+| Created | 2026-12-15 |
+| PR | - (commit مباشر على main) |
+| Commit | - |
+| Legacy ID | P1.5 |
+| Docs touched | - |
+| PRD | [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) |
+| Notion | https://app.notion.com/p/43753313d7b181b2865ac6134a374b8a |
 
-## 1. المشكلة
-5 خطوط بتطلع من نفس النقطة على App Server متراكبة، والـ labels (HTTPS / Replication) صغيرة جدًا، والـ replica edge متقطّع وغير واضح (friction #8).
+## Summary
+الـ edges: نقطة خروج لكل edge وlabels أكبر في الـ presentation: الشرح بيتعمل على الأسهم
 
-## 2. ليه مهم
-الشرح بيتعمل على الأسهم؛ لو اتراكبت الـ interviewer مش بيقدر يتابع.
+## What / Why / How
+**What:** 5 خطوط بتطلع من نفس النقطة على App Server متراكبة، والـ labels (HTTPS / Replication) صغيرة جدًا، والـ replica edge متقطّع وغير واضح (friction #8).
 
-## 3. اللي عند المنافسين
-| Tool | عنده؟ | إزاي | مصدر + تاريخ |
-|---|---|---|---|
-| PaperDraw | جزئي/مختلف | الـ edges بتتداخل وتعدّي من فوق الكروت (verified، UAT 2026-12-15). | [UAT](../../../uat-interview-comparison.md) 2026-12-15 |
-| Breakscale / systemInPain / System Design Sandbox | unknown | ما اتبحثش لهذا التاسك؛ راجع [docs/competitors/](../../../competitors/README.md) قبل البناء | — |
+**Why:** الشرح بيتعمل على الأسهم؛ لو اتراكبت الـ interviewer مش بيقدر يتابع.
 
-## 4. الحل
+**How:**
 - الـ edges بتتوزّع على جوانب الكارت (نقطة خروج لكل edge).
 - الـ labels أكبر في وضع الـ presentation.
 - محتاج mockup: ضعه في `mockups/`.
 
-**الملفات:**
+Files:
 - `web/src/features/board/Board.tsx`
 - `web/src/features/board/geometry.ts`
 
-## 5. الـ scope
-**جوه:** توزيع نقاط الخروج، labels أكبر في العرض
-**برا (دلوقتي):** edge bundling
-
-## 6. التوافق
-- البوردات المحفوظة تفتح من غير تغيير ([TDR-0003](../../decisions/TDR-0003-boards-in-localstorage-versioned.md)).
-- أي تغيير في الأرقام يتراجع مقابل golden designs ([TDR-0005](../../decisions/TDR-0005-analytic-simulation-model.md)).
-- لو التاسك بتغيّر UI: [design-system](../../../design-system/README.md) + سطر في CHANGELOG (إجباري، [AGENTS.md](../../../../AGENTS.md)).
-
-## 7. معايير القبول
+## Acceptance criteria
 - [ ] [unit] **B** 5 edges من كارت واحد = نقاط خروج مختلفة
 - [ ] [e2e] الـ edge المثبّت يدويًا (`eend.pinned`) ما بيتغيّرش
 - [ ] [manual] label أكبر في الـ presentation
@@ -42,11 +42,34 @@ PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md)        TDRs: —     
 
 (**B** = blocker. Done = كل الـ B تعدّي و≥ 80% من الباقي.)
 
-## 8. المخاطر
+## Scope
+**In scope:** توزيع نقاط الخروج، labels أكبر في العرض
+**Out of scope:** edge bundling
+
+## Edge cases
+- edge من الكارت لنفسه
+- كارتين فوق بعض
+- edge مثبّت يدويًا
+- 10+ edges من كارت
+
+## Open questions
+- bundling لو العدد > 6؟ مقترح: لاحقًا، مش في التاسك دي. (يحسمها Yasser)
+
+## Competitors
+| Tool | Has it? | How | Source + date |
+|---|---|---|---|
+| PaperDraw | جزئي/مختلف | الـ edges بتتداخل وتعدّي من فوق الكروت (verified، UAT 2026-12-15). | [UAT](../../../uat-interview-comparison.md) 2026-12-15 |
+| Breakscale / systemInPain / System Design Sandbox | unknown | ما اتبحثش؛ راجع [docs/competitors/](../../../competitors/README.md) قبل البناء | - |
+
+## Compatibility
+- البوردات المحفوظة تفتح من غير تغيير ([TDR-0003](../../decisions/TDR-0003-boards-in-localstorage-versioned.md)).
+- أي تغيير في الأرقام يتراجع مقابل golden designs ([TDR-0005](../../decisions/TDR-0005-analytic-simulation-model.md)).
+- لو التاسك بتغيّر UI: [design-system](../../../design-system/README.md) + سطر في CHANGELOG ([AGENTS.md](../../../../AGENTS.md)).
+
+## Risks
 الـ routing جزء حساس في الأداء (T-046): perf test لـ 300 edge لازم يفضل ماشي.
 
-## 9. خطة الاختبار
-الـ e2e في `e2e/specs/uat-*.spec.ts` (التاسك دي بتضيف spec أو أكتر)، والـ unit في `web/test/`، وإعادة الـ UAT في [T-092](../T-092-re-run-uat-and-compare/spec.md). **ابدأ بـ test بيفشل يثبت المشكلة** (خطوة 0 في [الخطة](../../../plan-uat-fixes.md)).
+## Test plan
+e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة الـ UAT في [T-092](../T-092-re-run-uat-and-compare/spec.md). **ابدأ بـ test بيفشل يثبت المشكلة.**
 
-## 10. ملفات إضافية في الفولدر
-`mockups/` للـ mockups/POC (HTML)، و`notes/` لأي بحث. فاضيين لحد ما حد يحتاجهم.
+`mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.

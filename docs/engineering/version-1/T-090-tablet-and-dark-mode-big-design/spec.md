@@ -1,47 +1,70 @@
-# T-090 (M3): tablet وdark mode على التصميم الكبير
+# T-090: tablet وdark mode على التصميم الكبير
 
-Status: planned        Date: 2026-12-15        Owner: Yasser
-Version: 1 (قياس)        Persona: interviewee
-PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md)        TDRs: —        Source: [plan-uat-fixes.md](../../../plan-uat-fixes.md), [uat-interview-comparison.md](../../../uat-interview-comparison.md)
+| Field | Value |
+|---|---|
+| Task | T-090 |
+| Status | To Do |
+| Priority | Measure |
+| Type | Measure |
+| Author (Reporter) | Yasser Abdullah |
+| Assignee | Yasser Abdullah |
+| Version | Version 1 |
+| Created | 2026-12-15 |
+| PR | - (commit مباشر على main) |
+| Commit | - |
+| Legacy ID | M3 |
+| Docs touched | - |
+| PRD | [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) |
+| Notion | https://app.notion.com/p/43753313d7b1813ba1b1c116952828ca |
 
-## 1. المشكلة
-ما اتجرّبش tablet ولا dark mode على بورد 16 node.
+## Summary
+tablet وdark mode على التصميم الكبير: الـ interviewer ممكن يكون على iPad.
 
-## 2. ليه مهم
-الـ interviewer ممكن يكون على iPad.
+## What / Why / How
+**What:** ما اتجرّبش tablet ولا dark mode على بورد 16 node.
 
-## 3. اللي عند المنافسين
-| Tool | عنده؟ | إزاي | مصدر + تاريخ |
-|---|---|---|---|
-| PaperDraw | unknown | n/a | [UAT](../../../uat-interview-comparison.md) 2026-12-15 |
-| Breakscale / systemInPain / System Design Sandbox | unknown | ما اتبحثش لهذا التاسك؛ راجع [docs/competitors/](../../../competitors/README.md) قبل البناء | — |
+**Why:** الـ interviewer ممكن يكون على iPad.
 
-## 4. الحل
+**How:**
 - شغّل `ux-verification` skill على بورد الـ chat بـ 16 node في light/dark وtablet كبير وصغير.
 
-**الملفات:**
+Files:
 - `.claude/skills/ux-verification/SKILL.md`
 - `docs/ux-audits/`
 
-## 5. الـ scope
-**جوه:** تقرير + screenshots
-**برا (دلوقتي):** —
-
-## 6. التوافق
-- البوردات المحفوظة تفتح من غير تغيير ([TDR-0003](../../decisions/TDR-0003-boards-in-localstorage-versioned.md)).
-- أي تغيير في الأرقام يتراجع مقابل golden designs ([TDR-0005](../../decisions/TDR-0005-analytic-simulation-model.md)).
-- لو التاسك بتغيّر UI: [design-system](../../../design-system/README.md) + سطر في CHANGELOG (إجباري، [AGENTS.md](../../../../AGENTS.md)).
-
-## 7. معايير القبول
+## Acceptance criteria
 - [ ] [manual] **B** تقرير في `docs/ux-audits/` بنتيجة لكل حجم
 
 (**B** = blocker. Done = كل الـ B تعدّي و≥ 80% من الباقي.)
 
-## 8. المخاطر
+## Scope
+**In scope:** تقرير + screenshots
+**Out of scope:** —
+
+## Edge cases
+- iPad portrait وlandscape
+- dark + RTL مع بعض
+- الكيبورد الافتراضي بيغطي الـ card bar
+- touch targets
+
+## Open questions
+- الأحجام بالظبط؟ مقترح: 1440 و1024×768 و768×1024. (يحسمها Yasser)
+
+## Competitors
+| Tool | Has it? | How | Source + date |
+|---|---|---|---|
+| PaperDraw | unknown | n/a | [UAT](../../../uat-interview-comparison.md) 2026-12-15 |
+| Breakscale / systemInPain / System Design Sandbox | unknown | ما اتبحثش؛ راجع [docs/competitors/](../../../competitors/README.md) قبل البناء | - |
+
+## Compatibility
+- البوردات المحفوظة تفتح من غير تغيير ([TDR-0003](../../decisions/TDR-0003-boards-in-localstorage-versioned.md)).
+- أي تغيير في الأرقام يتراجع مقابل golden designs ([TDR-0005](../../decisions/TDR-0005-analytic-simulation-model.md)).
+- لو التاسك بتغيّر UI: [design-system](../../../design-system/README.md) + سطر في CHANGELOG ([AGENTS.md](../../../../AGENTS.md)).
+
+## Risks
 n/a
 
-## 9. خطة الاختبار
-الـ e2e في `e2e/specs/uat-*.spec.ts` (التاسك دي بتضيف spec أو أكتر)، والـ unit في `web/test/`، وإعادة الـ UAT في [T-092](../T-092-re-run-uat-and-compare/spec.md). **ابدأ بـ test بيفشل يثبت المشكلة** (خطوة 0 في [الخطة](../../../plan-uat-fixes.md)).
+## Test plan
+e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة الـ UAT في [T-092](../T-092-re-run-uat-and-compare/spec.md). **ابدأ بـ test بيفشل يثبت المشكلة.**
 
-## 10. ملفات إضافية في الفولدر
-`mockups/` للـ mockups/POC (HTML)، و`notes/` لأي بحث. فاضيين لحد ما حد يحتاجهم.
+`mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.

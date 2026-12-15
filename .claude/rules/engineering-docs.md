@@ -7,3 +7,4 @@
 3. قرار تقني جديد = TDR جديد. scope اتغيّر = PRD. UI اتغيّر = حدّث docs/design-system/ + CHANGELOG.md.
 4. كل task ليها سطر T-NNN في docs/engineering/release-tracker.md (planned -> in progress -> shipped). الـ spec والـ mockups/POC جوه فولدر الـ task.
 5. قبل ما تقفّل: npm run check:docs لازم يعدّي.
+6. كل task spec.md بقالب docs/engineering/task-template.md. وكل task ليها صف في Notion (System Design Tasks: https://app.notion.com/p/43753313d7b18055a52ccea0fe1a15c8) بنفس T-NNN، وأي تغيير Status/PR/Commit بيتحدّث في الريبو وNotion مع بعض. لو Notion مش متاح قول كده صراحة.

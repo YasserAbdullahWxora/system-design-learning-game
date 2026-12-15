@@ -34,6 +34,7 @@ npm run check:docs
 - Fails on "UI files changed but the design system CHANGELOG did not" → update `docs/design-system/` and its `CHANGELOG.md` for what the task really changed, then rerun.
 - Fails on "no new T-NNN row" → add the task to `docs/engineering/release-tracker.md` (Status `shipped`, the PR number once known, the docs touched: `TDR-…`, `PRD-…`, `DS`).
 - Also check by hand: did the task take a technical decision (→ TDR) or change the scope (→ PRD)? If yes and the file is missing, write it first.
+- **Notion:** the task's row in *System Design Tasks* (https://app.notion.com/p/43753313d7b18055a52ccea0fe1a15c8) must match the spec: set Status to `Shipped` and fill PR, Commit and Docs touched (find the row by Task ID; its URL is in the spec's `Notion` field). Set the same values in the spec's header table. If the Notion tools are unavailable, say so in the final message.
 Include these docs in the task's commit. Do not go on while the check fails.
 
 ## 1. Branch

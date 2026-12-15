@@ -9,6 +9,8 @@ System Design Game: لعبة تعليم + Playground لتصميم الأنظمة
 | [docs/design-system/](docs/design-system/README.md) | **أي شكل أو UI**: tokens، components، patterns |
 | [docs/engineering/](docs/engineering/README.md) | القرارات (TDR)، الـ requirements (PRD)، وسجل الـ tasks |
 | [docs/engineering/release-tracker.md](docs/engineering/release-tracker.md) | رقم كل task `T-NNN` وإيه اتعمل |
+| [docs/engineering/task-template.md](docs/engineering/task-template.md) | **قالب أي task** (الحقول والأقسام). كل `spec.md` لازم يتبعه |
+| [Notion: System Design Tasks](https://app.notion.com/p/43753313d7b18055a52ccea0fe1a15c8) | لوحة الـ tasks (Board: To Do / In Progress / Shipped، Reporter، Assignee، PR). **نفس الـ T-NNN والحقول** بتتزامن معاها |
 | `docs/engineering/version-N/T-NNN-<slug>/` ([version-1](docs/engineering/version-1/README.md)) | **spec كل task** (`spec.md`) + `mockups/` و`notes/` لو في POC. **افتح فولدر الـ task قبل ما تشتغل عليها** |
 | [docs/competitors/](docs/competitors/README.md) · [docs/plan-*.md](docs) | معرفتنا عن المنافسين، والخطط الأصلية |
 
@@ -19,6 +21,11 @@ System Design Game: لعبة تعليم + Playground لتصميم الأنظمة
 2. هتغيّر UI (أي `.tsx` أو `.css` ظاهر للمستخدم)؟ **اقرأ [docs/design-system/](docs/design-system/README.md) كله قبل ما تكتب سطر**: [tokens](docs/design-system/tokens.md)، [components](docs/design-system/components.md)، [patterns](docs/design-system/patterns.md). استخدم اللي موجود، ومفيش لون/ظل/radius/حجم مكتوب بإيدك.
 3. الـ task مخططة بالفعل (Status `planned`)؟ افتح الـ `spec.md` بتاعها من عمود الـ tracker واشتغل بيها، وغيّر Status لـ `in progress`. جديدة؟ سطر جديد برقم = آخر رقم + 1، وفولدر `docs/engineering/version-N/T-NNN-<slug>/spec.md` (skill `plan-new-feature` بيعمله).
 
+### Notion (لوحة الـ tasks)
+- **task جديدة:** اكتب الـ spec بـ [القالب](docs/engineering/task-template.md) **وضيف صف في Notion** (نفس Task ID والحقول: Status، Priority، Type، Reporter، Assignee، Version، Legacy ID، Summary، Spec)، وحط لينك الصف في حقل Notion في الـ spec.
+- **كل تغيير Status / PR / Commit / Docs touched:** حدّثه في الـ spec والـ tracker **وصف Notion** في نفس الوقت. لو Notion مش متاح، قول صراحة إنه محتاج sync.
+- الـ spec في الريبو هو الأصل للنص، وNotion هو الأصل للـ Assignee.
+
 ### أثناء الشغل
 4. أخدت **قرار تقني** (مكتبة، شكل data، طريقة، قاعدة)؟ اكتب `TDR-NNNN` من [القالب](docs/engineering/decisions/_template.md) وضيفه لفهرس [engineering/README](docs/engineering/README.md).
 5. الـ **scope اتغيّر** أو feature جديدة؟ اكتب/حدّث `PRD-NNNN` من [القالب](docs/engineering/prd/_template.md). feature كبيرة أو scope مش واضح: استخدم skill `plan-new-feature` الأول.
@@ -26,7 +33,7 @@ System Design Game: لعبة تعليم + Playground لتصميم الأنظمة
 7. غيّرت شكل بيانات متحفظة (board، template، share)؟ لازم migration، وفتح البوردات القديمة من غير تعديل ([TDR-0003](docs/engineering/decisions/TDR-0003-boards-in-localstorage-versioned.md)).
 
 ### قبل ما تقفّل
-8. حدّث سطر الـ task: Status = `shipped`، ورقم الـ PR/commit، وعمود «Docs اللي اتلمست» (`TDR-…`، `PRD-…`، `DS`).
+8. حدّث سطر الـ task (والـ spec وصف Notion): Status = `shipped`، ورقم الـ PR/commit، وعمود «Docs اللي اتلمست» (`TDR-…`، `PRD-…`، `DS`).
 9. شغّل `npm run check:docs`. لو فشل، **مش خلصت**. الـ skill `finalize-task` بيشغّله قبل الـ commit.
 
 ## السيكونس لأي task

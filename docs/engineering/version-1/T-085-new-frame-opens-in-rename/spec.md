@@ -1,50 +1,72 @@
-# T-085 (P2.2): الـ frame الجديد يفتح في وضع تعديل الاسم
+# T-085: الـ frame الجديد يفتح في وضع تعديل الاسم
 
-Status: planned        Date: 2026-12-15        Owner: Yasser
-Version: 1 (P2)        Persona: interviewee
-PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md)        TDRs: —        Source: [plan-uat-fixes.md](../../../plan-uat-fixes.md), [uat-interview-comparison.md](../../../uat-interview-comparison.md)
+| Field | Value |
+|---|---|
+| Task | T-085 |
+| Status | To Do |
+| Priority | P2 |
+| Type | Fix |
+| Author (Reporter) | Yasser Abdullah |
+| Assignee | Yasser Abdullah |
+| Version | Version 1 |
+| Created | 2026-12-15 |
+| PR | - (commit مباشر على main) |
+| Commit | - |
+| Legacy ID | P2.2 |
+| Docs touched | - |
+| PRD | [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) |
+| Notion | https://app.notion.com/p/43753313d7b181d1836cc36560001177 |
 
-## 1. المشكلة
-العنوان صغير جدًا عند 52% وكليك واحد ما بيفتحه؛ لازم دبل كليك من غير hint، ولازم Enter بعد الكتابة (friction #6).
+## Summary
+الـ frame الجديد يفتح في وضع تعديل الاسم: تسمية الـ frame هي اللي بتعمل الـ slides
 
-## 2. ليه مهم
-تسمية الـ frame هي اللي بتعمل الـ slides؛ لو صعبة، المستخدم هيسيبها «سلايد 1».
+## What / Why / How
+**What:** العنوان صغير جدًا عند 52% وكليك واحد ما بيفتحه؛ لازم دبل كليك من غير hint، ولازم Enter بعد الكتابة (friction #6).
 
-## 3. اللي عند المنافسين
-| Tool | عنده؟ | إزاي | مصدر + تاريخ |
-|---|---|---|---|
-| PaperDraw | جزئي/مختلف | rectangle/text عادية من غير تجميع حقيقي (verified). | [UAT](../../../uat-interview-comparison.md) 2026-12-15 |
-| Breakscale / systemInPain / System Design Sandbox | unknown | ما اتبحثش لهذا التاسك؛ راجع [docs/competitors/](../../../competitors/README.md) قبل البناء | — |
+**Why:** تسمية الـ frame هي اللي بتعمل الـ slides؛ لو صعبة، المستخدم هيسيبها «سلايد 1».
 
-## 4. الحل
+**How:**
 - الـ frame الجديد يفتح مباشرة في تعديل الاسم.
 - hint «دبل كليك للتسمية» أول مرة.
 
-**الملفات:**
+Files:
 - `web/src/features/board/BoardController.ts`
 - `web/src/features/board/Board.tsx`
 
-## 5. الـ scope
-**جوه:** فتح التعديل فورًا + hint
-**برا (دلوقتي):** تسمية تلقائية
-
-## 6. التوافق
-- البوردات المحفوظة تفتح من غير تغيير ([TDR-0003](../../decisions/TDR-0003-boards-in-localstorage-versioned.md)).
-- أي تغيير في الأرقام يتراجع مقابل golden designs ([TDR-0005](../../decisions/TDR-0005-analytic-simulation-model.md)).
-- لو التاسك بتغيّر UI: [design-system](../../../design-system/README.md) + سطر في CHANGELOG (إجباري، [AGENTS.md](../../../../AGENTS.md)).
-
-## 7. معايير القبول
+## Acceptance criteria
 - [ ] [e2e] **B** رسم frame ثم كتابة الاسم من غير دبل كليك
 - [ ] [e2e] Escape يلغي من غير ما يبوّظ الـ frame
 - [ ] [manual] الـ hint بيظهر مرة واحدة
 
 (**B** = blocker. Done = كل الـ B تعدّي و≥ 80% من الباقي.)
 
-## 8. المخاطر
+## Scope
+**In scope:** فتح التعديل فورًا + hint
+**Out of scope:** تسمية تلقائية
+
+## Edge cases
+- frame جاي من Mermaid import
+- drag صغير جدًا
+- Escape واسم فاضي
+
+## Open questions
+- اسم افتراضي لو فضل فاضي؟ مقترح: «Frame N». (يحسمها Yasser)
+
+## Competitors
+| Tool | Has it? | How | Source + date |
+|---|---|---|---|
+| PaperDraw | جزئي/مختلف | rectangle/text عادية من غير تجميع حقيقي (verified). | [UAT](../../../uat-interview-comparison.md) 2026-12-15 |
+| Breakscale / systemInPain / System Design Sandbox | unknown | ما اتبحثش؛ راجع [docs/competitors/](../../../competitors/README.md) قبل البناء | - |
+
+## Compatibility
+- البوردات المحفوظة تفتح من غير تغيير ([TDR-0003](../../decisions/TDR-0003-boards-in-localstorage-versioned.md)).
+- أي تغيير في الأرقام يتراجع مقابل golden designs ([TDR-0005](../../decisions/TDR-0005-analytic-simulation-model.md)).
+- لو التاسك بتغيّر UI: [design-system](../../../design-system/README.md) + سطر في CHANGELOG ([AGENTS.md](../../../../AGENTS.md)).
+
+## Risks
 n/a
 
-## 9. خطة الاختبار
-الـ e2e في `e2e/specs/uat-*.spec.ts` (التاسك دي بتضيف spec أو أكتر)، والـ unit في `web/test/`، وإعادة الـ UAT في [T-092](../T-092-re-run-uat-and-compare/spec.md). **ابدأ بـ test بيفشل يثبت المشكلة** (خطوة 0 في [الخطة](../../../plan-uat-fixes.md)).
+## Test plan
+e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة الـ UAT في [T-092](../T-092-re-run-uat-and-compare/spec.md). **ابدأ بـ test بيفشل يثبت المشكلة.**
 
-## 10. ملفات إضافية في الفولدر
-`mockups/` للـ mockups/POC (HTML)، و`notes/` لأي بحث. فاضيين لحد ما حد يحتاجهم.
+`mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.

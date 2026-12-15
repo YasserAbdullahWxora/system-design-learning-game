@@ -13,6 +13,8 @@
 4. **الـ docs اللي اتلمست:** `TDR-NNNN` لو في قرار تقني، `PRD-NNNN` لو الـ scope اتغيّر، `DS` لو الـ design system اتعدّل (وده معناه سطر في [CHANGELOG](../design-system/CHANGELOG.md))، أو `-` لو مفيش.
 5. الأسطر القديمة (T-001 لـ T-077) اتبنت **من تاريخ الـ git يوم 2026-12-15**: مفيش PR numbers لأغلبها (الـ commit هو المرجع)، والـ docs اللي اتلمست فاضية لأنها ماكانتش بتتسجّل وقتها.
 
+6. **Notion:** كل صف هنا ليه صف بنفس الـ Task ID في Notion (System Design Tasks). T-074..T-093 متزامنين؛ T-001..T-073 ما اتنقلوش (تاريخ بس، من الـ git).
+
 ## السيكونس الإجباري لأي task
 
 ```
@@ -117,3 +119,4 @@
 | T-090 | M3: tablet وdark mode على التصميم الكبير | 2026-12-15 | M3 | - | planned | [spec](version-1/T-090-tablet-and-dark-mode-big-design/spec.md) |
 | T-091 | M4: اختبار على 3 مستخدمين حقيقيين | 2026-12-15 | M4 | - | planned | [spec](version-1/T-091-real-user-test/spec.md) |
 | T-092 | UAT-2: إعادة الـ UAT ومقارنة الأرقام | 2026-12-15 | UAT-2 | - | planned | [spec](version-1/T-092-re-run-uat-and-compare/spec.md) |
+| T-093 | قالب الـ task (task-template.md)، وقاعدة بيانات Notion «System Design Tasks» (Board وجدول)، ومزامنة T-074..T-092 معاها | 2026-12-15 | - | commit مباشر على `main` | shipped | DS: لا · [template](task-template.md) |
