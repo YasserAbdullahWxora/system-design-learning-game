@@ -24,6 +24,7 @@ System Design Game: لعبة تعليم + Playground لتصميم الأنظمة
 ### Notion (لوحة الـ tasks)
 - **task جديدة:** اكتب الـ spec بـ [القالب](docs/engineering/task-template.md) **وضيف صف في Notion** (نفس Task ID والحقول: Status، Priority، Type، Reporter، Assignee، Priority، Type، Summary، PR)، وحط لينك الصف في حقل Notion في الـ spec.
 - **كل تغيير Status / PR:** حدّثه في الـ spec والـ tracker **وصف Notion** (الـ Commit والـ Docs touched في الـ tracker بس) في نفس الوقت. لو Notion مش متاح، قول صراحة إنه محتاج sync.
+- **Reporter وAssignee (إجباري):** اقرأ الهوية من الـ git: `git config user.name` (الاسم الكامل زي ما هو مكتوب) و`git config user.email`. دوّر على نفس الشخص في Notion (`notion-get-users`، بالإيميل الأول وبعدين بالاسم) واكتبه Reporter وAssignee في الصف بالـ user الحقيقي، وفي الـ spec بالاسم الكامل نفسه. ما تخمّنش الاسم ولا تكتب اسم ثابت. ما لقيتوش في Notion؟ سيب الخانة فاضية وقول ده صراحة.
 - الـ spec في الريبو هو الأصل للنص، وNotion هو الأصل للـ Assignee.
 
 ### أثناء الشغل

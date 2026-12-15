@@ -31,6 +31,8 @@ Same three places, same moment:
 3. **Notion:** the row in *System Design Tasks* (data source `collection://43753313-d7b1-81b2-b695-000b000307f9`, URL in the spec's `Notion` field, find it by Task ID): `Status` = `In Progress` (Notion's `Last updated` moves by itself; Task ID, Reporter, Assignee, Priority, Type, Created at stay as they are).
 If the Notion tools are not available, say so and continue; never claim a sync that did not happen.
 
+If the spec's Assignee is empty or not the git user, set it from `git config user.name` / `user.email` (looked up in Notion with `notion-get-users`) when you start.
+
 ## 3. Build (test first)
 
 - Start with a **failing test** that proves the problem (the spec's "step 0"), then fix it. Unit in `web/test/` (pure logic goes in `web/src/core/`, TDR-0002), e2e in `e2e/specs/` (`E2E_TARGET=react E2E_PORT=<vite port> npx playwright test <spec>`).

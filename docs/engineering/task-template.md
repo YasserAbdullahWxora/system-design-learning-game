@@ -10,8 +10,8 @@
 |---|---|---|
 | Task | `T-NNN` (آخر رقم في [release-tracker](release-tracker.md) + 1) | Task ID |
 | Status | `To Do` · `In Progress` · `Shipped` · `Dropped` (في الـ tracker المحلي: planned / in progress / shipped / dropped) | Status |
-| Reporter | اللي كتب الـ spec وفتح الـ task | Reporter |
-| Assignee | اللي بينفّذ (تحت الـ Reporter على طول) | Assignee |
+| Reporter | الاسم الكامل من `git config user.name` (نفس الشخص في Notion، بيتدوّر عليه بالإيميل من `git config user.email`). ما يتخمّنش | Reporter |
+| Assignee | اللي بينفّذ، وبنفس القاعدة (افتراضيًا هو الـ Reporter) | Assignee |
 | Priority | `P0` (بتحرج المستخدم) · `P1` (بتبطّأه) · `P2` (تحسين صغير) · `Measure` (قياس/تحقق) | Priority |
 | Type | `Fix` · `Feature` · `Measure` · `Docs` | Type |
 | PR | رابط الـ PR، أو `-` لو commit مباشر على main | PR |
