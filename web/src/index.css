@@ -396,7 +396,7 @@
 .board:not(.mini) .node.sel .port { opacity: 0; }
 .board:not(.mini):not(.running) .node:hover .port, .board.linking .node .port { opacity: 1; }
 /* the bar above a selected card: small and quiet */
-.nbar { gap: .15rem; padding: .15rem; border: 1.5px solid hsl(var(--foreground) / .85); border-radius: 8px; box-shadow: 0 2px 6px hsl(var(--foreground) / .15); transform: translate(-50%, calc(-100% - 10px)); }
+.nbar { gap: .15rem; padding: .15rem; border: 1.5px solid hsl(var(--foreground) / .85); border-radius: 8px; box-shadow: 0 2px 6px hsl(var(--foreground) / .15); transform: translate(calc(-50% + var(--nb-shift, 0px)), calc(-100% - 10px)); flex-wrap: wrap; align-items: center; max-width: min(36rem, calc(100% - 16px)); width: max-content; }
 .nbar button { padding: .15rem .4rem; font-size: .72rem; }
 .nbar .nb-sep { width: 1px; align-self: stretch; margin: .15rem .1rem; background: hsl(var(--foreground) / .15); }
 .nbar .nb-del { color: hsl(var(--destructive)); padding: .15rem .3rem; }
@@ -405,8 +405,8 @@
 .nbar .nb-info.on { background: hsl(var(--primary) / .12); color: hsl(var(--primary)); }
 
 /* C3: a component's numbers (copies, capacity, hit rate) in the bar over it */
-.nbar .nb-cfg { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding-inline: .2rem; }
-.nbar .nb-more { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; max-width: 30rem; padding-top: .2rem; border-top: 1px dashed hsl(var(--foreground) / .3); }
+.nbar .nb-cfg { display: contents; } /* its fields sit in the bar's own row; the «more» block wraps under them */
+.nbar .nb-more { order: 9; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; max-width: 30rem; padding-top: .2rem; border-top: 1px dashed hsl(var(--foreground) / .3); }
 .nbar .nb-f { display: inline-flex; align-items: center; gap: .25rem; font-size: .68rem; font-weight: 800; color: hsl(var(--muted-foreground)); white-space: nowrap; cursor: text; }
 .nbar .nb-num { width: 3.1em; padding: .1rem .25rem; border: 1.5px solid #000; border-radius: 6px; background: hsl(var(--background)); color: hsl(var(--foreground)); font: inherit; font-size: .76rem; font-weight: 800; text-align: center; direction: ltr; }
 .nbar .nb-auto { padding: .1rem .45rem; border: 1.5px solid #000; border-radius: 6px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-size: .7rem; font-weight: 800; cursor: pointer; }

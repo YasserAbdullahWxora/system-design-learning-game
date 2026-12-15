@@ -583,8 +583,20 @@ function NodeBar({ ctrl, n, info, onInfo }: { ctrl: BoardController; n: BoardNod
   const top = n.y * ctrl.z + ctrl.pan.y
   // every component can be named for what it is in this design («Wallet API», «Bank API»); only the user is fixed
   const renamable = n.type !== 'client'
+  // the bar is as wide as its contents: after every render slide it back inside the board if it sticks out
+  const bar = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = bar.current, host = el?.parentElement
+    if (!el || !host) return
+    el.style.setProperty('--nb-shift', '0px')
+    const r = el.getBoundingClientRect(), h = host.getBoundingClientRect()
+    let d = 0
+    if (r.right > h.right - 8) d = h.right - 8 - r.right
+    if (r.left + d < h.left + 8) d = h.left + 8 - r.left
+    el.style.setProperty('--nb-shift', d + 'px')
+  })
   return (
-    <div className="nbar" role="toolbar" aria-label="الـ component" data-testid="node-bar" style={{ left, top }}>
+    <div ref={bar} className="nbar" role="toolbar" aria-label="الـ component" data-testid="node-bar" style={{ left, top }}>
       {renamable && <NodeName ctrl={ctrl} n={n} />}
       {n.type !== 'client' && !n.visualOnly && <NodeConfig ctrl={ctrl} n={n} />}
       <button
