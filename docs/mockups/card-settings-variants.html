@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Card settings — layout variants (POC v2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#fbf6e6; --card:#fffdf5; --ink:#0b0b0b; --muted:#6b6657; --line:#0b0b0b22;
+  --yellow:#ffc933; --purple:#b9a8ff; --teal:#7be0c8; --lime:#c8f060; --red:#e5484d;
+  --mono:'Space Mono',ui-monospace,monospace; --sans:'IBM Plex Sans Arabic',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 14px/1.5 var(--sans)}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select{font:inherit;color:inherit}
+header.top{display:flex;align-items:center;gap:14px;padding:10px 18px;background:#0b0b0b;color:#fff;flex-wrap:wrap}
+header.top b{font-size:16px} header.top span{color:#bbb;font-size:12px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;padding:14px 18px 6px}
+.tab{border:2px solid var(--ink);background:var(--card);border-radius:10px;padding:6px 12px;font-weight:700;box-shadow:0 3px 0 var(--ink);display:flex;gap:8px;align-items:center}
+.tab i{font:700 11px var(--mono);background:var(--ink);color:#fff;border-radius:5px;padding:0 5px;font-style:normal}
+.tab.on{background:var(--yellow)}
+.tab:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.brief{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;padding:8px 18px 12px}
+.brief p{margin:0;color:var(--muted)} .brief h2{margin:0 0 2px;font-size:18px}
+.rate{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12px;align-content:start}
+.rate b{font-weight:700}.dots{letter-spacing:2px;direction:ltr;text-align:right}
+.stage{margin:0 18px 18px;border:2px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);background:var(--bg);direction:ltr;display:flex;overflow-x:auto;overflow-y:hidden;position:relative;height:780px}
+.board{position:relative;flex:1;min-width:920px;overflow:hidden;
+  background-image:radial-gradient(#0b0b0b22 1.2px,transparent 1.2px);background-size:22px 22px}
+.board svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.board svg path{fill:none;stroke:#0b0b0b;stroke-width:1.6}
+.node{position:absolute;width:158px;height:58px;display:flex;align-items:center;gap:8px;padding:6px 8px;background:var(--card);border:2px solid var(--ink);border-radius:10px;box-shadow:0 3px 0 var(--ink);cursor:pointer;user-select:none}
+.node .ic{flex:none;width:34px;height:34px;display:grid;place-items:center;border:2px solid var(--ink);border-radius:8px;font-size:16px}
+.node b{display:block;font-size:12.5px;line-height:1.15}
+.node small{display:block;font:700 9px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.node.sel{outline:3px solid #3b6bff;outline-offset:2px}
+.node.vo{border-style:dashed;opacity:.65}
+.node .bx{position:absolute;top:-11px;left:8px;display:flex;gap:4px}
+.node .bx em{font:700 10px var(--mono);font-style:normal;background:var(--yellow);border:2px solid var(--ink);border-radius:999px;padding:0 6px}
+.cat-edge .ic{background:var(--yellow)}.cat-compute .ic{background:var(--purple)}.cat-data .ic{background:var(--teal)}.cat-async .ic{background:var(--lime)}.cat-ext .ic{background:#ffd6a5}
+.notetag{position:absolute;font-size:11px;font-weight:700;background:#fff1a8;border:2px solid #000;border-radius:6px;padding:0 6px;direction:rtl}
+.hint{position:absolute;left:14px;bottom:10px;font:700 11px var(--mono);color:var(--muted);pointer-events:none}
+
+/* ---------- shared controls ---------- */
+.pop{position:absolute;z-index:30;direction:rtl;background:var(--card);border:2px solid var(--ink);border-radius:12px;box-shadow:0 4px 0 var(--ink);padding:10px 12px;font-size:13px}
+.lab{display:flex;flex-direction:column;gap:3px;min-width:0}
+.lab>span{font-weight:700;font-size:12px;display:flex;gap:6px;align-items:baseline}
+.lab>span small{font:700 9.5px var(--mono);color:var(--muted)}
+.step{display:inline-flex;align-items:stretch;border:2px solid var(--ink);border-radius:8px;overflow:hidden;background:#fff;direction:ltr}
+.step button{width:26px;border:0;background:var(--bg);font-weight:700;font-size:15px;line-height:1}
+.step button:hover{background:var(--yellow)}
+.step input{width:56px;min-width:0;border:0;border-inline:2px solid var(--ink);text-align:center;font:700 13px var(--mono);padding:3px 2px;background:#fff;outline:0}
+.step input:focus{background:#fff8d6}
+.step u{align-self:center;padding:0 6px 0 0;text-decoration:none;font:700 10px var(--mono);color:var(--muted)}
+.step.fill{display:flex;width:100%}.step.fill input{flex:1 1 0;width:0}
+.tog{display:inline-flex;align-items:center;gap:7px;border:2px solid var(--ink);border-radius:999px;padding:2px 10px 2px 3px;background:#fff;font-weight:700;font-size:12px}
+.tog .k{width:26px;height:16px;border:2px solid var(--ink);border-radius:999px;background:var(--bg);position:relative;flex:none}
+.tog .k::after{content:'';position:absolute;top:1px;left:1px;width:10px;height:10px;border-radius:50%;background:var(--ink);transition:.12s}
+.tog.on{background:var(--yellow)} .tog.on .k{background:#fff}.tog.on .k::after{left:11px}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:8px;overflow:hidden;background:#fff;direction:ltr}
+.seg button{border:0;border-inline-start:2px solid var(--ink);background:transparent;padding:3px 9px;font:700 11px var(--mono)}
+.seg button:first-child{border-inline-start:0}.seg button.on{background:var(--yellow)}
+.txt{width:100%;min-width:0;border:2px solid var(--ink);border-radius:8px;padding:4px 8px;background:#fff;outline:0;font-size:12.5px}
+.txt:focus{background:#fff8d6}
+select.txt{padding:3px 6px;font:700 12px var(--mono);direction:ltr;width:auto}
+.btn{border:2px solid var(--ink);background:#fff;border-radius:8px;padding:3px 9px;font-weight:700;font-size:12px;box-shadow:0 2px 0 var(--ink);white-space:nowrap}
+.btn:hover{background:var(--yellow)} .btn:active{transform:translateY(1px);box-shadow:0 1px 0 var(--ink)}
+.icb{width:28px;height:28px;display:grid;place-items:center;padding:0;border:2px solid var(--ink);border-radius:8px;background:#fff;font-size:13px;flex:none}
+.icb:hover{background:var(--yellow)}
+.icb.del:hover{background:#ffd2d4}
+.sep{width:2px;align-self:stretch;background:var(--line)}
+.hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.hd b{font-size:14px}.hd small{font:700 10px var(--mono);color:var(--muted)}
+.x{margin-inline-start:auto;border:0;background:transparent;font-size:16px;color:var(--muted);padding:0 2px}
+.adv-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;border-top:2px dashed var(--line);background:transparent;padding:7px 2px 2px;font-weight:700;font-size:12.5px;color:var(--muted);text-align:start}
+.adv-toggle:hover{color:var(--ink)}
+.adv-toggle em,.tabs6 em,summary em{font:700 10px var(--mono);font-style:normal;background:var(--ink);color:#fff;border-radius:999px;padding:0 6px;margin-inline-start:6px}
+.frow{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.frow>span{font-weight:700;font-size:12.5px;line-height:1.25}
+.frow>span small{display:block;font:700 9.5px var(--mono);color:var(--muted)}
+.mini{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 10px;white-space:nowrap}
+.mini b{font-size:13px;margin-inline-end:4px}
+.mini .btn{background:var(--yellow)}
+.sec{font:700 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:2px 0 -4px}
+
+/* V1 bar */
+.v1{display:flex;flex-direction:column;gap:8px;width:max-content;max-width:440px}
+.v1 .main{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.v1 .adv{display:flex;flex-wrap:wrap;gap:10px;padding-top:8px}
+/* V2 drawer */
+.drawer{width:300px;flex:none;position:sticky;right:0;direction:rtl;background:var(--card);border-left:2px solid var(--ink);display:flex;flex-direction:column;overflow:auto}
+.drawer .dh{display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:2px solid var(--ink);background:var(--yellow)}
+.drawer details{border-bottom:2px solid var(--line)}
+.drawer summary{list-style:none;cursor:pointer;padding:9px 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.drawer summary::-webkit-details-marker{display:none}
+.drawer summary::after{content:'▾';color:var(--muted)} .drawer details[open] summary::after{content:'▴'}
+.drawer .body{padding:2px 14px 12px;display:grid;gap:10px}
+/* V3 / V5 / V6 / V7 popovers */
+.pp{width:304px;max-width:100%;display:grid;gap:9px}
+.pp *{min-width:0}
+.pp .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.pp .advbody{display:grid;gap:9px;padding-top:2px}
+.rows{display:grid;gap:0}
+.rows .frow{padding:7px 0;border-bottom:1px solid var(--line)}
+.rows .frow:last-child{border-bottom:0}
+.rows .txt{margin:6px 0}
+.tabs6{display:flex;border:2px solid var(--ink);border-radius:9px;overflow:hidden}
+.tabs6 button{flex:1;border:0;background:#fff;padding:4px 8px;font-weight:700;font-size:12.5px}
+.tabs6 button+button{border-inline-start:2px solid var(--ink)}
+.tabs6 button.on{background:var(--ink);color:#fff}
+.tabs6 button.on em{background:var(--yellow);color:var(--ink)}
+.expand{border-radius:12px;padding:0;overflow:hidden}
+.expand .eh{display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:2px solid var(--ink)}
+.expand .eh .ic{width:34px;height:34px;display:grid;place-items:center;border:2px solid var(--ink);border-radius:8px;font-size:16px}
+.expand .eh div b{display:block;font-size:12.5px;line-height:1.15}.expand .eh div small{font:700 9px var(--mono);color:var(--muted);text-transform:uppercase}
+.expand .eb{padding:10px 12px 12px}
+/* V4 dock */
+.dockwrap{position:absolute;inset-inline:0;bottom:12px;display:flex;justify-content:center;pointer-events:none;z-index:25}
+.dock{pointer-events:auto;direction:rtl;background:var(--card);border:2px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);display:flex;align-items:stretch;max-width:96%;overflow:hidden}
+.dock .who{display:flex;flex-direction:column;justify-content:center;padding:8px 14px;background:var(--yellow);border-inline-end:2px solid var(--ink);min-width:130px}
+.dock .tabs2{display:flex;flex-direction:column;border-inline-end:2px solid var(--ink)}
+.dock .tabs2 button{flex:1;border:0;background:transparent;padding:2px 14px;font-weight:700;font-size:12px;text-align:start}
+.dock .tabs2 button.on{background:var(--ink);color:#fff}
+.dock .pane{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;flex:1;min-width:0;padding:8px 14px;min-height:62px}
+.legend{margin:0 18px 28px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.legend div{border:2px solid var(--ink);background:var(--card);border-radius:12px;padding:10px 12px;box-shadow:0 3px 0 var(--ink)}
+.legend b{display:block;margin-bottom:2px}.legend p{margin:0;color:var(--muted);font-size:12.5px}
+@media(max-width:900px){.brief,.legend{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top"><b>System Design — Card settings</b><span>POC v2 · الخطوة ١: الاسم + ⧉ + 🗑 + ⚙ Settings · الخطوة ٢: أساسي / خاص بالنوع / متقدم (مطوي)</span></header>
+<div class="tabs" id="tabs"></div>
+<div class="brief"><div><h2 id="vt"></h2><p id="vd"></p></div><div class="rate" id="vr"></div></div>
+<div class="stage" id="stage"></div>
+<div class="legend">
+  <div><b>التقسيمة (ثابتة في كل الـ variants)</b><p>أساسي: السعة · نسخ · رسم بس · ملاحظة. خاص بالنوع: hit rate · write mode · rate limit · breaker. متقدم (مطوي): autoscale · retries · timeout · region.</p></div>
+  <div><b>جرّب: Wallet API vs Redis Cache vs API Gateway</b><p>كل نوع بيظهر له حقوله بس. المستخدم (client) ملوش غير رسم بس وملاحظة، فمفيش «متقدم» خالص.</p></div>
+  <div><b>مفيش chips ولا أيقونات مخفية</b><p>كل حقل ليه اسم مكتوب. اللي متقدم بيتفتح بزرار واحد واضح، وعليه عدّاد للمفعّل.</p></div>
+</div>
+
+<script>
+/* ===================== data ===================== */
+const NODES=[
+ {id:'client',name:'المستخدم',sub:'client',cat:'edge',ic:'☺',x:2,y:190,t:'client'},
+ {id:'gw',name:'API Gateway',sub:'gateway',cat:'edge',ic:'⇄',x:20,y:190,t:'gateway'},
+ {id:'api',name:'Wallet API',sub:'app server',cat:'compute',ic:'▤',x:40,y:190,t:'compute'},
+ {id:'cache',name:'Redis Cache',sub:'cache',cat:'data',ic:'◈',x:40,y:40,t:'cache'},
+ {id:'db',name:'Ledger DB',sub:'database',cat:'data',ic:'⛁',x:60,y:40,t:'data'},
+ {id:'q',name:'Outbox Queue',sub:'queue',cat:'async',ic:'≣',x:60,y:190,t:'async'},
+ {id:'bank',name:'Bank API',sub:'3rd-party api',cat:'ext',ic:'⏻',x:79,y:190,t:'ext'}
+];
+const EDGES=[['client','gw'],['gw','api'],['api','cache'],['cache','db'],['api','q'],['q','bank']];
+const D={cap:500,inst:1,vo:false,note:'',hit:80,mode:'aside',retries:0,timeout:0,auto:false,rate:0,breaker:false,region:''};
+const STATE={};NODES.forEach(n=>STATE[n.id]={...D});
+Object.assign(STATE.api,{inst:3});Object.assign(STATE.db,{cap:2000,note:'idempotency key + status'});
+Object.assign(STATE.cache,{cap:8000});Object.assign(STATE.q,{cap:1500});Object.assign(STATE.bank,{cap:300});Object.assign(STATE.gw,{cap:4000,rate:1000});
+
+const NOT=(...a)=>t=>!a.includes(t);const IN=(...a)=>t=>a.includes(t);
+/* tier: basic | type | adv  — the split we agreed on */
+const F=[
+ {k:'cap',ar:'السعة',en:'capacity / inst',kind:'num',unit:'/s',step:100,min:10,max:100000,tier:'basic',show:NOT('client')},
+ {k:'inst',ar:'نسخ',en:'copies',kind:'num',unit:'×',step:1,min:1,max:20,tier:'basic',show:NOT('client','ext')},
+ {k:'vo',ar:'رسم بس',en:'draw only',kind:'tog',tier:'basic',show:()=>true},
+ {k:'note',ar:'ملاحظة',en:'note on card',kind:'txt',tier:'basic',show:()=>true},
+ {k:'hit',ar:'نسبة الإصابة',en:'hit rate',kind:'num',unit:'%',step:5,min:0,max:100,tier:'type',show:IN('cache')},
+ {k:'mode',ar:'وضع الكتابة',en:'write mode',kind:'seg',opts:[['aside','aside'],['through','through'],['behind','behind']],tier:'type',show:IN('cache')},
+ {k:'rate',ar:'Rate limit',en:'requests / sec',kind:'num',unit:'/s',step:100,min:10,max:100000,zero:0,tier:'type',show:IN('gateway')},
+ {k:'breaker',ar:'Circuit breaker',en:'stop on failures',kind:'tog',tier:'type',show:IN('gateway')},
+ {k:'auto',ar:'Autoscale',en:'copies follow load',kind:'tog',tier:'adv',show:IN('compute')},
+ {k:'retries',ar:'إعادة المحاولة',en:'retries',kind:'num',unit:'×',step:1,min:0,max:5,tier:'adv',show:IN('compute','gateway','async')},
+ {k:'timeout',ar:'Timeout',en:'give up after',kind:'num',unit:'ms',step:100,min:100,max:30000,zero:0,tier:'adv',show:IN('compute','gateway','async','ext')},
+ {k:'region',ar:'Region',en:'where it runs',kind:'sel',opts:['','us-east','eu-west','asia'],tier:'adv',show:NOT('client')}
+];
+const tierOf=(n,t)=>F.filter(f=>f.tier===t&&f.show(n.t));
+const advCount=(n,s)=>tierOf(n,'adv').filter(f=>s[f.k]!==D[f.k]).length;
+
+/* ===================== controls ===================== */
+function ctl(f,s,id,fill){
+  const v=s[f.k],a=`data-n="${id}" data-k="${f.k}"`;
+  if(f.kind==='num')return `<div class="step ${fill?'fill':''}"><button data-a="dec" ${a}>−</button><input value="${v===0&&f.zero===0?'':v}" placeholder="${f.zero===0?'none':''}" inputmode="numeric" data-a="in" ${a}><button data-a="inc" ${a}>+</button><u>${f.unit}</u></div>`;
+  if(f.kind==='tog')return `<button class="tog ${v?'on':''}" data-a="tog" ${a}><span class="k"></span>${v?'شغّال':'مقفول'}</button>`;
+  if(f.kind==='seg')return `<div class="seg">${f.opts.map(o=>`<button class="${v===o[0]?'on':''}" data-a="seg" data-v="${o[0]}" ${a}>${o[1]}</button>`).join('')}</div>`;
+  if(f.kind==='sel')return `<select class="txt" data-a="sel" ${a}>${f.opts.map(o=>`<option value="${o}" ${v===o?'selected':''}>${o||'default'}</option>`).join('')}</select>`;
+  if(f.kind==='txt')return `<input class="txt" placeholder="ملاحظة على الكارت…" value="${(v||'').replace(/"/g,'&quot;')}" data-a="txt" ${a}>`;
+}
+const lab=(f,s,id,fill)=>`<label class="lab"><span>${f.ar}<small>${f.en}</small></span>${ctl(f,s,id,fill)}</label>`;
+const frow=(f,s,id)=>f.kind==='txt'?ctl(f,s,id):`<div class="frow"><span>${f.ar}<small>${f.en}</small></span>${ctl(f,s,id)}</div>`;
+const tools=`<button class="icb" title="Duplicate">⧉</button><button class="icb del" title="Delete" style="color:var(--red)">🗑</button>`;
+const advBtn=(n,s)=>{const c=advCount(n,s);return `<button class="adv-toggle" data-a="adv"><span>متقدم${c?`<em>${c}</em>`:''}</span><span>${advOpen?'▴':'▾'}</span></button>`};
+
+/* ===================== variants ===================== */
+let cur='v1',sel='api',opened=false,advOpen=false,tab6='basic';
+const V={
+ v1:{t:'V1 · Floating bar',n:'1',d:'نفس مكان الـ bar الحالي تحت الكارت. صف واحد: السعة · نسخ · رسم بس (وحقول النوع) · ملاحظة. «متقدم» زرار واحد بيفتح صف تاني.',r:[['Clutter','●●●○○'],['Discoverability','●●●●○'],['Touch','●●●○○'],['Effort','●○○○○']]},
+ v2:{t:'V2 · Right inspector',n:'2',d:'Panel على الجنب: أساسي مفتوح، «خاص بالنوع» مفتوح لو فيه، «متقدم» مطوي بعدّاد. بيشيل كل حاجة من على اللوحة.',r:[['Clutter','●●○○○'],['Discoverability','●●●●●'],['Touch','●●●●○'],['Effort','●●●○○']]},
+ v3:{t:'V3 · Popover + accordion',n:'3',d:'بوب-أب تحت الكارت: رقمين كبار (السعة · نسخ) ورسم بس وملاحظة. تحتهم سطر «متقدم ▾» بيفتح باقي الحقول في نفس البوب-أب. من غير chips.',r:[['Clutter','●○○○○'],['Discoverability','●●●○○'],['Touch','●●●●○'],['Effort','●●○○○']]},
+ v4:{t:'V4 · Bottom dock',n:'4',d:'شريط تحت الشاشة في مكان dock المحاكاة. تابين بس: «أساسي» و«متقدم». أحجام لمس كبيرة، مناسب للتابلت.',r:[['Clutter','●●○○○'],['Discoverability','●●●●○'],['Touch','●●●●●'],['Effort','●●○○○']]},
+ v5:{t:'V5 · Settings list (زي iOS)',n:'5',d:'بوب-أب على شكل قايمة: كل سطر = اسم الإعداد على اليمين وقيمته على الشمال، بخطوط فاصلة بدل الصناديق. هادي وسهل القراءة؛ «متقدم» قسم مطوي في آخر القايمة.',r:[['Clutter','●○○○○'],['Discoverability','●●●●○'],['Touch','●●●○○'],['Effort','●●○○○']]},
+ v6:{t:'V6 · Popover بتابين',n:'6',d:'بوب-أب ثابت فيه segmented control: «أساسي | متقدم (٢)». الاتنين مش بيظهروا مع بعض، فالزحمة قليلة وكل تاب قصير.',r:[['Clutter','●○○○○'],['Discoverability','●●●○○'],['Touch','●●●●○'],['Effort','●●○○○']]},
+ v7:{t:'V7 · الكارت نفسه بيتفتح',n:'7',d:'الكارت بيكبر مكانه ويبقى هو الـ panel: نفس الأيقونة والاسم فوق، والحقول تحتها. مفيش حاجة عايمة جنبه؛ حسّ إنك بتعدّل الكارت نفسه.',r:[['Clutter','●○○○○'],['Discoverability','●●●●○'],['Touch','●●●●○'],['Effort','●●●○○']]}
+};
+
+const miniHTML=n=>`<b>${n.name}</b><span class="sep"></span>${tools}<button class="btn" data-a="open">⚙ Settings</button>`;
+const hdr=n=>`<div class="hd"><b>${n.name}</b><small>${n.sub}</small><button class="x" data-a="close" title="Close">✕</button></div>`;
+function basicSplit(n){const b=tierOf(n,'basic');return {nums:b.filter(f=>f.kind==='num'),vo:b.find(f=>f.k==='vo'),note:b.find(f=>f.k==='note'),type:tierOf(n,'type'),adv:tierOf(n,'adv')}}
+
+function contentFor(n){
+  const s=STATE[n.id],{nums,vo,note,type,adv}=basicSplit(n),id=n.id;
+  const advRows=adv.map(f=>frow(f,s,id)).join('');
+  if(cur==='v1')return `<div class="v1"><div class="main">${nums.map(f=>lab(f,s,id)).join('')}${type.map(f=>lab(f,s,id)).join('')}${lab(vo,s,id)}<div class="sep"></div>${tools}<button class="icb" data-a="close" title="Close">✕</button></div>
+     ${lab(note,s,id)}
+     ${adv.length?advBtn(n,s)+(advOpen?`<div class="adv">${adv.map(f=>lab(f,s,id)).join('')}</div>`:''):''}</div>`;
+  if(cur==='v3')return `<div class="pp">${hdr(n)}
+     ${nums.length?`<div class="two">${nums.map(f=>lab(f,s,id,1)).join('')}</div>`:''}
+     ${type.map(f=>lab(f,s,id,1)).join('')}
+     ${frow(vo,s,id)}${ctl(note,s,id)}
+     ${adv.length?advBtn(n,s)+(advOpen?`<div class="advbody">${adv.map(f=>frow(f,s,id)).join('')}</div>`:''):''}
+     <div style="display:flex;gap:6px;justify-content:flex-end">${tools}</div></div>`;
+  if(cur==='v5')return `<div class="pp">${hdr(n)}<div class="rows">
+     ${[...nums,vo].map(f=>frow(f,s,id)).join('')}${ctl(note,s,id)}</div>
+     ${type.length?`<div class="sec">${n.sub}</div><div class="rows">${type.map(f=>frow(f,s,id)).join('')}</div>`:''}
+     ${adv.length?advBtn(n,s)+(advOpen?`<div class="rows">${advRows}</div>`:''):''}
+     <div style="display:flex;gap:6px;justify-content:flex-end">${tools}</div></div>`;
+  if(cur==='v6'){const t=(!adv.length)?'basic':tab6;
+     return `<div class="pp">${hdr(n)}
+     ${adv.length?`<div class="tabs6"><button class="${t==='basic'?'on':''}" data-a="tab6" data-g="basic">أساسي</button><button class="${t==='adv'?'on':''}" data-a="tab6" data-g="adv">متقدم${advCount(n,s)?`<em>${advCount(n,s)}</em>`:''}</button></div>`:''}
+     ${t==='basic'?`${nums.length?`<div class="two">${nums.map(f=>lab(f,s,id,1)).join('')}</div>`:''}${type.map(f=>lab(f,s,id,1)).join('')}${frow(vo,s,id)}${ctl(note,s,id)}`
+                  :`<div class="rows">${advRows}</div>`}
+     <div style="display:flex;gap:6px;justify-content:flex-end">${tools}</div></div>`}
+  if(cur==='v7')return `<div class="eh cat-${n.cat}"><span class="ic">${n.ic}</span><div><b>${n.name}</b><small>${n.sub}</small></div><span style="flex:1"></span>${tools}<button class="icb" data-a="close" title="Close">✕</button></div>
+     <div class="eb"><div class="pp">${nums.length?`<div class="two">${nums.map(f=>lab(f,s,id,1)).join('')}</div>`:''}
+     ${type.map(f=>lab(f,s,id,1)).join('')}${frow(vo,s,id)}${ctl(note,s,id)}
+     ${adv.length?advBtn(n,s)+(advOpen?`<div class="advbody">${adv.map(f=>frow(f,s,id)).join('')}</div>`:''):''}</div></div>`;
+  return '';
+}
+function drawerHTML(n){
+  const s=STATE[n.id],{nums,vo,note,type,adv}=basicSplit(n),id=n.id,c=advCount(n,s);
+  return `<aside class="drawer"><div class="dh"><span class="node cat-${n.cat}" style="position:static;width:auto;height:auto;box-shadow:none;border:0;padding:0;background:none"><span class="ic">${n.ic}</span></span><div><b>${n.name}</b><br><small style="font:700 10px var(--mono)">${n.sub}</small></div><button class="x" data-a="close" style="color:#000">✕</button></div>
+  <details open><summary><span>أساسي</span></summary><div class="body">${[...nums,vo].map(f=>frow(f,s,id)).join('')}${ctl(note,s,id)}</div></details>
+  ${type.length?`<details open><summary><span>خاص بالـ ${n.sub}</span></summary><div class="body">${type.map(f=>frow(f,s,id)).join('')}</div></details>`:''}
+  ${adv.length?`<details><summary><span>متقدم${c?`<em>${c}</em>`:''}</span></summary><div class="body">${adv.map(f=>frow(f,s,id)).join('')}</div></details>`:''}
+  <div style="padding:12px 14px;display:flex;gap:8px;margin-top:auto"><button class="btn" style="flex:1">⧉ Duplicate</button><button class="btn" style="flex:1;color:var(--red)">🗑 حذف</button></div></aside>`;
+}
+function dockHTML(n){
+  const s=STATE[n.id],{nums,vo,note,type,adv}=basicSplit(n),id=n.id;
+  const t=!adv.length?'basic':tab6;
+  const pane=t==='basic'?[...nums,...type,vo].map(f=>lab(f,s,id)).join('')+`<div style="width:210px">${lab(note,s,id)}</div>`:adv.map(f=>lab(f,s,id)).join('');
+  return `<div class="dockwrap"><div class="dock"><div class="who"><b>${n.name}</b><small style="font:700 9px var(--mono)">${n.sub}</small></div>
+   <div class="tabs2"><button class="${t==='basic'?'on':''}" data-a="tab6" data-g="basic">أساسي</button>${adv.length?`<button class="${t==='adv'?'on':''}" data-a="tab6" data-g="adv">متقدم${advCount(n,s)?` (${advCount(n,s)})`:''}</button>`:''}</div>
+   <div class="pane">${pane}</div>
+   <div style="display:flex;gap:6px;align-items:center;padding:0 10px;border-inline-start:2px solid var(--line)">${tools}<button class="icb" data-a="close" title="Close">✕</button></div></div></div>`;
+}
+
+/* ===================== render ===================== */
+const stage=document.getElementById('stage');
+function render(){
+  const v=V[cur];
+  document.getElementById('vt').textContent=v.t;document.getElementById('vd').textContent=v.d;
+  document.getElementById('vr').innerHTML=v.r.map(r=>`<b>${r[0]}</b><span class="dots">${r[1]}</span>`).join('');
+  document.getElementById('tabs').innerHTML=Object.keys(V).map(k=>`<button class="tab ${k===cur?'on':''}" data-tab="${k}"><i>${V[k].n}</i>${V[k].t.split('·')[1].trim()}</button>`).join('');
+  const n=NODES.find(x=>x.id===sel);
+  stage.innerHTML=`<div class="board" id="board">${NODES.map(nodeHTML).join('')}${NODES.map(noteHTML).join('')}<svg id="edges"></svg>${n?'':'<div class="hint">click a card →</div>'}</div>${cur==='v2'&&n&&opened?drawerHTML(n):''}`;
+  const board=document.getElementById('board');drawEdges();
+  if(!n)return;
+  const el=board.querySelector(`[data-id="${n.id}"]`);
+  const place=(html,cls='pop',dy=12)=>{const d=document.createElement('div');d.className=cls;d.innerHTML=html;board.appendChild(d);
+    const bw=board.clientWidth,bh=board.clientHeight;
+    d.style.maxHeight=(bh-16)+'px';d.style.overflowY='auto';
+    let left=el.offsetLeft+el.offsetWidth/2-d.offsetWidth/2;left=Math.max(8,Math.min(bw-d.offsetWidth-8,left));
+    let top=el.offsetTop+el.offsetHeight+dy;if(top+d.offsetHeight>bh-8)top=el.offsetTop-d.offsetHeight-dy;
+    top=Math.max(8,Math.min(top,bh-8-d.offsetHeight));d.style.left=left+'px';d.style.top=top+'px';return d};
+  if(!opened){place(miniHTML(n),'pop mini',10);return}
+  if(cur==='v4'){board.insertAdjacentHTML('beforeend',dockHTML(n));return}
+  if(cur==='v7'){const d=document.createElement('div');d.className='pop expand';d.innerHTML=contentFor(n);board.appendChild(d);d.style.width='330px';
+    d.style.maxHeight=(board.clientHeight-16)+'px';d.style.overflowY='auto';
+    d.style.left=Math.max(8,Math.min(board.clientWidth-338,el.offsetLeft+el.offsetWidth/2-165))+'px';
+    d.style.top=Math.max(8,Math.min(el.offsetTop-6,board.clientHeight-8-d.offsetHeight))+'px';return}
+  if(cur!=='v2')place(contentFor(n));
+}
+function nodeHTML(n){
+  const s=STATE[n.id],has=k=>tierOf(n,'basic').some(f=>f.k===k);
+  return `<div class="node cat-${n.cat} ${sel===n.id?'sel':''} ${s.vo?'vo':''}" data-id="${n.id}" style="left:${n.x}%;top:${n.y}px">
+   <div class="bx">${s.inst>1&&has('inst')?`<em>×${s.inst}</em>`:''}${s.auto&&n.t==='compute'?'<em>auto</em>':''}</div>
+   <span class="ic">${n.ic}</span><div><b>${n.name}</b><small>${n.sub}${n.t!=='client'?` · ${s.cap}/s`:''}</small></div></div>`;
+}
+const noteHTML=n=>STATE[n.id].note?`<div class="notetag" data-for="${n.id}" style="left:${n.x}%;top:${n.y+66}px">${STATE[n.id].note.replace(/</g,'&lt;')}</div>`:'';
+function drawEdges(){
+  const b=document.getElementById('board'),svg=document.getElementById('edges');if(!b)return;
+  const R=id=>{const e=b.querySelector(`[data-id="${id}"]`);return {l:e.offsetLeft,t:e.offsetTop,w:e.offsetWidth,h:e.offsetHeight}};
+  svg.innerHTML=`<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#000" stroke="none"/></marker></defs>`+
+   EDGES.map(([a,c])=>{const A=R(a),C=R(c);
+    if(Math.abs(A.t-C.t)<4)return `<path d="M${A.l+A.w} ${A.t+A.h/2}H${C.l}" marker-end="url(#ar)"/>`;
+    if(C.l>A.l+A.w-5){const x1=A.l+A.w,y1=A.t+A.h/2,x2=C.l,y2=C.t+C.h/2,mx=(x1+x2)/2;return `<path d="M${x1} ${y1}H${mx}V${y2}H${x2}" marker-end="url(#ar)"/>`}
+    return `<path d="M${A.l+A.w/2} ${A.t}V${C.t+C.h}" marker-end="url(#ar)"/>`}).join('');
+}
+
+/* ===================== events ===================== */
+function upd(id,k,val){STATE[id][k]=val;const b=document.getElementById('board'),n=NODES.find(x=>x.id===id);
+  const el=b.querySelector(`[data-id="${id}"]`),t=document.createElement('div');t.innerHTML=nodeHTML(n);el.replaceWith(t.firstElementChild);
+  b.querySelectorAll(`.notetag[data-for="${id}"]`).forEach(x=>x.remove());
+  const nh=noteHTML(n);if(nh)b.insertAdjacentHTML('afterbegin',nh);
+  drawEdges();
+  const c=advCount(n,STATE[id]);
+  document.querySelectorAll('.adv-toggle em,.tabs6 em,summary em').forEach(e=>{e.textContent=c});
+}
+document.addEventListener('click',e=>{
+  const tb=e.target.closest('[data-tab]');if(tb){cur=tb.dataset.tab;opened=false;advOpen=false;tab6='basic';return render()}
+  const nd=e.target.closest('.node');if(nd){if(sel!==nd.dataset.id){opened=false;advOpen=false;tab6='basic'}sel=nd.dataset.id;return render()}
+  const a=e.target.closest('[data-a]');
+  if(!a){if(e.target.closest('.pop,.drawer,.dock'))return;if(e.target.closest('#board')){sel=null;opened=false;advOpen=false;render()}return}
+  const act=a.dataset.a,id=a.dataset.n||sel,k=a.dataset.k,f=F.find(x=>x.k===k);
+  if(['in','txt','sel'].includes(act))return;
+  if(act==='dec'||act==='inc'){const c0=+STATE[id][k]||0;let v=c0+(act==='inc'?f.step:-f.step);if(v<f.min)v=f.zero!==undefined?f.zero:f.min;v=Math.min(f.max,v);upd(id,k,v);a.closest('.step').querySelector('input').value=(v===0&&f.zero===0)?'':v;return}
+  if(act==='tog'){const v=!STATE[id][k];upd(id,k,v);a.classList.toggle('on',v);a.lastChild.textContent=v?'شغّال':'مقفول';return}
+  if(act==='seg'){upd(id,k,a.dataset.v);a.parentElement.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===a));return}
+  if(act==='open'){opened=true;return render()}
+  if(act==='close'){opened=false;advOpen=false;tab6='basic';return render()}
+  if(act==='adv'){advOpen=!advOpen;return render()}
+  if(act==='tab6'){tab6=a.dataset.g;return render()}
+});
+document.addEventListener('input',e=>{const t=e.target,a=t.dataset.a;if(!a)return;const f=F.find(x=>x.k===t.dataset.k),id=t.dataset.n;
+  if(a==='in'){const v=parseInt(t.value,10);if(t.value===''&&f.zero===0)upd(id,f.k,0);else if(!isNaN(v))upd(id,f.k,Math.max(f.min,Math.min(f.max,v)))}
+  if(a==='txt'||a==='sel')upd(id,f.k,t.value);
+});
+addEventListener('resize',drawEdges);
+render();
+</script>
+</body>
+</html>

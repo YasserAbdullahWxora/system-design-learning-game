@@ -1,5 +1,6 @@
 import { expect, test } from '../support/fixtures';
 import { target } from '../support/targets';
+import { openSettings } from '../support/settings';
 
 /* «سيستم حقيقي» (docs/plan-playground-product.md, C12 / C15 – C20). New in React only: legacy is frozen. */
 test.describe('Real system', () => {
@@ -9,6 +10,7 @@ test.describe('Real system', () => {
     await pg.open();
     await pg.loadUseCase('blog');
     await pg.node('app').first().click({ force: true });
+    await openSettings(page);
     await page.getByTestId('cfg-more').click();
     await page.getByTestId('cfg-autoscale').click();
     await expect(page.getByTestId('cfg-instances')).toHaveCount(0);
@@ -27,6 +29,7 @@ test.describe('Real system', () => {
     await expect(pg.node('app').first().getByTestId('node-instances')).toHaveText(/×1–30/);
     // turning it off goes back to plain instances
     await pg.node('app').first().click({ force: true });
+    await openSettings(page);
     await page.getByTestId('cfg-autoscale').click();
     await expect(page.getByTestId('cfg-instances')).toBeVisible();
     expect((await pg.savedBoard()).nodes.find((n: { type: string }) => n.type === 'app').autoscale).toBeUndefined();
@@ -36,6 +39,7 @@ test.describe('Real system', () => {
     await pg.open();
     await pg.loadUseCase('blog');
     await pg.node('app').first().click({ force: true });
+    await openSettings(page);
     await page.getByTestId('cfg-more').click();
     await page.getByTestId('cfg-retries').fill('5');
     await page.getByTestId('cfg-retries').press('Enter');
@@ -77,6 +81,7 @@ test.describe('Real system', () => {
     await pg.open();
     await pg.loadUseCase('blog');
     await pg.node('app').first().click({ force: true });
+    await openSettings(page);
     await page.getByTestId('cfg-more').click();
     await page.getByTestId('cfg-region').fill('us-east');
     await page.getByTestId('cfg-region').press('Enter');
@@ -104,6 +109,7 @@ test.describe('Real system', () => {
     await pg.loadUseCase('shop');
     const cache = pg.node('cache').first();
     await cache.click({ force: true });
+    await openSettings(page);
     await page.getByTestId('cfg-more').click();
     await expect(page.getByTestId('cfg-cachemode')).toHaveValue('aside');
     await page.getByTestId('cfg-cachemode').selectOption('behind');
@@ -115,6 +121,7 @@ test.describe('Real system', () => {
     await page.reload();
     await expect(pg.node('cache').first().getByTestId('node-resilience')).toContainText('WB');
     await pg.node('cache').first().click({ force: true });
+    await openSettings(page);
     await page.getByTestId('cfg-cachemode').selectOption('aside');
     expect((await pg.savedBoard()).nodes.find((n: { type: string }) => n.type === 'cache').cacheMode).toBeUndefined();
   });
@@ -140,6 +147,7 @@ test.describe('Real system', () => {
     await pg.stopSim();
     const setRegion = async (type: string, r: string) => {
       await pg.node(type).first().click({ force: true });
+      await openSettings(page);
       const more = page.getByTestId('cfg-region');
       if (!(await more.isVisible())) await page.getByTestId('cfg-more').click();
       await more.fill(r);

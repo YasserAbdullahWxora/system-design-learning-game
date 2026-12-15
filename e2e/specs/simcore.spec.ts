@@ -1,5 +1,6 @@
 import { expect, test } from '../support/fixtures';
 import { target } from '../support/targets';
+import { openSettings } from '../support/settings';
 
 /* The simulation core (docs/plan-playground-product.md, C2 / C3 / C4 / C8). New in React only: legacy is frozen. */
 test.describe('Simulation core', () => {
@@ -10,6 +11,7 @@ test.describe('Simulation core', () => {
     await pg.addComponent('app');
     await pg.addComponent('cache');
     await pg.node('app').click({ force: true });
+    await openSettings(page);
     await expect(page.getByTestId('cfg-hit')).toHaveCount(0); // an App has no hit rate
     const inst = page.getByTestId('cfg-instances');
     await inst.fill('3');
@@ -19,6 +21,7 @@ test.describe('Simulation core', () => {
     await page.getByTestId('cfg-capacity').press('Enter');
 
     await pg.node('cache').click({ force: true });
+    await openSettings(page);
     const hit = page.getByTestId('cfg-hit');
     await expect(hit).toHaveValue('80');
     await hit.fill('95');
@@ -32,6 +35,7 @@ test.describe('Simulation core', () => {
     await page.reload();
     await expect(pg.node('app').getByTestId('node-instances')).toHaveText('×3');
     await pg.node('app').click({ force: true });
+    await openSettings(page);
     await expect(page.getByTestId('cfg-capacity')).toHaveValue('200');
     // a bad value goes back to what it was
     await page.getByTestId('cfg-instances').fill('0');
@@ -46,6 +50,7 @@ test.describe('Simulation core', () => {
     const before = await pg.node('app').first().getByTestId('node-live').textContent();
     await pg.stopSim();
     await pg.node('app').first().click({ force: true });
+    await openSettings(page);
     await page.getByTestId('cfg-instances').fill('5');
     await page.getByTestId('cfg-instances').press('Enter');
     await pg.live.click();

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '../support/fixtures';
 import { target } from '../support/targets';
+import { openSettings } from '../support/settings';
 
 /* D4 + D5: Mermaid in and out, draw.io and Excalidraw files in (React only). */
 test.describe('Import and Mermaid export', () => {
@@ -57,6 +58,7 @@ test.describe('Import and Mermaid export', () => {
     const shape = pg.board.locator('[data-visual="1"]');
     await expect(shape).toContainText('Orders');
     await shape.click();
+    await openSettings(page);
     await page.getByTestId('node-convert').selectOption('db');
     await expect(pg.board.locator('[data-visual="1"]')).toHaveCount(0);
     await expect(pg.node('db')).toContainText('Orders');
