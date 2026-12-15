@@ -8,7 +8,7 @@
 | Assignee | Yasser Abdullah |
 | Priority | P1 |
 | Type | Fix |
-| PR | - (commit مباشر على main) |
+| PR | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/55 |
 | Summary | الـ region نص حر ومخبّي في «متقدم». select من regions.ts + «غير ذلك»، وبره «متقدم». |
 | Created | 2026-12-15 |
 | Last updated | 2026-12-15 |
