@@ -69,7 +69,7 @@ Assumed: الـ Push بيتحسب SPOF زي الـ 3rd party (بيتصرف زي�
 كل component جديد بيلمس engine وpricing وcloud: يتختبر بـ golden tests (TDR-0005).
 
 ## Test plan
-e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة الـ UAT في [T-092](../T-092-re-run-uat-and-compare/spec.md). **ابدأ بـ test بيفشل يثبت المشكلة.**
+e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة الـ UAT في [T-092](../../v1/T-092-re-run-uat-and-compare/spec.md). **ابدأ بـ test بيفشل يثبت المشكلة.**
 
 ## Review after a month
 (بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)

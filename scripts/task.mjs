@@ -4,11 +4,11 @@
 //   npm run task -- next                         prints the next T-NNN
 //   npm run task -- new <slug> "<title>" [--type Feature] [--priority P1] [--version 1]
 //   npm run task -- start T-NNN                  Status In Progress (spec + tracker)
-//   npm run task -- done  T-NNN [--pr <url>] [--docs "TDR-0009, DS"]     Status Shipped (+ PR, + review date in 30 days)
+//   npm run task -- done  T-NNN [--pr <url>] [--docs "TDR-0009, DS"]     Status Shipped (+ PR, + review date in 30 days), moves the folder to docs/engineering/done/
 //   npm run task -- pr    T-NNN <url>            only sets the PR link (spec + tracker)
 // Notion is NOT touched here (agents use the Notion tools; see docs/engineering/notion-sync.md).
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 
 const ENG = 'docs/engineering';
 const TRACKER = `${ENG}/release-tracker.md`;
@@ -23,11 +23,24 @@ const lastNum = (lines) => Math.max(0, ...lines.map((l) => l.match(/^\| T-(\d{3}
 const nextId = (lines) => `T-${String(lastNum(lines) + 1).padStart(3, '0')}`;
 
 function specPath(id) {
-  for (const v of readdirSync(ENG).filter((d) => /^version-\d+$/.test(d))) {
+  for (const v of readdirSync(ENG).filter((d) => /^(v\d+|done)$/.test(d))) {
     const d = readdirSync(`${ENG}/${v}`).find((n) => n.startsWith(`${id}-`));
     if (d && existsSync(`${ENG}/${v}/${d}/spec.md`)) return `${ENG}/${v}/${d}/spec.md`;
   }
   return null;
+}
+
+// Shipped tasks live in docs/engineering/done/; moves the task folder there and fixes the tracker link.
+function moveToDone(specFile) {
+  const dir = specFile.replace(/\/spec\.md$/, ''); const name = dir.split('/').pop();
+  if (dir.startsWith(`${ENG}/done/`)) return specFile;
+  mkdirSync(`${ENG}/done`, { recursive: true });
+  const to = `${ENG}/done/${name}`;
+  if (existsSync(to)) die(`${to} already exists`);
+  renameSync(dir, to);
+  const t = readFileSync(TRACKER, 'utf8').replace(new RegExp(`\\]\\([^)]*/${name}/spec\\.md\\)`), `](done/${name}/spec.md)`);
+  writeFileSync(TRACKER, t);
+  return `${to}/spec.md`;
 }
 
 function setTrackerCols(id, { status, pr, docs }) {
@@ -66,7 +79,9 @@ if (cmd === 'next') {
 } else if (cmd === 'done') {
   const id = norm(rest[0]); const pr = flag('pr');
   setTrackerCols(id, { status: 'shipped', pr, docs: flag('docs') });
-  console.log(`${id} -> Shipped (${setSpec(id, { status: 'Shipped', pr, review: true }) ?? 'tracker only'}). Now set Notion Status = Shipped${pr ? ' and PR' : ''}.`);
+  const shipped = setSpec(id, { status: 'Shipped', pr, review: true });
+  const moved = shipped ? moveToDone(shipped) : null;
+  console.log(`${id} -> Shipped (${moved ?? 'tracker only'}). Now set Notion Status = Shipped${pr ? ' and PR' : ''}.`);
 } else if (cmd === 'pr') {
   const id = norm(rest[0]); const pr = rest[1] || die('give the PR url');
   setTrackerCols(id, { pr }); setSpec(id, { pr });
@@ -75,8 +90,8 @@ if (cmd === 'next') {
   const [slug, title] = rest;
   if (!slug || !title || slug.startsWith('--')) die('usage: new <slug> "<title>" [--type Feature] [--priority P1] [--version N]');
   const lines = tracker(); const id = nextId(lines);
-  const versions = readdirSync(ENG).filter((d) => /^version-\d+$/.test(d)).sort((a, b) => +a.slice(8) - +b.slice(8));
-  const ver = flag('version') ? `version-${flag('version')}` : versions.at(-1);
+  const versions = readdirSync(ENG).filter((d) => /^v\d+$/.test(d)).sort((a, b) => +a.slice(1) - +b.slice(1));
+  const ver = flag('version') ? `v${flag('version')}` : versions.at(-1);
   const dir = `${ENG}/${ver}/${id}-${slug}`;
   if (existsSync(dir)) die(`${dir} already exists`);
   const tpl = readFileSync(`${ENG}/task-template.md`, 'utf8');

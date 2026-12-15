@@ -2,7 +2,7 @@
 
 Status: draft | agreed | building | done | dropped        Date: YYYY-MM-DD        Owner: <مين>
 Persona: interviewee | instructor | learner | AI-builder user
-Tasks: T-NNN, T-NNN        Specs: [`docs/engineering/version-N/T-NNN-<slug>/spec.md`]
+Tasks: T-NNN, T-NNN        Specs: [`docs/engineering/v<N>/T-NNN-<slug>/spec.md`]
 
 ## 1. المشكلة
 إيه اللي بيوجع، ولمين، بمثال حقيقي.

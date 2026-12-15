@@ -1,12 +1,12 @@
-# Version 1: إصلاحات ما بعد الـ UAT
+# v1: إصلاحات ما بعد الـ UAT
 
 المصدر: [plan-uat-fixes.md](../../plan-uat-fixes.md) و[uat-interview-comparison.md](../../uat-interview-comparison.md). الـ PRD: [PRD-0003](../prd/PRD-0003-version-1-uat-fixes.md).
 كل خطوة في الخطة بقت **task** برقم `T-NNN` في [release-tracker](../release-tracker.md)، وفولدر باسمها فيه `spec.md`.
 
-## شكل الفولدر (لكل version جاية: `version-2/`… بنفس الشكل)
+## شكل الفولدر (لكل version جاية: `v2/`… بنفس الشكل)
 
 ```
-docs/engineering/version-N/
+docs/engineering/v<N>/
   T-NNN-<slug>/
     spec.md          الـ spec (نفس هيكل plan-new-feature: المشكلة، الحل، scope، القبول، المخاطر، الاختبار)
     mockups/         mockups و POC (HTML) لو التاسك محتاجة، بنفس مرجعية docs/mockups/
@@ -15,18 +15,20 @@ docs/engineering/version-N/
 
 الفولدرات `mockups/` و`notes/` بتتعمل لما حد يحتاجها (git مش بيحفظ فولدر فاضي).
 
+> الـ tasks اللي Shipped فولدراتها في [`done/`](../done/)؛ هنا بس اللي لسه ماخلصتش.
+
 ## الترتيب
 
 | Task | الخطوة | العنوان | Status |
 |---|---|---|---|
-| [T-074](T-074-connect-keeps-every-edge/spec.md) | P0.1 | الـ connect ما يضيّعش edge | اتبنى، مستني التحقق |
-| [T-075](T-075-presentation-fit-and-titles/spec.md) | P0.3 | Presentation: fit وعناوين | اتبنى، مستني التحقق |
-| [T-076](T-076-auto-layout-grid-by-category/spec.md) | P0.2 | Auto-layout grid | اتبنى، مستني التحقق |
-| [T-079](T-079-validation-problem-vs-note/spec.md) | P1.1 | مشكلة مقابل ملاحظة | planned |
-| [T-080](T-080-region-from-a-list/spec.md) | P1.2 | الـ region من قايمة | planned |
-| [T-081](T-081-simulation-keeps-the-zoom/spec.md) | P1.3 | الـ simulation مايصغّرش الـ zoom | planned |
-| [T-082](T-082-catalog-websocket-push-service/spec.md) | P1.4 | WebSocket Gateway وPush وService | planned |
-| [T-083](T-083-edges-exit-points-and-labels/spec.md) | P1.5 | نقاط خروج الـ edges | planned |
+| [T-074](../done/T-074-connect-keeps-every-edge/spec.md) | P0.1 | الـ connect ما يضيّعش edge | Shipped (في done/) |
+| [T-075](../done/T-075-presentation-fit-and-titles/spec.md) | P0.3 | Presentation: fit وعناوين | Shipped (في done/) |
+| [T-076](../done/T-076-auto-layout-grid-by-category/spec.md) | P0.2 | Auto-layout grid | Shipped (في done/) |
+| [T-079](../done/T-079-validation-problem-vs-note/spec.md) | P1.1 | مشكلة مقابل ملاحظة | Shipped (في done/) |
+| [T-080](../done/T-080-region-from-a-list/spec.md) | P1.2 | الـ region من قايمة | Shipped (في done/) |
+| [T-081](../done/T-081-simulation-keeps-the-zoom/spec.md) | P1.3 | الـ simulation مايصغّرش الـ zoom | Shipped (في done/) |
+| [T-082](../done/T-082-catalog-websocket-push-service/spec.md) | P1.4 | WebSocket Gateway وPush وService | Shipped (في done/) |
+| [T-083](../done/T-083-edges-exit-points-and-labels/spec.md) | P1.5 | نقاط خروج الـ edges | Shipped (في done/) |
 | [T-084](T-084-export-toast/spec.md) | P2.1 | toast التصدير | planned |
 | [T-085](T-085-new-frame-opens-in-rename/spec.md) | P2.2 | frame جديد في وضع التسمية | planned |
 | [T-086](T-086-picker-arrows-wording/spec.md) | P2.3 | صياغة الاتجاه في RTL | planned |

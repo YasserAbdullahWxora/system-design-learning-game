@@ -1,6 +1,6 @@
 # Task template
 
-كل task (`T-NNN`) ليها فولدر `docs/engineering/version-N/T-NNN-<slug>/` وفيه `spec.md` **بالشكل ده بالظبط** (انسخ الباقي من تحت الخط). نفس الحقول موجودة كـ properties في Notion، فالاتنين لازم يتطابقوا (انظر "Notion sync" تحت).
+كل task (`T-NNN`) ليها فولدر `docs/engineering/v<N>/T-NNN-<slug>/` وفيه `spec.md` **بالشكل ده بالظبط** (انسخ الباقي من تحت الخط). نفس الحقول موجودة كـ properties في Notion، فالاتنين لازم يتطابقوا (انظر "Notion sync" تحت).
 
 الـ plan-new-feature بيكتب الـ spec بالقالب ده، والـ finalize-task بيحدّث الحقول (Status, PR, Commit, Docs touched) ويزامن Notion.
 

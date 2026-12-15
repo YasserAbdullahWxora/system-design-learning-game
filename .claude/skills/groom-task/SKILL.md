@@ -5,7 +5,7 @@ description: Grooms ONE task of the System Design game before it is built: resea
 
 # Groom a task (research, compare, think together)
 
-Input: one task (`T-NNN`, its `spec.md` in `docs/engineering/version-N/T-NNN-<slug>/`). If the user did not name one, use the task this conversation is about, or ask which.
+Input: one task (`T-NNN`, its `spec.md` in `docs/engineering/v<N>/T-NNN-<slug>/`). If the user did not name one, use the task this conversation is about, or ask which.
 Output: a better spec (edge cases, open questions, variants, competitor findings) and a short list of decisions the user made. **No source code changes, no status changes** (the task stays `To Do`).
 Talk in the user's language (Egyptian Arabic with English tech terms). Be a thinking partner, not a form-filler: opinions, with reasons.
 

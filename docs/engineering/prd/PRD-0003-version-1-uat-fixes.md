@@ -2,7 +2,7 @@
 
 Status: building        Date: 2026-12-15        Owner: Yasser
 Persona: interviewee (أول مرة بيشوف الأداة وبيشرح تصميم كبير قدام interviewer)
-Tasks: T-074..T-076 (اتبنت)، T-079..T-092 (مخططة)        Specs: [version-1/](../version-1/README.md)
+Tasks: T-074..T-076 (اتبنت)، T-079..T-092 (مخططة)        Specs: [v1/](../v1/README.md)
 
 ## 1. المشكلة
 الـ UAT ([uat-interview-comparison.md](../../uat-interview-comparison.md)) قال إن الـ Playground كفاية لشرح تصميم كبير «تقريبًا، بشروط»: 3 حاجات بتحرج المستخدم (presentation، connect، layout) وكام حاجة بتبطّأه.
@@ -11,7 +11,7 @@ Tasks: T-074..T-076 (اتبنت)، T-079..T-092 (مخططة)        Specs: [vers
 أرقام الـ re-UAT على نفس السيناريو (WhatsApp-like chat، 16 node): **16 node متوصّل في أقل من 2 دقيقة، 0 edges ضايعة، كل slide fit** (القاعدة الأساسية: ~2:15 و3 edges ضاعوا في الـ run الأول).
 
 ## 3. الـ scope
-**جوه:** 3 tasks P0، 5 tasks P1، 4 tasks P2، و5 tasks قياس (perf، export، tablet/dark، مستخدمين حقيقيين، إعادة الـ UAT). التفاصيل والترتيب: [version-1/README.md](../version-1/README.md).
+**جوه:** 3 tasks P0، 5 tasks P1، 4 tasks P2، و5 tasks قياس (perf، export، tablet/dark، مستخدمين حقيقيين، إعادة الـ UAT). التفاصيل والترتيب: [v1/README.md](../v1/README.md).
 **برا:** توصيل بـ drag واحد (بعد T-091)، IaC والـ AI والـ MCP ([PRD-0002](PRD-0002-design-to-deploy.md))، نسخ ميزات PaperDraw (Live collaboration، Community designs).
 
 ## 4. معايير القبول
