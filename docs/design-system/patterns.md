@@ -6,6 +6,7 @@
 - **الـ board هو الصفحة.** كل حاجة تانية panel عايم (`.fl`) فوقه: rail على اليمين، library جنب الـ rail، simulation panel على الشمال، file bar فوق في النص، dock تحت.
 - panel واحد بس يتفتح من الـ drawers مع بعض على التابلت («الـ panels بتاخد دور»).
 - الـ simulation panel بيظهر **وقت التشغيل بس**؛ البورد فاضي من غير ضوضاء ([plan-metrics-decisions](../plan-metrics-decisions.md)).
+- الـ simulation panel قابل للطي لـ header بس (`.pg-run.folded`, زرار `.run-fold`)، والحالة بتتحفظ (`sdg.simPanelFolded`). ظهوره أو اختفاؤه أو طيّه **مايحرّكش الـ zoom/pan** بتاع المستخدم ([T-081](../engineering/version-1/T-081-simulation-keeps-the-zoom/spec.md)).
 - الـ design mode بيخبّي الـ scoreboard والـ dock؛ simulation mode بيرجّعهم.
 
 ## الـ RTL
