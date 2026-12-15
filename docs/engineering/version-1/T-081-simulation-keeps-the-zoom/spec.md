@@ -8,7 +8,7 @@
 | Assignee | Yasser Abdullah |
 | Priority | P1 |
 | Type | Fix |
-| PR | - (commit مباشر على main) |
+| PR | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/56 |
 | Summary | وقت التشغيل الـ estimator بياخد ~40% من العرض والـ zoom بينزل لـ 41%. الـ panel يتطوي والـ zoom ما يتغيّرش. |
 | Created | 2026-12-15 |
 | Last updated | 2026-12-15 |
