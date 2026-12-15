@@ -1,6 +1,6 @@
 ---
 name: implement-task
-description: Implements ONE planned task of the System Design game (a T-NNN with a spec in docs/engineering/v<N>/T-NNN-slug/spec.md), end to end, flipping the status to In Progress at the start (spec, tracker, Notion). Stops and asks first if the spec has a [CRITICAL] open question. Use when the user says, in any words or language, to build/implement/start/execute a specific task: "implement T-079", "نفّذ التاسك دي", "ابدأ T-081", "اشتغل على التاسك اللي احنا فيها", "implement task". Works on the one task only, never its neighbours. For planning use plan-new-feature; for research and variants use groom-task; to close, mark Shipped and merge use finalize-task.
+description: Implements ONE planned task of the System Design game (a T-NNN with a spec in docs/engineering/v<N>/T-NNN-slug/spec.md), end to end, first syncing the Notion row with the spec and setting it In Progress, then the spec and tracker, all before any code. Stops and asks first if the spec has a [CRITICAL] open question. Use when the user says, in any words or language, to build/implement/start/execute a specific task: "implement T-079", "نفّذ التاسك دي", "ابدأ T-081", "اشتغل على التاسك اللي احنا فيها", "implement task". Works on the one task only, never its neighbours. For planning use plan-new-feature; for research and variants use groom-task; to close, mark Shipped and merge use finalize-task.
 ---
 
 # Implement one task
@@ -35,12 +35,20 @@ git show-ref --verify --quiet refs/heads/$B && git switch $B \
 - Already on it: nothing to do. If the switch is refused because of local changes that conflict, stop and ask; never stash, reset or discard.
 - Never work on `main`. `finalize-task` reuses this branch.
 
-## 4. Start (one command + one Notion call)
+## 4. Start: Notion first, then the local records (before any code)
 
+Do this **before step 5**, every time, including inside a worktree or a sub-session. Notion must be up to date before the first edit.
+
+1. Load the Notion tools if they are deferred (`ToolSearch` query `select:mcp__cbd5e00e-a074-4c23-bdbb-dba6c40287ca__notion-fetch,mcp__cbd5e00e-a074-4c23-bdbb-dba6c40287ca__notion-update-page`; one call, both tools).
+2. `notion-fetch` the row from the spec's `Notion:` link and compare it with the spec in the `v<N>/` (or `done/`) folder: Task title, Priority, Type, Summary, and the body (Acceptance criteria, Scope, Edge cases, Open questions). The spec is the source of truth for text. Any difference: `notion-update-page` the row to match the spec (never touch Assignee, which Notion owns).
+3. Set `Status` = `In Progress` on the row (moment **start** in `docs/engineering/notion-sync.md`).
+4. Then run the local part:
 ```bash
 npm run task -- start T-NNN
 ```
-Flips Status to In Progress in the spec header and the tracker row. Then Notion `Status` = `In Progress` (moment **start** in `docs/engineering/notion-sync.md`). No Notion tools = say so and go on.
+It flips Status to In Progress in the spec header and the tracker row.
+
+If the spec has no `Notion:` link or the Notion tools are unavailable: do the local part, say plainly "Notion محتاج sync" in the first line of your report, and never claim it synced. The final report must state whether Notion was synced at start.
 
 ## 5. Build (test first)
 
