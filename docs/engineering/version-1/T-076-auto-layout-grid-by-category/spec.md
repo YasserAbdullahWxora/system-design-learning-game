@@ -11,6 +11,7 @@
 | PR | - (commit مباشر على main) |
 | Summary | «رتّب البورد» كان بيرصّ عمود واحد والإضافة بتحط كروت برا الشاشة. اتبنى، مستني التحقق. |
 | Created | 2026-12-15 |
+| Last updated | 2026-12-15 |
 
 PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b181359a1def7b4dcb52cf
 

@@ -26,9 +26,9 @@ Read the spec's **Open questions**. Any line marked `[CRITICAL]`, or any questio
 ## 2. Start: set the status to In Progress (everywhere, now)
 
 Same three places, same moment:
-1. **Spec header:** `Status | In Progress`.
+1. **Spec header:** `Status | In Progress` and `Last updated` = today.
 2. **Tracker:** `docs/engineering/release-tracker.md` row `planned` -> `in progress`.
-3. **Notion:** the row in *System Design Tasks* (data source `collection://43753313-d7b1-81b2-b695-000b000307f9`, URL in the spec's `Notion` field, find it by Task ID): `Status` = `In Progress`.
+3. **Notion:** the row in *System Design Tasks* (data source `collection://43753313-d7b1-81b2-b695-000b000307f9`, URL in the spec's `Notion` field, find it by Task ID): `Status` = `In Progress` (Notion's `Last updated` moves by itself; Task ID, Reporter, Assignee, Priority, Type, Created at stay as they are).
 If the Notion tools are not available, say so and continue; never claim a sync that did not happen.
 
 ## 3. Build (test first)
@@ -46,9 +46,9 @@ Walk the **Acceptance criteria** one by one and tick the boxes in the spec (`- [
 
 ## 5. Finish the records (same change as the code)
 
-1. **Spec:** Status `Shipped` only when Done (above). Otherwise keep `In Progress`. Fill `PR` (or `-`). Add the "Review after a month" date (today + 30 days) under *Review after a month*.
+1. **Spec:** Status `Shipped` only when Done (above). Otherwise keep `In Progress`. Fill `PR` (or `-`) and set `Last updated` = today. Add the "Review after a month" date (today + 30 days) under *Review after a month*.
 2. **Tracker row:** status, PR/commit column, "Docs touched" (`TDR-…`, `PRD-…`, `DS`).
-3. **Notion row:** `Status` (`Shipped` or still `In Progress`) and `PR`. Remove nothing else.
+3. **Notion row:** `Status` (`Shipped` or still `In Progress`) and `PR` (the PR URL once it exists; `finalize-task` fills it when the PR is opened). Never clear any other property.
 4. `npm run check:docs` must pass.
 
 ## 6. Hand back

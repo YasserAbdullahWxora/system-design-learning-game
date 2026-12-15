@@ -11,6 +11,7 @@
 | PR | - (commit مباشر على main) |
 | Summary | السهم ← في واجهة RTL ممكن يتفهم عكسي. صيغة صريحة «Worker يبعت لـ Object Storage». |
 | Created | 2026-12-15 |
+| Last updated | 2026-12-15 |
 
 PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b18170ade1d2ff84edc903
 

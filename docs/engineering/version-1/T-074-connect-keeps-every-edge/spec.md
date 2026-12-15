@@ -11,6 +11,7 @@
 | PR | - (commit مباشر على main) |
 | Summary | edge بيضيع بصمت لما picker جديد بيمسح القديم أو الرقم بيتداس من غير picker. اتبنى، مستني التحقق في T-092. |
 | Created | 2026-12-15 |
+| Last updated | 2026-12-15 |
 
 PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b18105921eebf8b3ff5d58
 

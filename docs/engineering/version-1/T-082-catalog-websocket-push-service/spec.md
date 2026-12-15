@@ -11,6 +11,7 @@
 | PR | - (commit مباشر على main) |
 | Summary | مفيش WebSocket Gateway ولا Push Notification ولا Service عام في الـ catalog. |
 | Created | 2026-12-15 |
+| Last updated | 2026-12-15 |
 
 PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b181f98ca1f3ae1b5b8b54
 

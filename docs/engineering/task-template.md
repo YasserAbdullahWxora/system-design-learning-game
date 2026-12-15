@@ -16,9 +16,12 @@
 | Type | `Fix` · `Feature` · `Measure` · `Docs` | Type |
 | PR | رابط الـ PR، أو `-` لو commit مباشر على main | PR |
 | Summary | سطر أو اتنين: إيه هي وإيه الفايدة. **ده الـ Summary الوحيد** (مفيش قسم Summary تاني) | Summary |
-| Created | تاريخ إنشاء الـ task (YYYY-MM-DD)، آخر صف في الجدول | Created at (تلقائي) |
+| Created | تاريخ إنشاء الـ task (YYYY-MM-DD) | Created at (تلقائي) |
+| Last updated | تاريخ آخر تعديل في الـ spec أو الـ status (YYYY-MM-DD). **اتحدّث مع أي تعديل** | Last updated (تلقائي) |
 
 تحت الجدول سطر واحد: `PRD: [..] · Notion: <url الصف>`.
+
+**في صفحة Notion كل الحقول دي ظاهرة تحت العنوان** (Task ID، Status، Reporter، Assignee، Priority، Type، PR، Created at، Last updated)، وSummary في الـ sidebar. أي تعديل في الـ spec أو الـ status لازم يحدّث `Last updated` محليًا (Notion بيحدّثه لوحده).
 
 **مش في الـ header:** Commit، Legacy ID، Docs touched، Version، Spec. دي بتتسجّل في [release-tracker](release-tracker.md) (الـ commit، الـ ID القديم، الـ docs اللي اتلمست) والـ spec هو الملف نفسه، والـ version هو اسم الفولدر `version-N/`.
 
@@ -38,7 +41,7 @@
 قاعدة بيانات Notion: **System Design Tasks** (جوه صفحة System Design Practicals). لينكها في [AGENTS.md](../../AGENTS.md).
 
 - **أي task جديدة** = صف جديد في Notion بنفس الـ Task ID، والـ page body = Acceptance + Scope + Edge cases + Open questions + لينك للـ spec (الـ Summary property بس، مش في الـ body). بيتعمل في `plan-new-feature`.
-- **أي تغيير Status/PR** في الـ spec أو الـ tracker لازم يتعمل في صف Notion بنفس الوقت (الـ Commit والـ Docs touched في الـ tracker بس) (`finalize-task` بيعمله). الـ spec في الريبو هو الأصل لو في اختلاف في النص، والـ Notion هو الأصل لـ Assignee.
+- **أي تغيير Status/PR/Last updated** في الـ spec أو الـ tracker لازم يتعمل في صف Notion بنفس الوقت (الـ Commit والـ Docs touched في الـ tracker بس) (`finalize-task` بيعمله). الـ spec في الريبو هو الأصل لو في اختلاف في النص، والـ Notion هو الأصل لـ Assignee.
 - لو أدوات Notion مش متاحة: اعمل التعديل المحلي، وقول صراحة إن Notion محتاج sync، وما تكتبش إنه اتزامن.
 
 ---
@@ -57,6 +60,7 @@
 | PR | <url أو -> |
 | Summary | <سطر أو اتنين> |
 | Created | YYYY-MM-DD |
+| Last updated | YYYY-MM-DD |
 
 PRD: [PRD-NNNN](../../prd/PRD-NNNN-slug.md) · Notion: <url الصف>
 

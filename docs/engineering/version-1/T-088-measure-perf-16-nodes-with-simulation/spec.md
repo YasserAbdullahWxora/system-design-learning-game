@@ -11,6 +11,7 @@
 | PR | - (commit مباشر على main) |
 | Summary | القياس القديم (2 fps) مش موثوق لأن الـ pane كان hidden. نقيس صح على throttling. |
 | Created | 2026-12-15 |
+| Last updated | 2026-12-15 |
 
 PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b181b0972eebfe7128fd3b
 

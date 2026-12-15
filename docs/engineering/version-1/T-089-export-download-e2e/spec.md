@@ -11,6 +11,7 @@
 | PR | - (commit مباشر على main) |
 | Summary | ما اتأكدناش إن الملفات بتنزل. e2e على الـ download event لكل صيغة. |
 | Created | 2026-12-15 |
+| Last updated | 2026-12-15 |
 
 PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b181098948c8e338402a0d
 

@@ -11,6 +11,7 @@
 | PR | - (commit مباشر على main) |
 | Summary | الـ region نص حر ومخبّي في «متقدم». select من regions.ts + «غير ذلك»، وبره «متقدم». |
 | Created | 2026-12-15 |
+| Last updated | 2026-12-15 |
 
 PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b18169a7dee2dd535fb40a
 

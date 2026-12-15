@@ -11,6 +11,7 @@
 | PR | - (commit مباشر على main) |
 | Summary | تسمية الـ frame بتحتاج دبل كليك من غير hint. الـ frame الجديد يفتح في التعديل مباشرة. |
 | Created | 2026-12-15 |
+| Last updated | 2026-12-15 |
 
 PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b181d1836cc36560001177
 

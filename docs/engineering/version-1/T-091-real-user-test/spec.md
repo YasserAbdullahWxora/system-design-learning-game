@@ -11,6 +11,7 @@
 | PR | - (commit مباشر على main) |
 | Summary | الـ UAT كان tester واحد (agent). نقيس على 3 ناس جداد من غير شرح. |
 | Created | 2026-12-15 |
+| Last updated | 2026-12-15 |
 
 PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b1818a8e17dd056620cdb4
 

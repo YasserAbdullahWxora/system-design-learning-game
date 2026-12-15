@@ -11,6 +11,7 @@
 | PR | - (commit مباشر على main) |
 | Summary | slides مقطوعة وعناوينها مش متسقة؛ كل slide لازم تعرض frame كامل بعنوانه. اتبنى، مستني التحقق. |
 | Created | 2026-12-15 |
+| Last updated | 2026-12-15 |
 
 PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b18103902bc52e2a08ea21
 

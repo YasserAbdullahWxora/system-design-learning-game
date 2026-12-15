@@ -11,6 +11,7 @@
 | PR | - (commit مباشر على main) |
 | Summary | 5 خطوط بتطلع من نفس النقطة على App Server متراكبة، والـ labels صغيرة. |
 | Created | 2026-12-15 |
+| Last updated | 2026-12-15 |
 
 PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b181b2865ac6134a374b8a
 

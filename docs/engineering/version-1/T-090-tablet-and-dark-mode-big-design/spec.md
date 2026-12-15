@@ -11,6 +11,7 @@
 | PR | - (commit مباشر على main) |
 | Summary | ما اتجرّبش tablet ولا dark mode على بورد 16 node. |
 | Created | 2026-12-15 |
+| Last updated | 2026-12-15 |
 
 PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b1813ba1b1c116952828ca
 
