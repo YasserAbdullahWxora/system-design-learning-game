@@ -500,6 +500,9 @@ export class BoardController implements BoardApi {
     sfx('connect')
     this.redraw()
     this.changed()
+    // say it: a connection that is added without a visible step must not look like one that was lost
+    const name = (n: typeof a) => n.label || registry.comp[n.type]?.label || n.id
+    this.opts.onToast?.(`اتوصّل: ${name(a)} ← ${name(b)} (${c.protocol})`, 'good')
   }
   /** Set a component's instances / capacity / hit rate (null = back to the default). One undo step. */
   setNodeConfig(id: string, patch: { [K in keyof NodeConfig]?: NodeConfig[K] | null }) {
