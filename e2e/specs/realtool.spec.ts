@@ -128,27 +128,62 @@ test.describe('Real tool: arrows (R2)', () => {
     expect(saved.edges).toContainEqual(expect.objectContaining({ protocol: 'Event' }));
   });
 
-  test('connecting opens the picker first: only the types that fit the pair, Esc adds nothing', async ({ pg, page }) => {
+  test('connecting: one fitting type is added at once (with a toast), several open the picker, Esc adds nothing', async ({ pg, page }) => {
     await pg.open();
     await pg.addComponent('app');
     await pg.addComponent('replica');
     await pg.board.locator('[data-tool="connect"]').first().click();
     await pg.node('app').click({ force: true });
     await pg.node('replica').click({ force: true });
+    // App → Read Replica: only sync SQL fits, so there is nothing to ask: the arrow is added and the toast says so
+    await expect(page.getByTestId('connect-picker')).toHaveCount(0);
+    await expect(pg.edges).toHaveCount(1);
+    await expect(pg.toasts.last()).toContainText('اتوصّل');
+
+    // App → App is a real decision: the picker opens, nothing is added before a pick, Esc adds nothing
+    await pg.addComponent('app');
+    await pg.board.locator('[data-tool="connect"]').first().click();
+    await pg.node('app').nth(0).click({ force: true });
+    await pg.node('app').nth(1).click({ force: true });
     const picker = page.getByTestId('connect-picker');
     await expect(picker).toBeVisible();
-    await expect(pg.edges).toHaveCount(0); // nothing is added before a pick
-    // App → Read Replica: sync SQL, never an async Event
-    await expect(picker.locator('[data-protocol="Event"]')).toHaveCount(0);
-    await expect(picker.getByTestId('connect-choice')).toHaveCount(1);
+    await expect(pg.edges).toHaveCount(1);
+    await expect(picker.locator('[data-protocol="Event"]')).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(picker).toHaveCount(0);
-    await expect(pg.edges).toHaveCount(0);
-
-    // App → App offers the real choices; the pick is what the arrow says
-    await pg.addComponent('app');
+    await expect(pg.edges).toHaveCount(1);
+    // the pick is what the arrow says
     await pg.connect(pg.node('app').nth(0), pg.node('app').nth(1), 'gRPC');
-    await expect(page.getByTestId('edge-label')).toHaveText('gRPC · sync');
+    await expect(page.locator('[data-testid="edge-label"]', { hasText: 'gRPC' })).toHaveText('gRPC · sync');
+  });
+
+  test('UAT P0.1: connecting in a row never loses an arrow: the open picker keeps the recommended type, a toast says so, the tool stays', async ({ pg, page }) => {
+    await pg.open();
+    await pg.addComponent('app');
+    await pg.addComponent('app');
+    await pg.addComponent('app');
+    const [a, b, c] = [pg.node('app').nth(0), pg.node('app').nth(1), pg.node('app').nth(2)];
+    await pg.board.locator('[data-tool="connect"]').first().click();
+    await a.click({ force: true });
+    await b.click({ force: true });
+    await expect(page.getByTestId('connect-picker')).toBeVisible();
+    // the next click (on another card) is the start of the next connection: it must not throw the first one away
+    await c.click({ force: true });
+    await expect(page.getByTestId('connect-picker')).toHaveCount(0);
+    await expect(pg.edges).toHaveCount(1);
+    await expect(pg.toasts.last()).toContainText('اتوصّل');
+    // the connect tool is still on: c → a goes on without picking the tool again
+    await a.click({ force: true });
+    await expect(page.getByTestId('connect-picker')).toBeVisible();
+    await page.getByTestId('connect-choice').first().click();
+    await expect(pg.edges).toHaveCount(2);
+    await expect(pg.toasts.last()).toContainText('اتوصّل');
+    // Esc is still the way to say «no»
+    await pg.board.locator('[data-tool="connect"]').first().click();
+    await b.click({ force: true });
+    await c.click({ force: true });
+    await page.keyboard.press('Escape');
+    await expect(pg.edges).toHaveCount(2);
   });
 
   test('a component can be renamed, and the name is saved; only the user has no name field', async ({ pg, page }) => {
