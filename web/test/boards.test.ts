@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  AUTO_EVERY, BOARDS_KEY, MAX_AUTO, boardKey, clock, fileSlug, memoryStorage, openBoards,
+  AUTO_EVERY, BOARDS_KEY, MAX_AUTO, boardKey, clock, exportFileName, exportToastText, fileSlug, memoryStorage, openBoards,
   uniqueName, versionsKey, whenLabel, type BoardData,
 } from '@/core';
 
@@ -173,6 +173,12 @@ describe('names and times', () => {
     expect(whenLabel(new Date(2026, 11, 5, 10, 0).getTime(), now)).toBe('من 4 أيام');
     expect(whenLabel(new Date(2026, 10, 20, 10, 0).getTime(), now)).toBe('20/11');
   });
+  it('export file name and toast carry the file name (T-084)', () => {
+    expect(exportFileName('Shop v2', 'png')).toBe('shop-v2.png');
+    expect(exportFileName('بورد 2', 'pdf')).toBe('بورد-2.pdf');
+    expect(exportToastText('بورد-2.png')).toBe('اتنزّل بورد-2.png');
+  });
+
   it('fileSlug', () => {
     expect(fileSlug('Shop v2')).toBe('shop-v2');
     expect(fileSlug('  تصميم الشات!  ')).toBe('تصميم-الشات');

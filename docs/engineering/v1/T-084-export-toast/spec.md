@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Task | T-084 |
-| Status | To Do |
+| Status | In Progress |
 | Reporter | Yasser Abdullah |
 | Assignee | Yasser Abdullah |
 | Priority | P2 |
@@ -28,8 +28,8 @@ Files:
 - `web/src/features/board/exportImage.ts`
 
 ## Acceptance criteria
-- [ ] [e2e] **B** toast بيظهر وفيه اسم الملف لكل صيغة
-- [ ] [e2e] الـ download event بيحصل (T-089)
+- [x] [e2e] **B** toast بيظهر وفيه اسم الملف لكل صيغة
+- [x] [e2e] الـ download event بيحصل (T-089)
 
 (**B** = blocker. Done = كل الـ B تعدّي و≥ 80% من الباقي.)
 
@@ -44,7 +44,7 @@ Files:
 - بورد كبيرة بتتأخر
 
 ## Open questions
-- الـ toast فيه زرار «افتح»؟ مقترح: لأ.
+- الـ toast فيه زرار «افتح»؟ Decided: لأ (2026-12-15). Assumed: toast الخطأ كمان بيسمّي الملف.
 
 ## Competitors
 | Tool | Has it? | How | Source + date |
