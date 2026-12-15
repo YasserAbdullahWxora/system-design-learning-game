@@ -8,7 +8,7 @@
 | Assignee | Yasser Abdullah |
 | Priority | P2 |
 | Type | Docs |
-| PR | - |
+| PR | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/59 |
 | Summary | <سطر أو اتنين> |
 | Created | 2026-12-15 |
 | Last updated | 2026-12-15 |
