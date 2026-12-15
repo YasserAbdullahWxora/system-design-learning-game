@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>T-083 mockup: نقطة خروج لكل edge + labels أكبر</title>
+<style>
+:root{--ink:#0d0d0d;--paper:#f9f3e6;--card:#fffdf8}
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;background:var(--paper);color:var(--ink);margin:0;padding:28px 32px 60px;line-height:1.8;max-width:1180px;margin-inline:auto}
+h1{font-size:1.4rem;margin:0 0 6px}
+h2{font-size:1.05rem;margin:34px 0 4px}
+p{margin:.2rem 0 .8rem;font-size:.92rem;max-width:820px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;direction:ltr;margin-top:10px}
+.box{background:#fff;border:2px solid #000;border-radius:12px;box-shadow:0 3px 0 #000;padding:14px 16px 10px}
+.box h3{margin:0 0 6px;font-size:.95rem;direction:rtl}
+.bad h3{color:#b00020}.good h3{color:#0a7a3d}
+.box ul{margin:6px 0 4px;padding-inline-start:1.2rem;font-size:.82rem;direction:rtl}
+svg{display:block;width:100%;height:auto;direction:ltr}
+.stack{display:grid;gap:18px;direction:ltr;margin-top:10px}
+.stack .box h3{margin-bottom:2px}
+.dot-r{color:#b00020}.dot-g{color:#0a7a3d}
+</style></head><body>
+<h1>T-083: الـ edges — نقطة خروج لكل edge، وlabels أكبر في العرض</h1>
+<p>الكروت هنا مرسومة بنفس شكل كروت اللعبة: اسم بالخط العريض، تحته الـ category بخط mono صغير، وأيقونة ملوّنة بلون الـ category على الطرف. الخطوط محسوبة بنفس معادلات <code>geometry.ts</code>.</p>
+
+<h2>1) خمس edges من App Server</h2>
+<p><b class="dot-r">قبل:</b> المنافذ متقاربة (8px) وكل الخطوط بتلف عند نفس الـ x، فبتتراكب في خط رأسي واحد. <b class="dot-g">بعد:</b> المنافذ على 80% من جنب الكارت، وكل edge ليه lane انحناء.</p>
+<div class="grid">
+  <div class="box bad"><h3>قبل: خط رأسي مشترك</h3><svg id="a" viewBox="0 0 520 540"></svg>
+    <ul><li>5 منافذ في 32px بس</li><li>كل الخطوط بتلف عند x واحد</li></ul></div>
+  <div class="box good"><h3>بعد: منفذ + lane لكل edge</h3><svg id="b" viewBox="0 0 520 540"></svg>
+    <ul><li>5 منافذ على 46px</li><li>الأبعد عن النص بيلف أقرب للكارت، فمفيش تقاطع</li></ul></div>
+</div>
+
+<h2>2) الـ labels في وضع العرض (presentation)</h2>
+<p>الكلمة على الـ edge بتتكبّر من ‎.6rem‎ لـ ‎.9rem‎، والخط من 1.6 لـ 2.5. الـ replica (المنقّط) بيفضل منقّط بس أسمك وأوضح.</p>
+<div class="stack">
+  <div class="box"><h3>عادي</h3><svg id="c" viewBox="0 0 620 170"></svg></div>
+  <div class="box good"><h3>وضع العرض</h3><svg id="d" viewBox="0 0 620 170"></svg></div>
+</div>
+
+<script>
+const NS='http://www.w3.org/2000/svg',W=160,H=58;
+const TILE={edge:'hsl(48 100% 60%)',compute:'hsl(252 100% 84%)',data:'hsl(171 62% 73%)',async:'hsl(78 78% 66%)',client:'hsl(48 100% 60%)'};
+function el(p,n,a,t){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!==undefined)e.textContent=t;p.appendChild(e);return e}
+// the game's card: white, 2px ink border, 3px offset shadow, name + mono category on the left, icon tile on the right
+function card(s,x,y,name,cat,sub,glyph){
+  el(s,'rect',{x:x+1,y:y+4,width:W,height:H,rx:10,fill:'#000'});
+  el(s,'rect',{x,y,width:W,height:H,rx:10,fill:'#fffdf8',stroke:'#000','stroke-width':2});
+  el(s,'text',{x:x+10,y:y+27,style:'font:800 12.5px system-ui'},name);
+  el(s,'text',{x:x+10,y:y+42,style:'font:600 8px ui-monospace,monospace;letter-spacing:.08em;fill:#555'},sub);
+  const tx=x+W-48,ty=y+10;
+  el(s,'rect',{x:tx,y:ty,width:38,height:38,rx:8,fill:TILE[cat],stroke:'#000','stroke-width':2});
+  const g=el(s,'g',{transform:`translate(${tx+19} ${ty+19})`,fill:'none',stroke:'#000','stroke-width':2.2,'stroke-linecap':'round','stroke-linejoin':'round'});
+  if(glyph==='box'){el(g,'rect',{x:-9,y:-9,width:18,height:7,rx:2});el(g,'rect',{x:-9,y:2,width:18,height:7,rx:2})}
+  else if(glyph==='bolt')el(g,'path',{d:'M2 -10L-6 2H0L-2 10L6 -2H0Z'});
+  else if(glyph==='search'){el(g,'circle',{cx:-2,cy:-2,r:6});el(g,'path',{d:'M3 3L9 9'})}
+  else if(glyph==='globe'){el(g,'circle',{r:9});el(g,'path',{d:'M-9 0H9M0 -9C-5 -4 -5 4 0 9M0 -9C5 -4 5 4 0 9'})}
+  else if(glyph==='lb'){el(g,'path',{d:'M0 -9V-2M-8 4V0H8V4M-8 4h0M8 4h0M0 -2V0'});el(g,'circle',{cx:-8,cy:6,r:2.5});el(g,'circle',{cx:8,cy:6,r:2.5});el(g,'circle',{cx:0,cy:6,r:2.5})}
+  else if(glyph==='db'){el(g,'ellipse',{cx:0,cy:-6,rx:8,ry:3});el(g,'path',{d:'M-8 -6V6C-8 10 8 10 8 6V-6M-8 0C-8 4 8 4 8 0'})}
+  else if(glyph==='user'){el(g,'circle',{cy:-4,r:4});el(g,'path',{d:'M-8 9C-8 2 8 2 8 9'})}
+}
+function path(pts){let d='M'+pts[0];for(let k=1;k<pts.length-1;k++){const[p,c,n]=[pts[k-1],pts[k],pts[k+1]];const l1=Math.hypot(c[0]-p[0],c[1]-p[1]),l2=Math.hypot(n[0]-c[0],n[1]-c[1]),r=Math.min(12,l1/2,l2/2);if(r<.5){d+='L'+c;continue}d+='L'+[c[0]-(c[0]-p[0])/l1*r,c[1]-(c[1]-p[1])/l1*r]+'Q'+c+' '+[c[0]+(n[0]-c[0])/l2*r,c[1]+(n[1]-c[1])/l2*r]}return d+'L'+pts[pts.length-1]}
+function arrow(s,x,y){el(s,'path',{d:`M${x} ${y}l-9 -5v10z`,fill:'#000'})}
+
+const TARGETS=[['Cache (Redis)','data','CACHE','bolt',''],['Search Index','data','DATA','search','Search'],['CDN','edge','NETWORK','globe','HTTP'],['Load Balancer','edge','NETWORK','lb','HTTP'],['Database','data','DATA','db','SQL']];
+function fan(id,after){
+  const s=document.getElementById(id),AX=30,AY=240,TX=330;
+  card(s,AX,AY,'App Server','compute','COMPUTE','box');
+  const span=H*(after?.8:.56);
+  // draw lines first (under the dots), cards on top of their ends
+  TARGETS.forEach(([n,cat,sub,gl,lab],k)=>{
+    const ty=14+k*108,y1=AY+H/2-span/2+k*span/4,y2=ty+H/2,x1=AX+W,x2=TX-3;
+    const xm=x1+(after?16+10*(2-Math.floor(Math.abs(k-2))):34);
+    el(s,'path',{d:path([[x1,y1],[xm,y1],[xm,y2],[x2,y2]]),fill:'none',stroke:'#000','stroke-width':1.7});
+    arrow(s,x2,y2);
+    if(lab)el(s,'text',{x:(xm+x2)/2+10,y:y2-5,'text-anchor':'middle',style:'font:700 9.6px ui-monospace,monospace;fill:#555'},lab);
+    el(s,'circle',{cx:x1,cy:y1,r:3.2,fill:after?'#0a7a3d':'#b00020',stroke:'#fff','stroke-width':1});
+    card(s,TX,ty,n,cat,sub,gl);
+  });
+}
+fan('a',false);fan('b',true);
+
+function lab(id,big){
+  const s=document.getElementById(id),fs=big?14.4:9.6,sw=big?2.5:1.7;
+  card(s,10,16,'App Server','compute','COMPUTE','box');
+  card(s,450,16,'Database','data','DATA','db');
+  el(s,'path',{d:'M170 45H446',stroke:'#000','stroke-width':sw});arrow(s,447,45);
+  el(s,'text',{x:308,y:big?35:39,'text-anchor':'middle',style:`font:800 ${fs}px ui-monospace,monospace`},'HTTPS');
+  card(s,10,96,'App Server','compute','COMPUTE','box');
+  card(s,450,96,'Read Replica','data','DATA','db');
+  el(s,'path',{d:'M170 125H446',stroke:'#000','stroke-width':sw,'stroke-dasharray':big?'.5 8':'.5 5','stroke-linecap':'round'});arrow(s,447,125);
+  el(s,'text',{x:308,y:big?114:118,'text-anchor':'middle',style:`font:800 ${fs}px ui-monospace,monospace`},'Replication');
+}
+lab('c',false);lab('d',true);
+</script></body></html>

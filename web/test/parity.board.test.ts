@@ -57,17 +57,19 @@ const CASES: [string, { nodes: BoardNode[]; edges: BoardEdge[] }][] = [
   ['stacked', { nodes: [{ id: 'client', type: 'client', x: 0, y: 0 }, { id: 'a', type: 'app', x: 20, y: 200 }, { id: 'b', type: 'db', x: 0, y: -200 }], edges: [{ from: 'client', to: 'a' }, { from: 'client', to: 'b' }, { from: 'a', to: 'b' }] }],
 ];
 
+// T-083 spreads a crowd on one card side on purpose (own exit point and bend lane per edge); the legacy board never
+// did, so the parity runs use the old single-trunk layout (spread = false).
 describe('board geometry parity', () => {
   it.each(CASES)('card routes: %s', (_name, g) => {
     const legacy = fake(g.nodes, g.edges, CARD, true).cardRoutes();
     // `mid` (the bend handle) is new in React; the legacy board had no handle, so only the routes are compared
-    expect(cardRoutes(g.nodes, g.edges, CARD).map(({ mid: _mid, ...r }) => r)).toEqual(legacy);
+    expect(cardRoutes(g.nodes, g.edges, CARD, false).map(({ mid: _mid, ...r }) => r)).toEqual(legacy);
   });
 
   it.each(CASES)('card mode paths: %s', (_name, g) => {
     const b = fake(g.nodes, g.edges, CARD, true);
     b.renderEdges();
-    const { paths, routes } = edgePaths(g.nodes, g.edges, CARD, true);
+    const { paths, routes } = edgePaths(g.nodes, g.edges, CARD, true, false);
     expect(paths.flatMap((p) => [p.hit, p.line, p.head])).toEqual(dAttrs(b.eg.innerHTML));
     expect(routes).toEqual(b.routes);
   });

@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Task | T-083 |
-| Status | To Do |
+| Status | Shipped |
 | Reporter | Yasser Abdullah |
 | Assignee | Yasser Abdullah |
 | Priority | P1 |
@@ -30,10 +30,10 @@ Files:
 - `web/src/features/board/geometry.ts`
 
 ## Acceptance criteria
-- [ ] [unit] **B** 5 edges من كارت واحد = نقاط خروج مختلفة
-- [ ] [e2e] الـ edge المثبّت يدويًا (`eend.pinned`) ما بيتغيّرش
-- [ ] [manual] label أكبر في الـ presentation
-- [ ] [unit] بورد قديمة تفتح من غير تغيير
+- [x] [unit] **B** 5 edges من كارت واحد = نقاط خروج مختلفة
+- [x] [e2e] الـ edge المثبّت يدويًا (`eend.pinned`) ما بيتغيّرش
+- [x] [manual] label أكبر في الـ presentation
+- [x] [unit] بورد قديمة تفتح من غير تغيير
 
 (**B** = blocker. Done = كل الـ B تعدّي و≥ 80% من الباقي.)
 
@@ -69,7 +69,7 @@ e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة ال
 
 ## Review after a month
 (بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
-- Review date: -
+- Review date: 2027-01-14
 - Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.

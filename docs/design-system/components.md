@@ -45,7 +45,7 @@
 | Resize | `.nrz` (n/s/e/w/ne…) | أشرطة من غير رسم؛ المؤشر هو الدليل. بتختفي وقت التشغيل/الربط |
 | Frame | `.srect` + `.rz` + `.owns` | الـ 4 أركان للـ resize، `.owns` يقول مين جواه |
 | Arrow | `.edge` `.edge-line` `.edge-head` | `.k-async` dashed، `.k-replication` dotted، `.sel` أزرق 3px |
-| Arrow word | `.elab` | بروتوكول بس، mono `.6rem`، هالة بلون الخلفية، فوق الخط (جنبه لو رأسي). `.chosen/.decision` أغمق |
+| Arrow word | `.elab` | بروتوكول بس، mono `.6rem`، هالة بلون الخلفية، فوق الخط (جنبه لو رأسي). `.chosen/.decision` أغمق. في وضع العرض (`.presenting`) الكلمة `.9rem` والخط أسمك |
 | Arrow ends/bend | `.eend` `.eside` `.edge-bend` | بتكبر بـ `--k` عشان تفضل ~14px على الشاشة |
 | Arrow inspector | `.einsp` (`.ei-opt`, `.ei-kind`, `.ei-foot`) | 272px، اختيارات صف لكل نوع، حذف صغير تحت |
 | Connect picker | `.cpick` (`.cp-opt`, `.cp-top kbd`) | يسأل عن النوع قبل الوصلة. الاختيار الواحد بيتاخد تلقائي؛ الضغط برا = الموصى بيه |

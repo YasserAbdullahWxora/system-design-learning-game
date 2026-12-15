@@ -133,6 +133,11 @@ function autoSides(a: BoardNode, b: BoardNode, s: Size): [Side, Side] {
 export interface BendHandle { x: number; y: number; axis: 'x' | 'y'; auto: number; min: number; max: number; len: number }
 export interface Route { e: BoardEdge; i: number; pts: Pt[]; dir: Pt; mid: BendHandle }
 
+/** How much of a card's side the exits of a crowd spread over (a share of the side). */
+const PORT_SPAN = 0.8
+/** Bend lanes: the first lane's distance from the card, and the gap between lanes. */
+const LANE_BASE = 16
+const LANE_STEP = 10
 /** How far from each end the middle piece must stay (room for the rounded corners). */
 const BEND_MARGIN = 14
 /** Where the middle piece sits: the board's spot moved by the student's bend, kept between the two ends. */
@@ -145,11 +150,12 @@ export function bendAt(auto: number, a: number, b: number, bend = 0) {
 /**
  * Card mode: right-angle routes with rounded corners. Edges sharing a side are spread along it (sorted by the
  * other end) so they never pile into one point, and the bend sits next to the busier end so fan-ins merge into
- * one trunk. `pts` is the polyline from the port to the arrow tip; `dir` is the direction it enters the target.
+ * one trunk. A crowd on one side also gets a lane of its own each (T-083); `spread = false` is the old single
+ * trunk, kept only so the legacy parity test can still compare. `pts` is the polyline from the port to the arrow tip; `dir` is the direction it enters the target.
  */
-export function cardRoutes(nodes: BoardNode[], edges: BoardEdge[], s: Size): Route[] {
+export function cardRoutes(nodes: BoardNode[], edges: BoardEdge[], s: Size, spread = true): Route[] {
   const byId = indexById(nodes)
-  type R = { e: BoardEdge; i: number; a: BoardNode; b: BoardNode; sa: Side; sb: Side; ap?: Pt; bp?: Pt }
+  type R = { e: BoardEdge; i: number; a: BoardNode; b: BoardNode; sa: Side; sb: Side; ap?: Pt; bp?: Pt; lane?: { a?: number; b?: number } }
   const groups: Record<string, [R, 'a' | 'b'][]> = {}
   const list: R[] = []
   const inDeg: Record<string, number> = {}, outDeg: Record<string, number> = {}
@@ -173,12 +179,15 @@ export function cardRoutes(nodes: BoardNode[], edges: BoardEdge[], s: Size): Rou
     const other = ([r, end]: [R, 'a' | 'b']) => (end === 'a' ? r.b : r.a)
     g.sort((p, q) => (vert ? other(p).y - other(q).y : other(p).x - other(q).x))
     const own = g[0][1] === 'a' ? g[0][0].a : g[0][0].b, { w: W, h: H } = sizeOf(own, s)
-    const span = (vert ? H : W) * 0.56, step = g.length > 1 ? span / (g.length - 1) : 0
+    const span = (vert ? H : W) * (spread ? PORT_SPAN : 0.56), step = g.length > 1 ? span / (g.length - 1) : 0
     g.forEach(([r, end], k) => {
       const off = g.length > 1 ? -span / 2 + k * step : 0, n = end === 'a' ? r.a : r.b
       const p: Pt = side === 'r' ? [n.x + W, n.y + H / 2 + off] : side === 'l' ? [n.x, n.y + H / 2 + off]
         : side === 'b' ? [n.x + W / 2 + off, n.y + H] : [n.x + W / 2 + off, n.y]
       if (end === 'a') r.ap = p; else r.bp = p
+      // each edge of a crowd gets its own bend lane: the ones far from the middle turn first, so nothing crosses
+      const c = (g.length - 1) / 2
+      if (spread) (r.lane ||= {})[end] = LANE_BASE + LANE_STEP * (Math.floor(c) - Math.floor(Math.abs(k - c)))
     })
   })
   const DIR: Record<Side, Pt> = { r: [1, 0], l: [-1, 0], b: [0, 1], t: [0, -1] }
@@ -192,7 +201,9 @@ export function cardRoutes(nodes: BoardNode[], edges: BoardEdge[], s: Size): Rou
     } else if (r.sa === 'l' || r.sa === 'r') {
       const dir = Math.sign(x2 - x1) || 1, ind = inDeg[r.e.to], outd = outDeg[r.e.from]
       const room = Math.abs(x2 - x1), near = Math.min(34, room / 2)
-      const auto = ind > 1 && ind >= outd ? x2 - dir * near : outd > 1 ? x1 + dir * near : (x1 + x2) / 2
+      const laneB = r.lane?.b, laneA = r.lane?.a
+      const nearB = laneB === undefined ? near : Math.min(laneB, room / 2), nearA = laneA === undefined ? near : Math.min(laneA, room / 2)
+      const auto = ind > 1 && ind >= outd ? x2 - dir * nearB : outd > 1 ? x1 + dir * nearA : (x1 + x2) / 2
       ;({ pts, mid } = zRoute([x1, y1], [x2, y2], auto, r.e.bend))
     } else {
       ;({ pts, mid } = flipRoute(zRoute([y1, x1], [y2, x2], (y1 + y2) / 2, r.e.bend)))
@@ -341,11 +352,11 @@ export function orthoPath(pts: Pt[]): string {
 export interface EdgePaths { key: string; i: number; from: string; to: string; hit: string; line: string; head?: string; mid?: BendHandle }
 
 /** The SVG paths for every edge: hit area, visible line and (card mode) the arrow head. Also returns the routes. */
-export function edgePaths(nodes: BoardNode[], edges: BoardEdge[], s: Size, cards: boolean): { paths: EdgePaths[]; routes: Record<string, Pt[]> } {
+export function edgePaths(nodes: BoardNode[], edges: BoardEdge[], s: Size, cards: boolean, spread = true): { paths: EdgePaths[]; routes: Record<string, Pt[]> } {
   const routes: Record<string, Pt[]> = {}
   const paths: EdgePaths[] = []
   if (cards) {
-    cardRoutes(nodes, edges, s).forEach(({ e, i, pts, dir, mid }) => {
+    cardRoutes(nodes, edges, s, spread).forEach(({ e, i, pts, dir, mid }) => {
       routes[e.from + '>' + e.to] = pts
       const [x, y] = pts[pts.length - 1], ux = -dir[0], uy = -dir[1], L = 9, Wd = 5
       const bx = x - ux * L, by = y - uy * L
