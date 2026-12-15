@@ -24,7 +24,7 @@
 | Floating panel | `.fl` | أي panel عايم فوق الـ board | radius 12px، حد 2.5px، ظل `0 4px 0 #000`، z 20 | `legacy/css/styles.css` |
 | Button | `.pbtn` | زرار الـ dock والـ panels | `.accent` (أصفر) `.danger` `.icon` `.on` (مفعّل = أصفر). 2px أسود، radius 9px. touch: ≥ 44px | `legacy/css/styles.css` · `web/src/index.css` |
 | Rail | `.pg-rail` > `.rb` | شريط الأدوات اليمين | `.rb.on` أصفر + outline، `.rb.new` نقطة. touch: 52px | `legacy/css/styles.css` |
-| Library | `.pg-lib` | Components / Use cases | يسار الـ rail، 300px | `Library.tsx` |
+| Library | `.pg-lib` | Components / Use cases. الكروت في categories ثابتة؛ «WebSocket Gateway» (Network، أيقونة gateway) و«Push Notification» (Compute، أيقونة plug) بيتصرفوا زي gateway / 3rd-party API؛ ومدخل الـ custom اسمه «Service (component بتاعك)» | يسار الـ rail، 300px | `Library.tsx` |
 | Simulation panel | `.pg-sim` + `.pg-mets .pm` | الأرقام وقت التشغيل | شبكة 4 أعمدة، الرقم `--font-en` LTR. بتظهر وقت الـ traffic بس | `SimPanel.tsx` |
 | File bar | `.pg-filebar` | اسم البورد، «اتحفظ»، Export | `.fb-btn` أصفر، `.fb-saved` أخضر، z 30 | `FileBar.tsx` |
 | View bar | `.pg-view` (`.pv-seg`, `.pv-btn`, `.pv-cloud`) | layers، design/simulation، minimap، cloud | تحت الـ file bar، z 29 (e2e بيتأكد إنهم ميتداخلوش عند 800 و1440) | `ViewControls.tsx` |

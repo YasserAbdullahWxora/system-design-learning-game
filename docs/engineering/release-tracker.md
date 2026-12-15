@@ -108,7 +108,7 @@
 | T-079 | P1.1: Validation: الفرق بين «مشكلة» و«ملاحظة» | 2026-12-15 | P1.1 | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/53 | shipped | DS: patterns · [spec](version-1/T-079-validation-problem-vs-note/spec.md) |
 | T-080 | P1.2: الـ region من قايمة | 2026-12-15 | P1.2 | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/55 | shipped | [spec](version-1/T-080-region-from-a-list/spec.md) · DS |
 | T-081 | P1.3: الـ estimator أثناء الـ simulation ماياخدش الشاشة | 2026-12-15 | P1.3 | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/56 | shipped | [spec](version-1/T-081-simulation-keeps-the-zoom/spec.md) · DS |
-| T-082 | P1.4: Catalog: WebSocket Gateway وPush Notification وService | 2026-12-15 | P1.4 | - | planned | [spec](version-1/T-082-catalog-websocket-push-service/spec.md) |
+| T-082 | P1.4: Catalog: WebSocket Gateway وPush Notification وService | 2026-12-15 | P1.4 | - | shipped | [spec](version-1/T-082-catalog-websocket-push-service/spec.md) · DS |
 | T-083 | P1.5: الـ edges: نقطة خروج لكل edge وlabels أكبر في الـ presentation | 2026-12-15 | P1.5 | - | planned | [spec](version-1/T-083-edges-exit-points-and-labels/spec.md) |
 | T-084 | P2.1: toast بعد التصدير | 2026-12-15 | P2.1 | - | planned | [spec](version-1/T-084-export-toast/spec.md) |
 | T-085 | P2.2: الـ frame الجديد يفتح في وضع تعديل الاسم | 2026-12-15 | P2.2 | - | planned | [spec](version-1/T-085-new-frame-opens-in-rename/spec.md) |

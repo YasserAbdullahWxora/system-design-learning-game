@@ -6,7 +6,7 @@
 /** Built-in component type ids. Custom components get generated ids (e.g. "xk3j9a2b"). */
 export type BuiltinType = 'client' | 'cdn' | 'lb' | 'app' | 'cache' | 'db' | 'replica' | 'queue' | 'worker' | 'storage';
 /** The Advanced block (Playground only, R3): each one brings a behavior the basics don't have. */
-export type AdvancedType = 'gateway' | 'frontend' | 'search' | 'topic' | 'cron' | 'thirdparty';
+export type AdvancedType = 'gateway' | 'frontend' | 'search' | 'topic' | 'cron' | 'thirdparty' | 'wsgateway' | 'push';
 /** A type the engine knows how to simulate: what a custom component can behave like. */
 export type BaseType = BuiltinType | AdvancedType;
 export type ComponentType = BaseType | (string & {});

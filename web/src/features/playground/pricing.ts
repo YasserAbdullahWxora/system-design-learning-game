@@ -18,6 +18,8 @@ export const REAL: Record<string, { usd: number; what: string }> = {
   search: { usd: 90, what: 'Search مُدار (OpenSearch / Elastic Cloud) حجم صغير' },
   topic: { usd: 5, what: 'Pub/Sub مُدار (SNS / Pub/Sub): بيتحاسب بالاستهلاك' },
   cron: { usd: 1, what: 'Scheduler مُدار (EventBridge Scheduler / Cloud Scheduler)' },
+  wsgateway: { usd: 40, what: 'WebSocket Gateway مُدار (API Gateway WebSocket / Azure Web PubSub) بعدد الـ connections والرسايل' },
+  push: { usd: 25, what: 'Push مُدار (SNS / FCM / Notification Hubs) بعدد الإشعارات' },
   thirdparty: { usd: 50, what: 'اشتراك أو رسوم استخدام الخدمة (Stripe، Twilio…)' },
 }
 
