@@ -8,7 +8,7 @@
 | Assignee | Yasser Abdullah |
 | Priority | P1 |
 | Type | Fix |
-| PR | - (commit مباشر على main) |
+| PR | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/53 |
 | Summary | CDN وCache بيطلعوا «مالوش مخرج» كمشكلة وهما leaf طبيعي. نفرّق بين تحذير وملاحظة. |
 | Created | 2026-12-15 |
 | Last updated | 2026-12-15 |
