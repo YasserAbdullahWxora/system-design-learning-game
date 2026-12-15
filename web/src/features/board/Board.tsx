@@ -13,7 +13,7 @@ import { CORNERS, HANDLES, clamp, sideMid, sizeOf, type BendHandle, type Side } 
 import { ComponentTip, type TipAt } from './ComponentTip'
 import type { CacheMode } from '@/core'
 import { REGIONS } from '@/core'
-import { DEFAULT_AUTOSCALE, autoOf, cloudName, EDGE_TRAFFIC_LABEL, HIT, MAX_INSTANCES, MAX_RETRIES, behaviorOf, defaultCapacity, hasCapacity, hasHitRate, failReason, instancesOf, isNarrow, liveLine, liveRole, nodeLive, ownership } from '@/core'
+import { DEFAULT_AUTOSCALE, autoOf, cloudName, EDGE_TRAFFIC_LABEL, HIT, MAX_INSTANCES, MAX_RETRIES, defaultCapacity, hasCapacity, hasHitRate, failReason, instancesOf, isNarrow, liveLine, liveRole, nodeLive, ownership } from '@/core'
 import { ConnectPicker } from './ConnectPicker'
 import { miniMap, panForMapPoint } from './minimap'
 import { edgeShown, stickyShown } from './layers'
@@ -581,8 +581,8 @@ function NodeBar({ ctrl, n, info, onInfo }: { ctrl: BoardController; n: BoardNod
   const on = !!n.visualOnly
   const left = (n.x + ctrl.sizeOf(n).w / 2) * ctrl.z + ctrl.pan.x
   const top = n.y * ctrl.z + ctrl.pan.y
-  // a 3rd-party API stands for a real outside service (Stripe, Twilio…): the student names it
-  const renamable = behaviorOf(n.type, registry.comp) === 'external'
+  // every component can be named for what it is in this design («Wallet API», «Bank API»); only the user is fixed
+  const renamable = n.type !== 'client'
   return (
     <div className="nbar" role="toolbar" aria-label="الـ component" data-testid="node-bar" style={{ left, top }}>
       {renamable && <NodeName key={n.id} ctrl={ctrl} n={n} />}

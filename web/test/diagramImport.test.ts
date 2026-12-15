@@ -254,3 +254,25 @@ describe('layout with subgraphs', () => {
     for (const n of d.nodes) expect(inside(n), n.id).toBe(mine.has(n.id));
   });
 });
+
+describe('names and notes round-trip', () => {
+  it('keeps the name a card was given and the note on it', () => {
+    const g = {
+      nodes: [
+        { id: 'client', type: 'client', x: 40, y: 100 },
+        { id: 'a', type: 'thirdparty', label: 'Bank API', note: 'external: debit first, then cash out', x: 300, y: 100 },
+        { id: 'b', type: 'thirdparty', label: 'ATM / Branch', x: 600, y: 100 },
+        { id: 'c', type: 'db', note: 'x\ny', x: 900, y: 100 },
+      ],
+      edges: [{ from: 'client', to: 'a' }, { from: 'a', to: 'b' }, { from: 'b', to: 'c' }],
+    };
+    const text = toMermaid(g, catalog);
+    expect(text).toMatch(/%% sdn a external: debit first, then cash out/);
+    const d = parseMermaid(text, catalog);
+    const by = Object.fromEntries(d.nodes.map((n) => [n.id, n]));
+    expect(by.a).toMatchObject({ label: 'Bank API', note: 'external: debit first, then cash out' });
+    expect(by.b.label).toBe('ATM / Branch');
+    expect(by.b.note).toBeUndefined();
+    expect(by.c.note).toBe('x y');
+  });
+});

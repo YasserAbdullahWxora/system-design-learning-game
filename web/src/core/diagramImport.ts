@@ -16,7 +16,7 @@ import { NODE_SIZE, ownership } from './frames.ts';
 
 export type DiagramSource = 'mermaid' | 'drawio' | 'excalidraw';
 
-export interface ImportedNode { id: string; type: string; label?: string; x: number; y: number; visualOnly?: boolean; instances?: number }
+export interface ImportedNode { id: string; type: string; label?: string; x: number; y: number; visualOnly?: boolean; instances?: number; note?: string }
 /** A box drawn around nodes (a Mermaid `subgraph`); on the board it is a «frame» sticky. */
 export interface ImportedFrame { id: string; text: string; x: number; y: number; w: number; h: number }
 export interface ImportedEdge { from: string; to: string; kind?: EdgeKind; protocol?: string; auto?: false }
@@ -98,7 +98,7 @@ export function matchComponent(label: string, catalog: ComponentCatalog): string
 
 /* ---------- shared: turn raw shapes into a board graph ---------- */
 
-interface RawNode { id: string; label: string; x?: number; y?: number; type?: string; visualOnly?: boolean; w?: number; h?: number; instances?: number }
+interface RawNode { id: string; label: string; x?: number; y?: number; type?: string; visualOnly?: boolean; w?: number; h?: number; instances?: number; note?: string }
 interface RawFrame { text: string; ids: string[]; box?: { x: number; y: number; w: number; h: number } }
 
 /** Fill in positions for nodes that have none: columns by distance from the first sources, rows inside a column. */
@@ -217,6 +217,7 @@ function build(source: DiagramSource, raw: RawNode[], rawEdges: ImportedEdge[], 
     const node: ImportedNode = { id, type: type ?? SHAPE_TYPE, x: r.x ?? NaN, y: r.y ?? NaN };
     if (!type || (visualOnly && type !== 'client')) node.visualOnly = true;
     if (r.instances && r.instances > 1 && type && !node.visualOnly) node.instances = Math.min(r.instances, 100);
+    if (r.note) node.note = r.note.slice(0, 200);
     const def = catalog[node.type];
     const text = r.label.trim();
     if (text && (!def || text !== def.label)) node.label = text;
@@ -322,12 +323,15 @@ const PIN = /^%%\s*sd\s+(\S+)\s+(\S+)((?:\s+[xyn]=-?\d+)*)\s*$/;
 /** `%% sdf <subgraph id> x=.. y=.. w=.. h=..`: the size and place of a frame. */
 const FRAME_PIN = /^%%\s*sdf\s+(\S+)((?:\s+[xywh]=-?\d+)+)\s*$/;
 const pairs = (s: string) => Object.fromEntries([...s.matchAll(/([a-z])=(-?\d+)/g)].map((m) => [m[1], Number(m[2])])) as Record<string, number>;
+/** `%% sdn <id> <text>`: the note on a card. */
+const NOTE_PIN = /^%%\s*sdn\s+(\S+)\s+(.+?)\s*$/;
 const SUBGRAPH = /^subgraph\s+(.+)$/i;
 
 export function parseMermaid(text: string, catalog: ComponentCatalog): ImportedDiagram {
   if (text.length > MAX_IMPORT_CHARS) throw new ImportError('النص كبير قوي.');
   const nodes = new Map<string, MNode>();
   const pins = new Map<string, { type: string; x?: number; y?: number; n?: number }>();
+  const notes = new Map<string, string>();
   const framePins = new Map<string, { x: number; y: number; w: number; h: number }>();
   const frames: (RawFrame & { sid: string })[] = [];
   const open: (RawFrame & { sid: string })[] = [];
@@ -362,6 +366,8 @@ export function parseMermaid(text: string, catalog: ComponentCatalog): ImportedD
     const t = raw.trim();
     const pin = PIN.exec(t);
     if (pin) { const v = pairs(pin[3]); pins.set(pin[1], { type: pin[2], x: v.x, y: v.y, n: v.n }); continue; }
+    const npin = NOTE_PIN.exec(t);
+    if (npin) { notes.set(npin[1], npin[2]); continue; }
     const fpin = FRAME_PIN.exec(t);
     if (fpin) { const v = pairs(fpin[2]); if ([v.x, v.y, v.w, v.h].every(Number.isFinite)) framePins.set(fpin[1], { x: v.x, y: v.y, w: v.w, h: v.h }); continue; }
     for (const stmt of t.startsWith('%%') ? [t] : splitStatements(t)) {
@@ -416,7 +422,7 @@ export function parseMermaid(text: string, catalog: ComponentCatalog): ImportedD
     // a pinned type wins; a database-shaped node [(…)] is a Database when its name says nothing else
     let known = pin && catalog[pin.type] ? pin.type : undefined;
     if (!known && !n.visual && n.shape === '[(' && catalog.db && !matchComponent(n.label ?? n.id, catalog) && !matchComponentWords(n.label ?? n.id, catalog)) known = 'db';
-    return { id: n.id, label: n.label ?? n.id, type: known, visualOnly: n.visual, x: pin?.x, y: pin?.y, instances: pin?.n };
+    return { id: n.id, label: n.label ?? n.id, type: known, visualOnly: n.visual, x: pin?.x, y: pin?.y, instances: pin?.n, note: notes.get(n.id) };
   });
   // a visual-only mark wins over the label match
   const rawFrames: RawFrame[] = frames.map((f) => ({ text: f.text, ids: f.ids, box: framePins.get(f.sid) })).filter((f) => f.ids.length || f.box);
@@ -425,7 +431,7 @@ export function parseMermaid(text: string, catalog: ComponentCatalog): ImportedD
 
 /** The board as a Mermaid flowchart. Imports back to the same nodes and arrows (parseMermaid). */
 export function toMermaid(
-  g: { nodes: { id: string; type: string; label?: string; visualOnly?: boolean; x?: number; y?: number; w?: number; h?: number; instances?: number }[]; stickies?: { id: string; kind?: string; x: number; y: number; w?: number; h?: number; text: string }[]; edges: { from: string; to: string; kind?: EdgeKind; protocol?: string; auto?: boolean }[] },
+  g: { nodes: { id: string; type: string; label?: string; visualOnly?: boolean; x?: number; y?: number; w?: number; h?: number; instances?: number; note?: string }[]; stickies?: { id: string; kind?: string; x: number; y: number; w?: number; h?: number; text: string }[]; edges: { from: string; to: string; kind?: EdgeKind; protocol?: string; auto?: boolean }[] },
   catalog: ComponentCatalog,
 ): string {
   const q = (s: string) => '"' + s.replace(/"/g, '#quot;').replace(/\r?\n/g, ' ') + '"';
@@ -441,6 +447,7 @@ export function toMermaid(
     const copies = n.instances && n.instances > 1 ? ` n=${n.instances}` : '';
     const typeLost = n.visualOnly ? n.type !== SHAPE_TYPE : guessType(label, catalog) !== n.type;
     if (typeLost || at || copies) pins.push(`%% sd ${id} ${n.type}${at}${copies}`);
+    if (n.note) pins.push(`%% sdn ${id} ${n.note.replace(/\s+/g, ' ').trim()}`);
   }
   for (const e of g.edges) {
     const arrow = e.kind === 'async' ? '-.->' : e.kind === 'replication' ? '==>' : '-->';
