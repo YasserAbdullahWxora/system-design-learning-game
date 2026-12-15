@@ -63,10 +63,22 @@ export const ADVANCED_COMP: Readonly<Record<AdvancedType, ComponentDef>> = {
   thirdparty: { label: '3rd-party API', en: '3rd-party API', cost: 20, days: 1, cap: 500, icon: 'plug', cat: 'edge', unlock: null, advanced: true,
     desc: 'خدمة برّه سيستمك (دفع، SMS، خرايط). بتاخد حوالي 250ms علشان ترد، وليها حد للطلبات، وممكن تقع وانت مالكش إيد.',
     con: 'لو الـ App مستنيها في كل طلب، وقوعها بيوقّعك. حط Queue و Worker قدامها.' },
+  // T-082: cards that behave exactly like an existing type (`base`): the engine, edge rules, SPOF and drawing follow the base
+  wsgateway: { label: 'WebSocket Gateway', en: 'WebSocket Gateway', cost: 60, days: 2, cap: 4000, icon: 'gateway', cat: 'edge', unlock: null, advanced: true, base: 'gateway',
+    desc: 'باب للـ connections المفتوحة (chat، live updates): بيمسك آلاف الـ WebSocket ويوجّه الرسايل للـ App. بيتصرف زي الـ API Gateway.',
+    con: 'كل connection بتفضل مفتوحة وبتاكل ذاكرة، فلازم تكبّره أفقيًا. ولو واحد بس بيبقى SPOF.' },
+  push: { label: 'Push Notification', en: 'Push Notification', cost: 20, days: 1, cap: 500, icon: 'plug', cat: 'edge', unlock: null, advanced: true, base: 'thirdparty',
+    desc: 'خدمة برّه سيستمك بتبعت إشعارات للموبايل (FCM / APNs). بتتصرف زي الـ 3rd-party: بطيئة، ليها حد، وممكن تقع.',
+    con: 'لو الـ App مستنيها في كل طلب، وقوعها بيوقّعك. ابعت من Worker بعد Queue.' },
 };
 
 /** Order of the Advanced block in the drawer. */
-export const ADVANCED: AdvancedType[] = ['gateway', 'frontend', 'search', 'topic', 'cron', 'thirdparty'];
+export const ADVANCED: AdvancedType[] = ['gateway', 'wsgateway', 'frontend', 'search', 'topic', 'cron', 'thirdparty', 'push'];
+
+/** Advanced cards that are an alias of another type: listed in a category of the drawer, but never a base a custom component can pick. */
+export const ALIASED: Readonly<Record<CategoryId, AdvancedType[]>> = {
+  network: ['wsgateway'], compute: ['push'], database: [], cache: [], messaging: [], storage: [],
+};
 
 /** Every type the engine can simulate (basics + Advanced): the default catalog of the engine and the edge rules. */
 export const ALL_COMP: Readonly<Record<BaseType, ComponentDef>> = { ...BUILTIN_COMP, ...ADVANCED_COMP };
@@ -116,5 +128,5 @@ export function catOf(t: string, comp: ComponentCatalog = BUILTIN_COMP): Categor
   const c = comp[t];
   if (!c) return null;
   if (c.catId) return CATS.find((k) => k.id === c.catId) as Category; // legacy returns undefined if the id is unknown
-  return CATS.find((k) => (k.bases as string[]).includes(t)) || CATS.find((k) => (ADVANCED_BASES[k.id] as string[]).includes(t)) || null;
+  return CATS.find((k) => (k.bases as string[]).includes(t)) || CATS.find((k) => (ADVANCED_BASES[k.id] as string[]).includes(t)) || CATS.find((k) => (ALIASED[k.id] as string[]).includes(t)) || null;
 }

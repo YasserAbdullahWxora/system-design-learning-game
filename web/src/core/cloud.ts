@@ -16,15 +16,15 @@ export const CLOUDS: { id: CloudId; label: string }[] = [
 export const CLOUD_NAMES: Record<Exclude<CloudId, 'generic'>, Record<string, string>> = {
   aws: {
     cdn: 'CloudFront', lb: 'ALB', app: 'EC2', cache: 'ElastiCache', db: 'RDS', replica: 'RDS Read Replica', queue: 'SQS',
-    worker: 'ECS / Fargate', storage: 'S3', gateway: 'API Gateway', frontend: 'Amplify', search: 'OpenSearch', topic: 'SNS', cron: 'EventBridge Scheduler',
+    worker: 'ECS / Fargate', storage: 'S3', gateway: 'API Gateway', frontend: 'Amplify', search: 'OpenSearch', topic: 'SNS', cron: 'EventBridge Scheduler', wsgateway: 'API Gateway (WebSocket)', push: 'SNS Mobile Push / Pinpoint',
   },
   gcp: {
     cdn: 'Cloud CDN', lb: 'Cloud Load Balancing', app: 'Compute Engine', cache: 'Memorystore', db: 'Cloud SQL', replica: 'Cloud SQL Replica', queue: 'Cloud Tasks',
-    worker: 'Cloud Run', storage: 'Cloud Storage', gateway: 'API Gateway', frontend: 'Firebase Hosting', search: 'Elastic Cloud', topic: 'Pub/Sub', cron: 'Cloud Scheduler',
+    worker: 'Cloud Run', storage: 'Cloud Storage', gateway: 'API Gateway', frontend: 'Firebase Hosting', search: 'Elastic Cloud', topic: 'Pub/Sub', cron: 'Cloud Scheduler', wsgateway: 'Cloud Run (WebSocket)', push: 'Firebase Cloud Messaging (FCM)',
   },
   azure: {
     cdn: 'Azure Front Door', lb: 'Application Gateway', app: 'Virtual Machines', cache: 'Azure Cache for Redis', db: 'Azure SQL', replica: 'Azure SQL Replica', queue: 'Service Bus Queue',
-    worker: 'Container Apps', storage: 'Blob Storage', gateway: 'API Management', frontend: 'Static Web Apps', search: 'Azure AI Search', topic: 'Event Grid', cron: 'Logic Apps',
+    worker: 'Container Apps', storage: 'Blob Storage', gateway: 'API Management', frontend: 'Static Web Apps', search: 'Azure AI Search', topic: 'Event Grid', cron: 'Logic Apps', wsgateway: 'Web PubSub', push: 'Notification Hubs',
   },
 }
 

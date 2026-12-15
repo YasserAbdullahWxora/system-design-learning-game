@@ -22,8 +22,8 @@ const close = (a: number, b: number) => expect(a).toBeCloseTo(b, 6);
 const warns = (G: Graph) => evaluate(G, { goals: [], stars: [], spike: 1 }).warnings.map((w) => w.text);
 
 describe('the Advanced catalog', () => {
-  it('has the 6 components, apart from the basics, each in a category', () => {
-    expect(ADVANCED).toEqual(['gateway', 'frontend', 'search', 'topic', 'cron', 'thirdparty']);
+  it('has the 8 components (T-082 added 2 aliases), apart from the basics, each in a category', () => {
+    expect(ADVANCED).toEqual(['gateway', 'wsgateway', 'frontend', 'search', 'topic', 'cron', 'thirdparty', 'push']);
     for (const t of ADVANCED) {
       expect(ADVANCED_COMP[t].advanced).toBe(true);
       expect(ADVANCED_COMP[t].unlock).toBeNull();

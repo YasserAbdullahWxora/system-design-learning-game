@@ -69,6 +69,8 @@ const BUILTIN_BEHAVIOR: Readonly<Record<BaseType, Behavior>> = {
   topic: 'topic',
   cron: 'trigger',
   thirdparty: 'external',
+  wsgateway: 'edge',
+  push: 'external',
 };
 
 /** The behavior of a component type. A custom component behaves like its `base`; an unknown type like a service. */

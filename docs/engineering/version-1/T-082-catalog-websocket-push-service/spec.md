@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Task | T-082 |
-| Status | To Do |
+| Status | Shipped |
 | Reporter | Yasser Abdullah |
 | Assignee | Yasser Abdullah |
 | Priority | P1 |
@@ -32,11 +32,11 @@ Files:
 - `web/src/features/playground/pricing.ts`
 
 ## Acceptance criteria
-- [ ] [unit] **B** كل كارت جديد له سلوك في الـ engine وسعر واسم لكل cloud
-- [ ] [unit] **B** golden designs (T-050) ما اتغيّرتش (أي تغيير مقصود يتوثّق)
-- [ ] [e2e] الكارتين في الـ palette ويتضافوا
-- [ ] [unit] بورد قديمة تفتح بدون تغيير
-- [ ] [DS] الأيقونات والـ category حسب design-system/components.md
+- [x] [unit] **B** كل كارت جديد له سلوك في الـ engine وسعر واسم لكل cloud
+- [x] [unit] **B** golden designs (T-050) ما اتغيّرتش (أي تغيير مقصود يتوثّق)
+- [x] [e2e] الكارتين في الـ palette ويتضافوا
+- [x] [unit] بورد قديمة تفتح بدون تغيير
+- [x] [DS] الأيقونات والـ category حسب design-system/components.md
 
 (**B** = blocker. Done = كل الـ B تعدّي و≥ 80% من الباقي.)
 
@@ -51,7 +51,8 @@ Files:
 - تسعير لكل cloud
 
 ## Open questions
-- الـ Push بيتحسب SPOF زي الـ 3rd party (C5)؟ مقترح: آه. (يحسمها Yasser)
+Assumed: الـ Push بيتحسب SPOF زي الـ 3rd party (بيتصرف زيه بالظبط) (2026-12-15).
+- (اتحسمت بالافتراض) الـ Push بيتحسب SPOF زي الـ 3rd party (C5)؟ مقترح: آه. (يحسمها Yasser)
 
 ## Competitors
 | Tool | Has it? | How | Source + date |
@@ -72,7 +73,7 @@ e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة ال
 
 ## Review after a month
 (بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
-- Review date: -
+- Review date: 2027-01-14
 - Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.

@@ -65,8 +65,8 @@ test.describe('Real tool: live cards, hover card, tidy', () => {
     await expect(tip).toHaveCount(0);
     // the drawer's palette items keep theirs
     await pg.showComponents();
-    await pg.paletteItem('cache').hover();
-    await expect(tip).toContainText('Cache');
+    await pg.paletteItem('lb').hover(); // a card in view: the drawer got longer with T-082's cards
+    await expect(tip).toContainText('Load Balancer');
   });
 
   test('«رتّب البورد» puts every arrow one column further, and Ctrl+Z brings the old layout back', async ({ pg, page }) => {
