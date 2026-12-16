@@ -15,6 +15,7 @@
 - أي حاجة LTR بطبيعتها (بروتوكول، رقم، اسم إنجليزي، kbd) ليها `direction: ltr` أو `unicode-bidi: isolate/plaintext` (`.latin`, `.num`).
 - استخدم `inset-inline-*` و`margin-inline-*` و`text-align: start`، مش `left/right`، إلا لو الـ layout على الـ board نفسه (إحداثيات مطلقة).
 - الأسماء الطويلة: `unicode-bidi: plaintext` عشان القطع يبقى من آخر الاسم.
+- **الاتجاه بالكلام مش بسهم** (T-086): «Worker يبعت لـ Object Storage» (`EDGE_SENDS` / `edgeSentence` في `core/edges.ts`) بدل `←`/`→` اللي بيتقري عكسي حسب القارئ. الأسماء جوه `<bdi>` في الـ JSX، وفي النص العادي (toast) جوه FSI…PDI.
 
 ## Responsive و touch
 

@@ -5,6 +5,7 @@
  * connecting several pairs in a row never loses an arrow; Esc or × adds nothing.
  */
 import { useEffect, useRef } from 'react'
+import { EDGE_SENDS } from '@/core'
 import type { BoardController } from './BoardController'
 import { Icon } from './Icon'
 import { registry } from './registry'
@@ -49,9 +50,10 @@ export function ConnectPicker({ ctrl }: { ctrl: BoardController }) {
   return (
     <div ref={box} className="einsp cpick" role="dialog" aria-label="نوع الوصلة" data-testid="connect-picker" style={{ left, top }}>
       <div className="ei-head">
-        <b>{name(a)}</b>
-        <span className="ei-arrow">←</span>
-        <b>{name(b)}</b>
+        {/* T-086: the direction in words, not an arrow that RTL reads backwards */}
+        <span className="ei-dir" data-testid="connect-direction">
+          <b><bdi>{name(a)}</bdi></b> <span className="ei-verb">{EDGE_SENDS}</span> <b><bdi>{name(b)}</bdi></b>
+        </span>
         <button className="ei-x" aria-label="إلغاء" onClick={() => ctrl.confirmLink(null)}>
           <Icon name="x" size={14} />
         </button>

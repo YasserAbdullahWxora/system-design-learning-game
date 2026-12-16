@@ -10,7 +10,7 @@
  * .snote[data-nid], .edge-hit[data-i]...), exactly like the legacy board, so behavior and CSS stay identical.
  */
 import type { CloudId, Evaluation, Analysis, Graph, Traffic } from '@/core'
-import { defaultFrameName, cloudName, parseCloud, cleanConfig, configToSave, type NodeConfig, withConfig, chooseEdge, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, setCarries, tidyLayout, type EdgeChoice, type EdgeTraffic } from '@/core'
+import { defaultFrameName, cloudName, parseCloud, cleanConfig, configToSave, type NodeConfig, withConfig, chooseEdge, connectedToast, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, setCarries, tidyLayout, type EdgeChoice, type EdgeTraffic } from '@/core'
 import { CARD, NODE_MAX, NODE_MIN, TILE, ZOOM_MAX, ZOOM_MIN, center, clamp, edgePaths, labelPoint, nearestSide, resizeBox, sideAt, sizeOf, snap, type Corner, type EdgePaths, type Handle, type Side, type Size } from './geometry'
 import { sfx } from './legacyHelpers'
 import { LiveTraffic } from './liveTraffic'
@@ -523,7 +523,7 @@ export class BoardController implements BoardApi {
     this.changed()
     // say it: a connection that is added without a visible step must not look like one that was lost
     const name = (n: typeof a) => n.label || registry.comp[n.type]?.label || n.id
-    this.opts.onToast?.(`اتوصّل: ${name(a)} ← ${name(b)} (${c.protocol})`, 'good')
+    this.opts.onToast?.(connectedToast(name(a), name(b), c.protocol), 'good')
   }
   /** Set a component's instances / capacity / hit rate (null = back to the default). One undo step. */
   setNodeConfig(id: string, patch: { [K in keyof NodeConfig]?: NodeConfig[K] | null }) {

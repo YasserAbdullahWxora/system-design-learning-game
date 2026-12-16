@@ -57,6 +57,13 @@ export interface EdgeInfo extends EdgeRule {
 const chosen = (e: EdgeLike): e is EdgeLike & EdgeChoice =>
   e.auto === false && !!e.kind && EDGE_KINDS.includes(e.kind) && !!e.protocol;
 
+/** T-086: an arrow's direction in words. An arrow glyph (← / →) reads backwards for half the readers of an RTL page. */
+export const EDGE_SENDS = 'يبعت لـ';
+/** «Worker يبعت لـ Object Storage». Each name sits in a bidi isolate (FSI…PDI), so a Latin, Arabic or custom name
+ *  never drags the words around it in a plain-text place (a toast); JSX wraps the names in <bdi> instead. */
+export const edgeSentence = (from: string, to: string) => `\u2068${from}\u2069 ${EDGE_SENDS} \u2068${to}\u2069`;
+/** What the board says when an arrow is added: «اتوصّل: App Server يبعت لـ Read Replica (SQL)». */
+export const connectedToast = (from: string, to: string, protocol: string) => `اتوصّل: ${edgeSentence(from, to)} (${protocol})`;
 export const labelOf = (r: { kind: EdgeKind; protocol: string; auto: boolean }) => (r.auto ? r.protocol : `${r.protocol} · ${r.kind}`);
 
 /** The arrow's connection: the student's choice if there is one, else the rule for its two component types. */
