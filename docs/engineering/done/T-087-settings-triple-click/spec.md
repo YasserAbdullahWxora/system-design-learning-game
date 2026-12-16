@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Task | T-087 |
-| Status | To Do |
+| Status | Shipped |
 | Reporter | Yasser Abdullah |
 | Assignee | Yasser Abdullah |
 | Priority | P2 |
@@ -11,7 +11,7 @@
 | PR | - (commit مباشر على main) |
 | Summary | triple-click على حقل الـ instances بيقفل الـ card bar. |
 | Created | 2026-12-15 |
-| Last updated | 2026-12-15 |
+| Last updated | 2026-12-16 |
 
 PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b181d68a00f8a8624aea47
 
@@ -27,7 +27,7 @@ Files:
 - `web/src/features/board/Board.tsx` (`.nbar`)
 
 ## Acceptance criteria
-- [ ] [e2e] **B** triple-click على حقل = الـ panel مفتوح والرقم متحدد
+- [x] [e2e] **B** triple-click على حقل = الـ panel مفتوح والرقم متحدد (`e2e/specs/uat-settings-triple-click.spec.ts`: triple-click، دبل كليك على حقلين وlabel، سحب لتحديد النص)
 
 (**B** = blocker. Done = كل الـ B تعدّي و≥ 80% من الباقي.)
 
@@ -42,7 +42,8 @@ Files:
 - فتح settings لكارت تاني أثناء التعديل
 
 ## Open questions
-- مفيش أسئلة مفتوحة.
+- Assumed: السبب كان الـ `dblclick` على البورد (بيحط sticky note ويشيل الاختيار) مش الـ pointerdown؛ الحل selector واحد `BOARD_CHROME` للاتنين (2026-12-16).
+- Open: لما الـ Settings بتتفتح الـ bar كله بيتنقل (~230px لفوق لأنه بيكبر لفوق)، فدبل كليك على زرار ⚙ نفسه تاني ضغطة بتقع على البورد وتقفل الـ bar. ده layout مش outside-click، برا الـ scope؛ يستاهل task لوحده.
 
 ## Competitors
 | Tool | Has it? | How | Source + date |
@@ -63,7 +64,7 @@ e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة ال
 
 ## Review after a month
 (بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
-- Review date: -
+- Review date: 2027-01-15
 - Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.

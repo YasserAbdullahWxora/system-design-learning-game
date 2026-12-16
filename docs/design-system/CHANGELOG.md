@@ -6,6 +6,7 @@
 
 | التاريخ | Task | التغيير | بواسطة |
 |---|---|---|---|
+| 2026-12-16 | T-087 | الدبل/triple-click جوه الـ `.nbar` (مثلًا تحديد رقم النسخ) مابقاش يوصل للبورد فيحط ملاحظة ويقفل الـ bar؛ من غير تغيير في الشكل ولا token | Claude + Yasser |
 | 2026-12-16 | T-086 | راس الـ connect picker والـ arrow inspector بقى «Worker يبعت لـ Object Storage» (`.ei-dir` + `.ei-verb` بدل `.ei-arrow` «←»)، والـ toast «اتوصّل: A يبعت لـ B (Protocol)»؛ الأسماء معزولة bidi. نفس الـ tokens، من غير component جديد | Claude + Yasser |
 | 2026-12-15 | T-085 | الـ frame الجديد يفتح مباشرة في تعديل الاسم (Escape/فاضي = «Frame N»)، وhint صغير `.srect .rename-hint` «دبل كليك للتسمية» مرة واحدة؛ بنفس الـ tokens (foreground/background/radius) | Claude + Yasser |
 | 2026-12-15 | T-084 | الـ toast بعد تصدير PNG/SVG/PDF بقى «اتنزّل <اسم الملف>» (كان «اتحفظت الصورة (PNG)») وتوست الخطأ بيسمّي الملف؛ نفس `.toast.good/.bad`، من غير component أو token جديد | Claude + Yasser |
