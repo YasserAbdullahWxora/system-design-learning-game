@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Task | T-089 |
-| Status | To Do |
+| Status | Shipped |
 | Reporter | Yasser Abdullah |
 | Assignee | Yasser Abdullah |
 | Priority | Measure |
@@ -11,7 +11,7 @@
 | PR | - (commit مباشر على main) |
 | Summary | ما اتأكدناش إن الملفات بتنزل. e2e على الـ download event لكل صيغة. |
 | Created | 2026-12-15 |
-| Last updated | 2026-12-15 |
+| Last updated | 2026-12-16 |
 
 PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b181098948c8e338402a0d
 
@@ -27,8 +27,8 @@ Files:
 - `e2e/specs/`
 
 ## Acceptance criteria
-- [ ] [e2e] **B** download event + حجم > 0 لكل صيغة
-- [ ] [e2e] Share link يفتح read-only
+- [x] [e2e] **B** download event + حجم > 0 لكل صيغة (PNG وSVG وPDF وMermaid: الحجم + الـ signature، بورد `shop` 14 card باسم عربي؛ `e2e/specs/uat-export-download.spec.ts`)
+- [x] [e2e] Share link يفتح read-only (في browser context جديد: نفس الكروت، مفيش filebar ولا library، وDelete مابيعملش حاجة)
 
 (**B** = blocker. Done = كل الـ B تعدّي و≥ 80% من الباقي.)
 
@@ -37,13 +37,13 @@ Files:
 **Out of scope:** —
 
 ## Edge cases
-- download blocker
-- PDF كبير
-- Safari
-- اسم عربي
+- download blocker: ما اتجرّبش (Playwright مفيهوش blocker؛ `dl.failure()` لازم يبقى null)
+- PDF كبير: اتغطّى ببورد `shop` (14 card)
+- Safari: ما اتجرّبش (الـ config فيه chromium بس)
+- اسم عربي: اتغطّى، الملف اسمه `متجر-العروض.<ext>`
 
 ## Open questions
-- نتحقق من المحتوى ولا الحجم بس؟ مقترح: الحجم + الـ signature (PNG/PDF/SVG header).
+- نتحقق من المحتوى ولا الحجم بس؟ Assumed: الحجم + الـ signature (PNG/PDF/SVG header)، وMermaid يبدأ بـ `flowchart`/`graph` (2026-12-16).
 
 ## Competitors
 | Tool | Has it? | How | Source + date |
@@ -64,7 +64,7 @@ e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة ال
 
 ## Review after a month
 (بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
-- Review date: -
+- Review date: 2027-01-15
 - Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.
