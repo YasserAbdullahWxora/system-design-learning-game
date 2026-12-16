@@ -91,7 +91,7 @@ running server). Give the **full spec path**: a bare filter like `perf` is a reg
 `…-perf-…` matches every spec.
 
 The ready-made ladder for an interview-sized board is the 16-node test in `e2e/specs/perf.spec.ts` (T-088): `PERF_PROFILE=T0|T1|T2|T3`
-(default T2) sets the throttle, viewport and software rendering, calibrates the throttle, checks the page is visible, and measures
+(required: without it the test is skipped, because its budgets fail on the dev server) sets the throttle, viewport and software rendering, calibrates the throttle, checks the page is visible, and measures
 drag, wheel pan, 10 s of live traffic, pan while live, and idle before/after the run (lines `PERF16 …`). Frame times come in
 16.7 ms steps on a 60 Hz display, so a "≤ 33 ms" p95 budget is read as two frames (34 ms).
 Run **one worker, one tab, nothing else heavy running**, and repeat each measurement 3× (report the median). Keep the browser visible

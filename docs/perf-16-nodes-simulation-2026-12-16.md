@@ -2,7 +2,7 @@
 
 **Scope:** the Playground on an interview-sized board (16 nodes, 20 edges, a chat-system shape: client → CDN/gateway → LB → 4 apps →
 cache, db + replica, queue → 2 workers, storage, push) with the simulation (live traffic) running. Plus the existing 150-node / 300-edge
-board (D14) at 1x for reference. Test: `e2e/specs/perf.spec.ts` (`PERF_PROFILE=T0|T1|T2|T3`).
+board (D14) at 1x for reference. Test: `e2e/specs/perf.spec.ts` (`PERF_PROFILE=T0|T1|T2|T3`, opt-in: on the dev server the drag p95 is 50 ms on T2, so the budgets are for a production build).
 **Build:** production build (`npm run build` + `vite preview` on :5188) of commit `af84573` + this branch. One worker, headless Chromium,
 page visible (asserted `document.visibilityState === 'visible'`), 3 runs per tier, median reported.
 **Accept threshold (T-088, assumed):** live traffic average ≥ 30 fps at 16 nodes on T2 (4x CPU).
