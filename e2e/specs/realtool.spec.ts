@@ -110,6 +110,32 @@ test.describe('Real tool: arrows (R2)', () => {
     await expect(insp).toHaveCount(0);
   });
 
+  test('T-086: the direction is said in words (no ← that RTL reads backwards) in the toast, the picker and the inspector', async ({ pg, page }) => {
+    await pg.open();
+    await pg.addComponent('app');
+    await pg.addComponent('replica');
+    await pg.board.locator('[data-tool="connect"]').first().click();
+    await pg.node('app').click({ force: true });
+    await pg.node('replica').click({ force: true });
+    // the toast: names sit in bidi isolates (FSI / PDI), so match around them
+    const toast = pg.toasts.last();
+    await expect(toast).toContainText(/App Server\u2069? يبعت لـ \u2068?Read Replica\u2069? \(SQL\)/);
+    await expect(toast).not.toContainText('←');
+
+    await pg.addComponent('app');
+    await pg.board.locator('[data-tool="connect"]').first().click();
+    await pg.node('app').nth(0).click({ force: true });
+    await pg.node('app').nth(1).click({ force: true });
+    const dir = page.getByTestId('connect-direction');
+    await expect(dir).toHaveText('App Server يبعت لـ App Server');
+    await expect(page.getByTestId('connect-picker')).not.toContainText('←');
+    await page.getByTestId('connect-choice').first().click();
+
+    await page.locator('[data-testid="edge-label"]', { hasText: 'HTTP API' }).click();
+    await expect(page.getByTestId('edge-direction')).toHaveText('App Server يبعت لـ App Server');
+    await expect(page.getByTestId('edge-inspector')).not.toContainText('←');
+  });
+
   test('service ↔ service is a decision: starts as HTTP API · sync, the choice survives a reload and is saved', async ({ pg, page }) => {
     await pg.open();
     await pg.addComponent('app');

@@ -4,7 +4,7 @@
  * picked says so and offers «غيّرها برضه». core/edges.ts decides everything; this only shows it and reports clicks.
  */
 import { useState } from 'react'
-import { EDGE_TRAFFIC, EDGE_TRAFFIC_LABEL, choicesFor, labelOf } from '@/core'
+import { EDGE_SENDS, EDGE_TRAFFIC, EDGE_TRAFFIC_LABEL, choicesFor, labelOf } from '@/core'
 import type { BoardController } from './BoardController'
 import { Icon } from './Icon'
 import { registry } from './registry'
@@ -41,9 +41,9 @@ export function EdgeInspector({ ctrl, edgeKey }: { ctrl: BoardController; edgeKe
   return (
     <div className="einsp" role="dialog" aria-label="نوع الوصلة" data-testid="edge-inspector" style={{ left, top }}>
       <div className="ei-head">
-        <b>{name(e.from)}</b>
-        <span className="ei-arrow" aria-label="لـ">←</span>
-        <b>{name(e.to)}</b>
+        <span className="ei-dir" data-testid="edge-direction">
+          <b><bdi>{name(e.from)}</bdi></b> <span className="ei-verb">{EDGE_SENDS}</span> <b><bdi>{name(e.to)}</bdi></b>
+        </span>
         <button className="ei-x" aria-label="اقفل" onClick={() => ctrl.selectEdge(null)}>
           <Icon name="x" size={14} />
         </button>

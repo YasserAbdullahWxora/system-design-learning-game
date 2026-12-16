@@ -30,7 +30,7 @@ export { BUSY_AT, OVER_AT, failReason, formatRps, liveHelp, liveLine, liveRole, 
 export type { FailReason, LiveRole, LiveState, NodeLive } from './live.ts';
 export { depthFromClient, tidyLayout } from './layout.ts';
 export type { LayoutEdge, LayoutNode, TidyOptions } from './layout.ts';
-export { EDGE_SIDES, EDGE_TRAFFIC, EDGE_TRAFFIC_LABEL, isNarrow, setCarries, choicesFor, chooseEdge, edgeInfo, edgeToSave, edgeWithChoice, labelOf, resetEdge } from './edges.ts';
+export { EDGE_SENDS, connectedToast, edgeSentence, EDGE_SIDES, EDGE_TRAFFIC, EDGE_TRAFFIC_LABEL, isNarrow, setCarries, choicesFor, chooseEdge, edgeInfo, edgeToSave, edgeWithChoice, labelOf, resetEdge } from './edges.ts';
 export type { EdgeChoice, EdgeInfo, EdgeLike, EdgeSide } from './edges.ts';
 export { AUTO_EVERY, BOARDS_KEY, BOARD_NAME, MAX_AUTO, boardKey, clock, exportFileName, exportToastText, fileSlug, memoryStorage, openBoards, uniqueName, versionsKey, whenLabel } from './boards.ts';
 export type { BoardData, BoardMeta, BoardStorage, Boards, BoardsOptions, Version } from './boards.ts';

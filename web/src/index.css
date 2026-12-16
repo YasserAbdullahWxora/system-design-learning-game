@@ -123,7 +123,8 @@
 /* the two names: small, a long one wraps inside the box */
 .einsp .ei-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .35rem; padding-inline-end: 1.6rem; font-size: .78rem; line-height: 1.35; }
 .einsp .ei-head b { min-width: 0; font-weight: 900; overflow-wrap: anywhere; }
-.einsp .ei-arrow { color: hsl(var(--muted-foreground)); font-weight: 700; }
+.einsp .ei-dir { min-width: 0; overflow-wrap: anywhere; }
+.einsp .ei-verb { color: hsl(var(--muted-foreground)); font-weight: 700; }
 .einsp .ei-x { position: absolute; top: .45rem; left: .45rem; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: hsl(var(--muted-foreground)); cursor: pointer; }
 .einsp .ei-x:hover { background: hsl(var(--muted)); color: inherit; }
 .einsp .ei-auto { display: grid; gap: .35rem; justify-items: start; }
