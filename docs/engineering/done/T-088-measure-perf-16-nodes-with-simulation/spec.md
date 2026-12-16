@@ -8,7 +8,7 @@
 | Assignee | Yasser Abdullah |
 | Priority | Measure |
 | Type | Measure |
-| PR | - (commit مباشر على main) |
+| PR | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/65 |
 | Summary | القياس القديم (2 fps) مش موثوق لأن الـ pane كان hidden. نقيس صح على throttling. |
 | Created | 2026-12-15 |
 | Last updated | 2026-12-16 |
