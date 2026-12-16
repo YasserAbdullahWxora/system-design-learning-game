@@ -124,3 +124,4 @@
 | T-095 | Architecture doc (UI / components / core) وTDR-0008، والـ rules والـ skills بتقرأه | 2026-12-15 | - | commit مباشر على `main` | shipped | TDR-0008 |
 | T-096 | تبسيط الـ AI workflow لتوفير الـ context: `npm run task` (new/start/done/pr) للسجلات المحلية، `notion-sync.md` مرجع واحد، AGENTS.md بيقول اقرا بقدر الـ task، وplan/implement/finalize أقصر | 2026-12-15 | - | [PR #52](https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/52) | shipped | [notion-sync](notion-sync.md) |
 | T-097 | Specs: version-1 بقى v1، وفولدر done/ للـ tasks الـ Shipped (والـ task script بينقلها) | 2026-12-15 | - | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/59 | shipped | [spec](done/T-097-done-folder-and-v1/spec.md) · AGENTS.md, skills |
+| T-098 | رتّب البورد: layered layout أوضح للكروت المتوصلة (wrap، أقل تقاطع، أسهم مش فوق بعض) | 2026-12-16 | - | - | shipped | [spec](done/T-098-tidy-layered-layout/spec.md) · DS |

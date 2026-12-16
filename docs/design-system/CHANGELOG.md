@@ -6,6 +6,7 @@
 
 | التاريخ | Task | التغيير | بواسطة |
 |---|---|---|---|
+| 2026-12-16 | T-098 | «رتّب البورد» للتصميم المتوصل بقى layered: سلاسل على خط واحد، bands بشكل snake لما التصميم أطول من الشاشة، والأسهم مابتعدّيش فوق الكروت (كان صف أفقي واحد والأسهم فوق بعض)؛ والترتيب بيمسح الـ bend والجانب المتختار للأسهم. من غير token أو component جديد (pattern: الـ Board) | Claude + Yasser |
 | 2026-12-16 | T-087 | الدبل/triple-click جوه الـ `.nbar` (مثلًا تحديد رقم النسخ) مابقاش يوصل للبورد فيحط ملاحظة ويقفل الـ bar؛ من غير تغيير في الشكل ولا token | Claude + Yasser |
 | 2026-12-16 | T-086 | راس الـ connect picker والـ arrow inspector بقى «Worker يبعت لـ Object Storage» (`.ei-dir` + `.ei-verb` بدل `.ei-arrow` «←»)، والـ toast «اتوصّل: A يبعت لـ B (Protocol)»؛ الأسماء معزولة bidi. نفس الـ tokens، من غير component جديد | Claude + Yasser |
 | 2026-12-15 | T-085 | الـ frame الجديد يفتح مباشرة في تعديل الاسم (Escape/فاضي = «Frame N»)، وhint صغير `.srect .rename-hint` «دبل كليك للتسمية» مرة واحدة؛ بنفس الـ tokens (foreground/background/radius) | Claude + Yasser |
