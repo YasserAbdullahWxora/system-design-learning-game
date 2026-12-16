@@ -377,3 +377,28 @@ export function edgePaths(nodes: BoardNode[], edges: BoardEdge[], s: Size, cards
   })
   return { paths, routes }
 }
+
+/**
+ * «رتّب البورد» (T-098): the arrows start clean (no bend, no picked side), then take the layout's hints: the sides of
+ * an arrow that turns around the end of the bands, and the bend that puts the up/down piece of an arrow that skips
+ * layers in the gap right before its target. Changes the edges in place. Card mode only (tiles are straight lines).
+ */
+export function applyTidyHints(nodes: BoardNode[], edges: BoardEdge[], hints: ({ fromSide?: Side; toSide?: Side; bendX?: number } | null)[], s: Size) {
+  edges.forEach((e, i) => {
+    delete e.bend
+    delete e.fromSide
+    delete e.toSide
+    delete e.fromAt
+    delete e.toAt
+    const h = hints[i]
+    if (h?.fromSide) e.fromSide = h.fromSide
+    if (h?.toSide) e.toSide = h.toSide
+  })
+  if (!hints.some((h) => h?.bendX !== undefined)) return
+  for (const r of cardRoutes(nodes, edges, s)) {
+    const want = hints[r.i]?.bendX
+    if (want === undefined || r.mid.axis !== 'x') continue
+    const bend = Math.round(want - r.mid.auto)
+    if (bend) r.e.bend = bend
+  }
+}

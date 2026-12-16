@@ -10,8 +10,8 @@
  * .snote[data-nid], .edge-hit[data-i]...), exactly like the legacy board, so behavior and CSS stay identical.
  */
 import type { CloudId, Evaluation, Analysis, Graph, Traffic } from '@/core'
-import { defaultFrameName, cloudName, parseCloud, cleanConfig, configToSave, type NodeConfig, withConfig, chooseEdge, connectedToast, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, setCarries, tidyLayout, type EdgeChoice, type EdgeTraffic } from '@/core'
-import { CARD, NODE_MAX, NODE_MIN, TILE, ZOOM_MAX, ZOOM_MIN, center, clamp, edgePaths, labelPoint, nearestSide, resizeBox, sideAt, sizeOf, snap, type Corner, type EdgePaths, type Handle, type Side, type Size } from './geometry'
+import { defaultFrameName, cloudName, parseCloud, cleanConfig, configToSave, type NodeConfig, withConfig, chooseEdge, connectedToast, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, setCarries, layeredLayout, type EdgeChoice, type EdgeTraffic } from '@/core'
+import { CARD, NODE_MAX, NODE_MIN, TILE, ZOOM_MAX, ZOOM_MIN, applyTidyHints, center, clamp, edgePaths, labelPoint, nearestSide, resizeBox, sideAt, sizeOf, snap, type Corner, type EdgePaths, type Handle, type Side, type Size } from './geometry'
 import { sfx } from './legacyHelpers'
 import { LiveTraffic } from './liveTraffic'
 import { registry } from './registry'
@@ -790,14 +790,16 @@ export class BoardController implements BoardApi {
   tidy() {
     if (this.running || this.tidying || this.nodes.length < 2) return
     const cards = this.cards
-    const pos = tidyLayout(this.nodes, this.edges, { ...this.size, gapX: cards ? 90 : 60, gapY: cards ? 40 : 30, cat: (t) => registry.comp[t]?.cat || 'other' })
+    const view = { w: this.el.clientWidth || 1440, h: this.el.clientHeight || 900 }
+    const { pos, edges: hints } = layeredLayout(this.nodes, this.edges, { ...this.size, gapX: cards ? 90 : 60, gapY: cards ? 40 : 30, view, cat: (t) => registry.comp[t]?.cat || 'other' })
     if (this.nodes.every((n) => pos[n.id] && pos[n.id].x === n.x && pos[n.id].y === n.y)) {
       this.opts.onToast?.('البورد مترتّبة أصلاً.')
       return
     }
     this.nodes.forEach((n) => { if (pos[n.id]) Object.assign(n, pos[n.id]) })
-    // a tidy board starts clean: the arrows go back to the board's own routes
-    this.edges.forEach((e) => { delete e.bend })
+    // a tidy board starts clean: the arrows go back to the board's own routes, plus the layout's hints (T-098)
+    if (cards) applyTidyHints(this.nodes, this.edges, hints, this.size)
+    else this.edges.forEach((e) => { delete e.bend })
     this.tidying = true
     this.reroute()
     this.changed()
