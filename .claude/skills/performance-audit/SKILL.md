@@ -86,9 +86,16 @@ service (user's choice; do not sign up for anything yourself).
 cd web && npm run build && (npm run preview -- --port 5180 --strictPort &)   # or preview_start name "web-preview"
 ```
 
-Run e2e against it: `E2E_TARGET=react E2E_PORT=5180 npx playwright test perf-devices` (the `webServer` reuses a running server).
+Run e2e against it: `E2E_TARGET=react E2E_PORT=5180 npx playwright test e2e/specs/perf.spec.ts --workers=1` (the `webServer` reuses a
+running server). Give the **full spec path**: a bare filter like `perf` is a regex on the absolute path, and a worktree named
+`…-perf-…` matches every spec.
+
+The ready-made ladder for an interview-sized board is the 16-node test in `e2e/specs/perf.spec.ts` (T-088): `PERF_PROFILE=T0|T1|T2|T3`
+(default T2) sets the throttle, viewport and software rendering, calibrates the throttle, checks the page is visible, and measures
+drag, wheel pan, 10 s of live traffic, pan while live, and idle before/after the run (lines `PERF16 …`). Frame times come in
+16.7 ms steps on a 60 Hz display, so a "≤ 33 ms" p95 budget is read as two frames (34 ms).
 Run **one worker, one tab, nothing else heavy running**, and repeat each measurement 3× (report the median). Keep the browser visible
-(a hidden pane gives false FPS).
+(a hidden pane gives false FPS: the old 2 fps reading came from a hidden Browser pane; assert `document.visibilityState === 'visible'`).
 
 **Board ladder:** 5 → 15 (a normal interview) → 40 (a big one) → 100 → 150 (existing budget). Stop climbing at the first size
 where a hard budget fails on T2: that is the **breakpoint** to report. Build boards by loading a saved design
@@ -112,7 +119,7 @@ For the feature under audit add its own interaction scenarios.
 | Long tasks (> 50 ms) per 10 s of use | ≤ 5 on T2 | ≤ 2 |
 | Any single task | ≤ 500 ms on T2 (UI looks frozen above) | ≤ 200 ms |
 | Analysis / simulation compute at 40 nodes | ≤ 100 ms on T0 (→ 400–600 ms on T2/T3) | ≤ 50 ms |
-| Idle after stop: CPU time in 10 s | ≤ 50 ms (no stray loops/animations) | ≈ 0 |
+| Idle after stop: CPU time in 10 s | ≤ 50 ms (no stray loops/animations), measured as the difference from the same page idle **before** the run (the rAF recorder and compositor cost ~40–50 ms per 5 s on their own at 4×) | ≈ 0 |
 | JS heap after 5 min of use | within the tier's memory budget | |
 | Heap growth over a 2-min live run (leak) | ≤ 10 % after a forced GC | ≤ 3 % |
 | DOM nodes at 40 nodes | ≤ 8,000 | ≤ 4,000 |
