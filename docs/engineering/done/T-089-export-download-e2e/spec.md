@@ -8,7 +8,7 @@
 | Assignee | Yasser Abdullah |
 | Priority | Measure |
 | Type | Measure |
-| PR | - (commit مباشر على main) |
+| PR | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/67 |
 | Summary | ما اتأكدناش إن الملفات بتنزل. e2e على الـ download event لكل صيغة. |
 | Created | 2026-12-15 |
 | Last updated | 2026-12-16 |
