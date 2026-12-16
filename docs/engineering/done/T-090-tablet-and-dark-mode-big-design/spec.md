@@ -8,7 +8,7 @@
 | Assignee | Yasser Abdullah |
 | Priority | Measure |
 | Type | Measure |
-| PR | - (commit مباشر على main) |
+| PR | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/68 |
 | Summary | ما اتجرّبش tablet ولا dark mode على بورد 16 node. |
 | Created | 2026-12-15 |
 | Last updated | 2026-12-16 |
