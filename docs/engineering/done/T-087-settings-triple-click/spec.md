@@ -8,7 +8,7 @@
 | Assignee | Yasser Abdullah |
 | Priority | P2 |
 | Type | Fix |
-| PR | - (commit مباشر على main) |
+| PR | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/64 |
 | Summary | triple-click على حقل الـ instances بيقفل الـ card bar. |
 | Created | 2026-12-15 |
 | Last updated | 2026-12-16 |
