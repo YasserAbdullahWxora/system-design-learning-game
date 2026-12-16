@@ -114,7 +114,7 @@
 | T-085 | P2.2: الـ frame الجديد يفتح في وضع تعديل الاسم | 2026-12-15 | P2.2 | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/62 | shipped | [spec](done/T-085-new-frame-opens-in-rename/spec.md) · DS |
 | T-086 | P2.3: صياغة اتجاه الـ picker في الـ RTL | 2026-12-15 | P2.3 | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/63 | shipped | [spec](done/T-086-picker-arrows-wording/spec.md) · DS |
 | T-087 | P2.4: triple-click جوه حقل الـ settings مايقفلش الـ panel | 2026-12-15 | P2.4 | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/64 | shipped | [spec](done/T-087-settings-triple-click/spec.md) · DS |
-| T-088 | M1: قياس الأداء عند 16+ node مع الـ simulation | 2026-12-15 | M1 | - | planned | [spec](v1/T-088-measure-perf-16-nodes-with-simulation/spec.md) |
+| T-088 | M1: قياس الأداء عند 16+ node مع الـ simulation | 2026-12-15 | M1 | - | shipped | [spec](done/T-088-measure-perf-16-nodes-with-simulation/spec.md) · perf report, perf-scorecard |
 | T-089 | M2: التأكد إن PNG وSVG وPDF بينزلوا فعلًا | 2026-12-15 | M2 | - | planned | [spec](v1/T-089-export-download-e2e/spec.md) |
 | T-090 | M3: tablet وdark mode على التصميم الكبير | 2026-12-15 | M3 | - | planned | [spec](v1/T-090-tablet-and-dark-mode-big-design/spec.md) |
 | T-091 | M4: اختبار على 3 مستخدمين حقيقيين | 2026-12-15 | M4 | - | planned | [spec](v1/T-091-real-user-test/spec.md) |

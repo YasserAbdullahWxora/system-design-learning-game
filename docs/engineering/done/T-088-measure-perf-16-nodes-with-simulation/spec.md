@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Task | T-088 |
-| Status | To Do |
+| Status | Shipped |
 | Reporter | Yasser Abdullah |
 | Assignee | Yasser Abdullah |
 | Priority | Measure |
@@ -11,7 +11,7 @@
 | PR | - (commit مباشر على main) |
 | Summary | القياس القديم (2 fps) مش موثوق لأن الـ pane كان hidden. نقيس صح على throttling. |
 | Created | 2026-12-15 |
-| Last updated | 2026-12-15 |
+| Last updated | 2026-12-16 |
 
 PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b181b0972eebfe7128fd3b
 
@@ -27,10 +27,11 @@ PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://ap
 Files:
 - `e2e/specs/perf.spec.ts`
 - `.claude/skills/performance-audit/SKILL.md`
+- `docs/perf-16-nodes-simulation-2026-12-16.md` و`docs/perf-scorecard.md` (التقرير)
 
 ## Acceptance criteria
-- [ ] [e2e] **B** perf spec عند 16 node والـ simulation شغّالة يعدّي
-- [ ] [manual] تقرير pass/fail لكل device tier في `docs/`
+- [x] [e2e] **B** perf spec عند 16 node والـ simulation شغّالة يعدّي (T0–T3 كلهم، production build، 3 runs لكل tier)
+- [x] [manual] تقرير pass/fail لكل device tier في `docs/`: [perf-16-nodes-simulation-2026-12-16.md](../../../perf-16-nodes-simulation-2026-12-16.md) + [perf-scorecard.md](../../../perf-scorecard.md)
 
 (**B** = blocker. Done = كل الـ B تعدّي و≥ 80% من الباقي.)
 
@@ -45,7 +46,8 @@ Files:
 - بورد 150 node (D14)
 
 ## Open questions
-- الحد المقبول؟ مقترح: ≥ 30 fps عند 16 node على throttling 4x. (يحسمها Yasser)
+- الحد المقبول؟ Assumed: ≥ 30 fps متوسط وقت الـ live traffic عند 16 node على T2 (4x)، وT3 (6x + software rendering) ≥ 20 fps (2026-12-16). يحسمها Yasser لو عايز رقم تاني.
+- مفتوح (out of scope هنا): الـ drag على بورد 150 node بطيء حتى على 1x (p95 83–117 ms)، ومتوقع degraded على T2. محتاج task لو عايزين نصلحه. ولسه ما اتقاسش 40/100 node.
 
 ## Competitors
 | Tool | Has it? | How | Source + date |
@@ -66,7 +68,7 @@ e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة ال
 
 ## Review after a month
 (بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
-- Review date: -
+- Review date: 2027-01-15
 - Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.
