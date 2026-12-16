@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Task | T-090 |
-| Status | To Do |
+| Status | Shipped |
 | Reporter | Yasser Abdullah |
 | Assignee | Yasser Abdullah |
 | Priority | Measure |
@@ -11,7 +11,7 @@
 | PR | - (commit مباشر على main) |
 | Summary | ما اتجرّبش tablet ولا dark mode على بورد 16 node. |
 | Created | 2026-12-15 |
-| Last updated | 2026-12-15 |
+| Last updated | 2026-12-16 |
 
 PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b1813ba1b1c116952828ca
 
@@ -25,10 +25,12 @@ PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://ap
 
 Files:
 - `.claude/skills/ux-verification/SKILL.md`
-- `docs/ux-audits/`
+- `docs/ux-audits/2026-12-16-big-design-tablet-dark.md` + screenshots في `docs/ux-audits/2026-12-16-big-design-tablet-dark/`
+- `e2e/specs/uat-big-design-tablet-dark.spec.ts` (الـ gates + الأرقام؛ `UX_AUDIT_SHOTS=1` بيحفظ الـ screenshots)
+- `e2e/support/designs.ts` (بورد الـ 16 node، اتنقل من `perf.spec.ts` علشان الاتنين يستخدموه)
 
 ## Acceptance criteria
-- [ ] [manual] **B** تقرير في `docs/ux-audits/` بنتيجة لكل حجم
+- [x] [manual] **B** تقرير في `docs/ux-audits/` بنتيجة لكل حجم ([2026-12-16-big-design-tablet-dark.md](../../../ux-audits/2026-12-16-big-design-tablet-dark.md): Pass with findings، 10 findings)
 
 (**B** = blocker. Done = كل الـ B تعدّي و≥ 80% من الباقي.)
 
@@ -43,7 +45,7 @@ Files:
 - touch targets
 
 ## Open questions
-- الأحجام بالظبط؟ مقترح: 1440 و1024×768 و768×1024. (يحسمها Yasser)
+- الأحجام بالظبط؟ Assumed (2026-12-16): مقاسات الـ ux-verification skill كلها، وهي أوسع من المقترح: 1440×900 و1180×820 و1024×768 و768×1024 و600×960، كل واحد light وdark.
 
 ## Competitors
 | Tool | Has it? | How | Source + date |
@@ -64,7 +66,7 @@ e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة ال
 
 ## Review after a month
 (بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
-- Review date: -
+- Review date: 2027-01-15
 - Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.
