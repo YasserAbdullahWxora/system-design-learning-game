@@ -8,7 +8,7 @@
 | Assignee | Yasser Abdullah |
 | Priority | P1 |
 | Type | Fix |
-| PR | - |
+| PR | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/66 |
 | Summary | «رتّب البورد» لسه بيحط التصميم المتوصل في صف أفقي واحد والأسهم بتركب على بعض. نخليه layered layout بيلف على أكتر من صف، بأقل تقاطع، وبمسافة بين الأسهم. |
 | Created | 2026-12-16 |
 | Last updated | 2026-12-16 |
