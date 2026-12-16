@@ -8,7 +8,7 @@
 | Assignee | Yasser Abdullah |
 | Priority | P2 |
 | Type | Fix |
-| PR | - (commit مباشر على main) |
+| PR | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/63 |
 | Summary | السهم ← في واجهة RTL ممكن يتفهم عكسي. صيغة صريحة «Worker يبعت لـ Object Storage». |
 | Created | 2026-12-15 |
 | Last updated | 2026-12-16 |
