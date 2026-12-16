@@ -41,7 +41,7 @@
 | Node card | `.board.cards .node` + `.cat-*` | شريط لون الـ category، الاسم `.nl`، سطر live `.sub.live` (`.st-over/.st-dead/.st-idle`)، `.meter` للـ utilization، `.sub.fail-why` سبب الفشل بالأحمر. `.sized` = اتغيّر حجمه (الاسم يلف لحد 5 سطور) |
 | Visual-only | `.node.visual` | opacity .55، حد dashed، grayscale. معناها «رسم بس» |
 | SPOF badge | `.node.spof::after` | نص `SPOF` أحمر فوق الكارت |
-| Card bar | `.nbar` | فوق الكارت المختار: اسم، Settings. `.nbar.open` = قايمة iOS-style (`.nb-group` / `.nb-row` / `.nb-switch` / `.nb-fold`). الـ Advanced مطوية |
+| Card bar | `.nbar` | فوق الكارت المختار: اسم، Settings. `.nbar.open` = قايمة iOS-style (`.nb-group` / `.nb-row` / `.nb-switch` / `.nb-fold`). الـ Advanced مطوية. أي ضغط جواه (click / دبل / triple / سحب لتحديد رقم) مش «ضغط برا»: مايقفلهوش ومايحطّش ملاحظة (`BOARD_CHROME` في `BoardController`) |
 | Resize | `.nrz` (n/s/e/w/ne…) | أشرطة من غير رسم؛ المؤشر هو الدليل. بتختفي وقت التشغيل/الربط |
 | Frame | `.srect` + `.rz` + `.owns` | الـ 4 أركان للـ resize، `.owns` يقول مين جواه |
 | Arrow | `.edge` `.edge-line` `.edge-head` | `.k-async` dashed، `.k-replication` dotted، `.sel` أزرق 3px |

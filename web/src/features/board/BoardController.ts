@@ -80,6 +80,9 @@ function track(mv: (e: PointerEvent) => void, up: (e: PointerEvent) => void) {
 export interface Box { x: number; y: number; w: number; h: number }
 
 
+/** The bars and panels drawn over the board: a click in them never reaches the board (select, pan, drop a note). */
+const BOARD_CHROME = '.btools, .tbox, .zbox, .kbd-panel, .einsp, .nbar, .minimap'
+
 export class BoardController implements BoardApi {
   /* ---------- options (read once) ---------- */
   readonly mode: 'edit' | 'mini'
@@ -996,6 +999,8 @@ export class BoardController implements BoardApi {
     }
   }
   private onDblClick(e: MouseEvent) {
+    // a double/triple click in a bar or panel over the board (e.g. selecting a number in the card's settings) is not a board click (T-087)
+    if (closest(e.target, BOARD_CHROME)) return
     const nrz = closest(e.target, '.nrz'), nd = nrz && closest(e.target, '.node')
     if (nd) return this.resetNodeSize(nd.dataset.id!)
     if (this.running) return
@@ -1017,7 +1022,7 @@ export class BoardController implements BoardApi {
   }
   private onPointerDown(e: PointerEvent) {
     const t = e.target
-    if (closest(t, '.btools, .tbox, .zbox, .kbd-panel, .einsp, .nbar, .minimap')) return
+    if (closest(t, BOARD_CHROME)) return
     // anything but an arrow (or its label) closes the arrow inspector
     const onEdge = closest(t, '.edge-hit, .edge-bend, .elab, .eend')
     if (!onEdge && this.selEdge) this.selectEdge(null)
