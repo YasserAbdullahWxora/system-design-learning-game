@@ -1,0 +1,44 @@
+# The gates every PR must pass (TDR-0009). They used to run only when an agent remembered to.
+name: Checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    name: Docs gate (check:docs)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # check:docs diffs the branch against origin/main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run check:docs
+
+  web:
+    name: Web (tsc, lint, unit tests)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx tsc -p . --noEmit
+      - run: npm run lint
+      - run: npm test

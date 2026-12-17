@@ -29,14 +29,14 @@ Notion بيتحدّث 3 مرات بس: plan (صف جديد)، start (In Progress
 
 ## القواعد عند التغيير
 
-- **قرار تقني** (مكتبة، شكل data، قاعدة) = `TDR-NNNN` من [القالب](docs/engineering/decisions/_template.md) + سطر في فهرس [engineering/README](docs/engineering/README.md). **scope اتغيّر** = `PRD-NNNN` من [القالب](docs/engineering/prd/_template.md).
+- **قرار تقني** (مكتبة، شكل data، قاعدة) = `TDR-NNNN` بالـ `record-tdr` skill (الرقم الجاي + القالب + سطر في فهرس [engineering/README](docs/engineering/README.md)). **scope اتغيّر** = `PRD-NNNN` من [القالب](docs/engineering/prd/_template.md).
 - **غيّرت UI** = حدّث [docs/design-system/](docs/design-system/README.md) وضيف سطر في [CHANGELOG](docs/design-system/CHANGELOG.md) في نفس الـ PR.
-- **قبل ما تقفّل:** `npm run check:docs` لازم يعدّي.
+- **قبل ما تقفّل:** `npm run check:docs` لازم يعدّي. نفس الـ gate ومعاه tsc وlint وvitest بيشتغلوا في CI على كل PR ([checks.yml](.github/workflows/checks.yml)، [TDR-0009](docs/engineering/decisions/TDR-0009-ci-gates-review-and-collision-free-ids.md)).
 
 ## الـ flow
 
 ```
-plan-new-feature (spec + T-NNN + Notion)  →  groom-task (اختياري)  →  implement-task (start → build → verify)  →  finalize-task (done + PR + merge + Notion + مسح الـ branch بتاع الـ task)
+plan-new-feature (spec + T-NNN + Notion)  →  groom-task (اختياري)  →  implement-task (start → build → verify → code review)  →  finalize-task (done + PR + CI أخضر + merge + Notion + مسح الـ branch والـ worktrees الميتة)
 ```
 
 الـ records بتتكتب مرة عند البداية ومرة عند الـ finalize، مش بين كده.
@@ -52,4 +52,4 @@ npm run check:docs                             # بوابة الـ docs
 ```
 
 ## Skills في `.claude/skills/`
-`plan-new-feature` · `groom-task` · `implement-task` · `finalize-task` · `ux-verification` · `uat-test` · `performance-audit`. الـ finalize بتتشغّل بالكلام («قفّل الـ task») من غير slash.
+`plan-new-feature` · `groom-task` · `implement-task` · `finalize-task` · `record-tdr` · `ux-verification` · `uat-test` · `performance-audit`. `.cursor/skills` هو symlink لنفس الفولدر، فـ Cursor بيشوف نفس الـ skills. الـ finalize بتتشغّل بالكلام («قفّل الـ task») من غير slash.

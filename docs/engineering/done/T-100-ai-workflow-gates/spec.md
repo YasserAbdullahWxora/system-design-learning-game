@@ -8,7 +8,7 @@
 | Assignee | Yasser Abdullah |
 | Priority | P1 |
 | Type | Docs |
-| PR | - |
+| PR | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/69 |
 | Summary | الـ gates بتشتغل في CI، وفيه code review قبل الـ finalize، وأرقام الـ T ما بتتصادمش، وskill للـ TDR، وCursor بيشوف نفس الـ skills |
 | Created | 2026-12-17 |
 | Last updated | 2026-12-17 |
