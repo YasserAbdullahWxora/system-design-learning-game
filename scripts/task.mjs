@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Task records helper: updates the spec header and the release-tracker row in one call,
 // so agents never have to read or hand-edit those files for routine status changes.
-//   npm run task -- next                         prints the next T-NNN
+//   npm run task -- next                         prints the next T-NNN (checks this tracker, all branches and all worktrees)
 //   npm run task -- new <slug> "<title>" [--type Feature] [--priority P1] [--version 1]
 //   npm run task -- start T-NNN                  Status In Progress (spec + tracker)
 //   npm run task -- done  T-NNN [--pr <url>] [--docs "TDR-0009, DS"]     Status Shipped (+ PR, + review date in 30 days), moves the folder to docs/engineering/done/
@@ -20,7 +20,20 @@ const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8' }
 const tracker = () => readFileSync(TRACKER, 'utf8').split('\n');
 const rowIdx = (lines, id) => lines.findIndex((l) => l.startsWith(`| ${id} |`));
 const lastNum = (lines) => Math.max(0, ...lines.map((l) => l.match(/^\| T-(\d{3}) \|/)).filter(Boolean).map((m) => +m[1]));
-const nextId = (lines) => `T-${String(lastNum(lines) + 1).padStart(3, '0')}`;
+// A T-NNN can be taken before it reaches main: a task branch (local or origin) or another worktree's tracker.
+// Take the highest number seen anywhere, so two sessions never reserve the same id.
+function takenElsewhere() {
+  const nums = [];
+  const grab = (s) => { for (const m of s.matchAll(/\bT-(\d{3})\b/gi)) nums.push(+m[1]); };
+  const here = git('branch', '--show-current'); // the branch you reserve from is yours, not someone else's
+  grab(git('branch', '-a', '--format=%(refname:short)').split('\n').filter((b) => b !== here && b !== `origin/${here}`).join('\n'));
+  for (const w of git('worktree', 'list', '--porcelain').split('\n').filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9))) {
+    const f = `${w}/${TRACKER}`;
+    if (existsSync(f)) grab(readFileSync(f, 'utf8').split('\n').filter((l) => /^\| T-\d{3} \|/.test(l)).join('\n'));
+  }
+  return Math.max(0, ...nums);
+}
+const nextId = (lines) => `T-${String(Math.max(lastNum(lines), takenElsewhere()) + 1).padStart(3, '0')}`;
 
 function specPath(id) {
   for (const v of readdirSync(ENG).filter((d) => /^(v\d+|done)$/.test(d))) {
