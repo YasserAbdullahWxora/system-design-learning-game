@@ -57,13 +57,15 @@ If the spec has no `Notion:` link or the Notion tools are unavailable: do the lo
 - Follow the spec's How and Scope. Out of scope stays out (a good idea goes to Open questions or a new task via `plan-new-feature`).
 - Saved state opens old boards unchanged (TDR-0003, `migrateDesign`). Changed numbers on purpose: update golden snapshots and say so.
 - UI: tokens and existing components only; update `docs/design-system/` and add a line to its `CHANGELOG.md` in the same change; check in a real browser (`preview_start`, screenshots).
-- A technical decision = new `TDR-NNNN` + index line; a scope change = update the PRD.
+- A technical decision = the `record-tdr` skill (new `TDR-NNNN` + index line); a scope change = update the PRD.
 - Checks as you go: `cd web && npx tsc -p . --noEmit && npx vitest run`, the touched e2e specs.
 
 ## 6. Verify and hand back
 
+**Review before hand-back (every task with code):** run the `code-review` skill at `medium` on the branch's diff (never `max`/`ultra` unless Yasser asks). Fix every confirmed correctness finding on this branch and re-run the checks; a finding you disagree with goes in the final message with one line why. Docs-only tasks skip this.
+
 Walk the Acceptance criteria; tick `- [x]` only what you ran. Done = every **B** passes and at least 80% of the rest; otherwise say what is missing.
-**Do not set Shipped, fill PR, or touch the tracker/Notion again here**: `finalize-task` does that once, in the same pass as the commit. Final message, short: what changed (files), test results with real numbers, items passed / not run, any new open question. One question: close it with `finalize-task`, or keep working? The user never edits records or runs `npm run task`: the flow does it. Never commit, push or merge yourself (that is `finalize-task`, on the user's words).
+**Do not set Shipped, fill PR, or touch the tracker/Notion again here**: `finalize-task` does that once, in the same pass as the commit. Final message, short: what changed (files), test results with real numbers, review result (findings fixed / none), items passed / not run, any new open question. One question: close it with `finalize-task`, or keep working? The user never edits records or runs `npm run task`: the flow does it. Never commit, push or merge yourself (that is `finalize-task`, on the user's words).
 
 ## Never
 

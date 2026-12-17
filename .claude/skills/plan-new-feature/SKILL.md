@@ -40,7 +40,7 @@ It picks the next `T-NNN`, creates `docs/engineering/v<N>/T-NNN-<slug>/spec.md` 
 
 ## 5. Decisions and records (only when real)
 
-- A real technical decision (data shape, library, a rule others must follow, a rejected alternative) = `TDR-NNNN` from `decisions/_template.md` (`proposed`) + a line in the index of `docs/engineering/README.md`.
+- A real technical decision (data shape, library, a rule others must follow, a rejected alternative) = run the `record-tdr` skill (`proposed`; it picks the number and adds the index line).
 - New feature or changed scope = `PRD-NNNN` from `prd/_template.md` + the index line. Link both from the spec header.
 - UI change: write under "Planned" in the right design-system page, or state which page changes at build time.
 - **Notion:** add the row now (moment **plan** in `docs/engineering/notion-sync.md`), paste its URL into the spec's `Notion` field. Decide the type first: new behaviour = **Feature** (✨ template), something broken = **Bug** (🐞 template, `Type` = `Fix`); create the row with `notion-create-pages` and that template's `template_id` (ids and the icon/callout rules are in `notion-sync.md`, section «أيقونة الصفحة والتمبلت»), and write the same `Type` in the spec header. Measure and Docs tasks: no template, set the icon (📏 / 📝) in the create call.

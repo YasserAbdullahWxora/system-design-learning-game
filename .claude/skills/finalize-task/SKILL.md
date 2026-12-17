@@ -95,15 +95,18 @@ Then bind it: `mcp__ccd_pr__get_status`; if it does not report this PR, `mcp__cc
 
 ```bash
 npm run task -- pr T-NNN <pr-url>      # spec + tracker PR field
-git add <that spec> docs/engineering/release-tracker.md && git commit -m "Records: PR link for T-NNN" && git push
+git add <that spec> docs/engineering/release-tracker.md
+git commit --amend --no-edit           # fold into the task's last commit: no separate "Records" commit on main
+git push --force-with-lease            # this task's own branch only
 ```
+Amend only this task's own unmerged commit (the PR stays the same). Never amend after the merge, and never on `main`.
 Then Notion: `Status` = `Shipped`, `PR` = the URL (moment **finish** in `docs/engineering/notion-sync.md`). No Notion tools = say "Notion needs sync" in the final message.
 
 ## 6. CI
 
 Read CI with `mcp__ccd_pr__get_status` (never poll with `gh pr checks`, a loop or a scheduler).
 
-- **No checks at all** (the repo may have none): say so and go on to step 7.
+- The repo runs `.github/workflows/checks.yml` on every PR (docs gate, tsc, lint, unit tests). **No checks reported** means CI did not start: say so and stop and ask, do not merge blind.
 - **Pending:** wait. Do not guess; if the status shows it is pending, tell the user it is waiting and end the turn; the app wakes you when CI finishes. If Auto-fix is available, offer it.
 - **Failing:** read the failing check's log (`gh run view --log-failed`), fix real problems on this branch (new commit, then push), re-check. If the failure is unrelated to the task, say so and **stop and ask** before merging.
 - **Green:** step 7.
@@ -129,6 +132,26 @@ gh pr merge <n> --rebase      # or the method the repo allows; try --squash, the
   - Worktree: the branch is checked out there, so delete only the remote one and leave the worktree (and its local branch) for the app to clean up.
   - `git switch main` refused because of uncommitted work of someone else: do not stash or discard it. Delete the remote branch, keep the local one, and say so in the final message.
   - PR not `MERGED` (stacked on another branch, or refused): delete nothing.
+- **Prune dead worktrees** (from the main checkout, after the merge; skip when you are inside a worktree):
+  ```bash
+  git worktree prune                                   # drops records of worktrees whose folder is gone
+  git worktree list --porcelain                        # then, for each one under .claude/worktrees:
+  ```
+  Remove a worktree with `git worktree remove <path>` (never `--force`) **only if** its branch's PR is `MERGED` (or it has no commits ahead of `origin/main`) and `git -C <path> status --porcelain` is empty. Anything dirty, ahead, or that may belong to a running session: leave it and list it in the final message.
+- **Delete dead worktree folders** (same place, right after the prune). A folder under `.claude/worktrees/` is dead when git no longer knows it: it is not in `git worktree list` **and** the `gitdir:` in its `.git` file points to a path that does not exist (left behind when the repo moved, or by a crash). Git cannot track or recover anything in it, so delete it; the user's words to finalize authorize this.
+  ```bash
+  ROOT=$(git rev-parse --show-toplevel)
+  LIVE=$(git worktree list --porcelain | awk '/^worktree /{print $2}')
+  for d in "$ROOT"/.claude/worktrees/*/; do
+    d=${d%/}
+    echo "$LIVE" | grep -qxF "$d" && continue                       # git still tracks it: not dead
+    [ -f "$d/.git" ] || continue                                    # no .git file: not a worktree, leave it
+    g=$(sed -n 's/^gitdir: //p' "$d/.git")
+    [ -n "$g" ] && [ ! -e "$g" ] || continue                        # its gitdir still exists: leave it
+    echo "dead: $d ($(du -sh "$d" | cut -f1))" && rm -rf -- "$d"
+  done
+  ```
+  Only paths inside `$ROOT/.claude/worktrees/`, never anything else. A folder that fails any check stays, and the final message lists it with why.
 
 ## Stop and ask
 
@@ -141,4 +164,4 @@ Stop, say why in one line, and ask one question, when:
 
 ## Final message
 
-Four lines: branch (and that it was deleted, or why not), PR link, CI result (or "no checks"), merge result (method, and whether it reached `main`). Plus anything left undone.
+Five lines: branch (and that it was deleted, or why not), PR link, CI result, merge result (method, and whether it reached `main`), worktrees pruned, dead folders deleted (and size), left. Plus anything left undone.
