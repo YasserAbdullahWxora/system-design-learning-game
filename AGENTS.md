@@ -31,7 +31,8 @@ Notion بيتحدّث 3 مرات بس: plan (صف جديد)، start (In Progress
 
 - **قرار تقني** (مكتبة، شكل data، قاعدة) = `TDR-NNNN` بالـ `record-tdr` skill (الرقم الجاي + القالب + سطر في فهرس [engineering/README](docs/engineering/README.md)). **scope اتغيّر** = `PRD-NNNN` من [القالب](docs/engineering/prd/_template.md).
 - **غيّرت UI** = حدّث [docs/design-system/](docs/design-system/README.md) وضيف سطر في [CHANGELOG](docs/design-system/CHANGELOG.md) في نفس الـ PR.
-- **قبل ما تقفّل:** `npm run check:docs` لازم يعدّي. نفس الـ gate ومعاه tsc وlint وvitest بيشتغلوا في CI على كل PR ([checks.yml](.github/workflows/checks.yml)، [TDR-0009](docs/engineering/decisions/TDR-0009-ci-gates-review-and-collision-free-ids.md)).
+- **قبل ما تقفّل:** `npm run check:docs` لازم يعدّي محليًا. وفي CI، [pr-metadata.yml](.github/workflows/pr-metadata.yml) بيرفض الـ PR لو ناقصه رقم الـ task، أو أقسام [الـ template](.github/PULL_REQUEST_TEMPLATE.md)، أو screenshots لتعديل UI، أو حقل `TDR:` في الـ spec ([TDR-0009](docs/engineering/decisions/TDR-0009-ci-gates-review-and-collision-free-ids.md)).
+- **كل task بتحسم الـ TDR:** لينك لـ TDR أو `TDR: none (<السبب>)` في الـ spec، من الـ plan.
 
 ## الـ flow
 

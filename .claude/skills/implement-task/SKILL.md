@@ -56,8 +56,8 @@ If the spec has no `Notion:` link or the Notion tools are unavailable: do the lo
 - Start with a failing test that shows the problem, then fix. e2e: `E2E_TARGET=react E2E_PORT=<vite port> npx playwright test <spec>`.
 - Follow the spec's How and Scope. Out of scope stays out (a good idea goes to Open questions or a new task via `plan-new-feature`).
 - Saved state opens old boards unchanged (TDR-0003, `migrateDesign`). Changed numbers on purpose: update golden snapshots and say so.
-- UI: tokens and existing components only; update `docs/design-system/` and add a line to its `CHANGELOG.md` in the same change; check in a real browser (`preview_start`, screenshots).
-- A technical decision = the `record-tdr` skill (new `TDR-NNNN` + index line); a scope change = update the PRD.
+- UI: tokens and existing components only; update `docs/design-system/` and add a line to its `CHANGELOG.md` in the same change; check in a real browser (`preview_start`). Save the after-screenshots of every changed screen (light, and dark if it changed) as PNGs in the task folder's `screenshots/`: the PR needs them (finalize-task step 5).
+- A technical decision that the plan did not foresee = the `record-tdr` skill (new `TDR-NNNN` + index line), and replace `TDR: none (..)` in the spec header with its link; a scope change = update the PRD.
 - Checks as you go: `cd web && npx tsc -p . --noEmit && npx vitest run`, the touched e2e specs.
 
 ## 6. Verify and hand back

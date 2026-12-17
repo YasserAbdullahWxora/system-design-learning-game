@@ -44,7 +44,7 @@
 | [TDR-0006](decisions/TDR-0006-design-system-two-faces.md) | الـ design system له وجهين: game shell حاد، وPlayground بـ radius | accepted |
 | [TDR-0007](decisions/TDR-0007-spec-driven-and-docs-gate.md) | الشغل spec-driven، وكل task بتتسجّل وبتحدّث الـ docs | accepted |
 | [TDR-0008](decisions/TDR-0008-three-layers-ui-components-core.md) | تلات طبقات: UI، components، وbusiness logic في `core/` لوحده | accepted |
-| [TDR-0009](decisions/TDR-0009-ci-gates-review-and-collision-free-ids.md) | الـ gates في CI، وcode review قبل الـ finalize، وأرقام T من غير تصادم | accepted |
+| [TDR-0009](decisions/TDR-0009-ci-gates-review-and-collision-free-ids.md) | CI بيتحقق من الـ PR metadata (رقم الـ task، الـ template، screenshots للـ UI، حقل TDR)، وcode review قبل الـ finalize، وأرقام T من غير تصادم | accepted |
 
 ## فهرس الـ PRDs
 

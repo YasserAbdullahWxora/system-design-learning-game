@@ -38,9 +38,9 @@ It picks the next `T-NNN`, creates `docs/engineering/v<N>/T-NNN-<slug>/spec.md` 
 - Acceptance: each item testable and measurable. Done = every **B** + at least 80% of the rest.
 - Split a big feature into several PR-sized tasks: run `new` once per task, in build order, riskiest first.
 
-## 5. Decisions and records (only when real)
+## 5. Decisions and records
 
-- A real technical decision (data shape, library, a rule others must follow, a rejected alternative) = run the `record-tdr` skill (`proposed`; it picks the number and adds the index line).
+- **TDR: decide it for every task, never skip.** Ask these about the How: does it add or change a data shape or saved format? add a library or tool? set a rule other code or agents must follow? pick an algorithm or approach over a real alternative? change an `accepted` TDR? Any yes = run the `record-tdr` skill (`proposed`; it picks the number and adds the index line) and put the link in the spec header's `TDR:` field. All no = write `TDR: none (<one-line reason>)`. The PR metadata check fails a PR whose spec still has the placeholder.
 - New feature or changed scope = `PRD-NNNN` from `prd/_template.md` + the index line. Link both from the spec header.
 - UI change: write under "Planned" in the right design-system page, or state which page changes at build time.
 - **Notion:** add the row now (moment **plan** in `docs/engineering/notion-sync.md`), paste its URL into the spec's `Notion` field. Decide the type first: new behaviour = **Feature** (✨ template), something broken = **Bug** (🐞 template, `Type` = `Fix`); create the row with `notion-create-pages` and that template's `template_id` (ids and the icon/callout rules are in `notion-sync.md`, section «أيقونة الصفحة والتمبلت»), and write the same `Type` in the spec header. Measure and Docs tasks: no template, set the icon (📏 / 📝) in the create call.

@@ -6,6 +6,7 @@
 // "Changed" = everything on this branch since it left origin/main (or main), committed or not.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { isUi } from './pr-metadata.mjs'; // one definition of "UI file" for this gate and the PR check
 
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
 const tryGit = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
@@ -21,7 +22,6 @@ const changed = new Set([
 
 const TRACKER = 'docs/engineering/release-tracker.md';
 const DS_LOG = 'docs/design-system/CHANGELOG.md';
-const isUi = (f) => /^web\/src\/.*\.(tsx|css)$/.test(f) || /^legacy\/css\//.test(f) || /^web\/index\.html$/.test(f);
 const isProduct = (f) => /^(web\/src|legacy|e2e)\//.test(f) && !/^legacy\/(v1|v3)\//.test(f);
 
 const problems = [];
