@@ -47,3 +47,4 @@ export { EXPERIMENT, FAULT_LABEL, SURGE_MULT, applyFaults, availableFaults, faul
 export type { Experiment, Fault, FaultKind } from './faults.ts';
 export { OTHER_REGION, REGIONS, UNKNOWN_RTT, crossRegionHops, regionChoice, regionRtt } from './regions.ts';
 export type { CrossHop, RegionDef } from './regions.ts';
+export { toolKeyBlocked } from './boardKeys.ts';
