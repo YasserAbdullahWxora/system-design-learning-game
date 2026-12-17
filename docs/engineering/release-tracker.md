@@ -118,7 +118,7 @@
 | T-089 | M2: التأكد إن PNG وSVG وPDF بينزلوا فعلًا | 2026-12-15 | M2 | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/67 | shipped | [spec](done/T-089-export-download-e2e/spec.md) |
 | T-090 | M3: tablet وdark mode على التصميم الكبير | 2026-12-15 | M3 | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/68 | shipped | [spec](done/T-090-tablet-and-dark-mode-big-design/spec.md) |
 | T-091 | M4: اختبار على 3 مستخدمين حقيقيين | 2026-12-15 | M4 | - | planned | [spec](v1/T-091-real-user-test/spec.md) |
-| T-092 | UAT-2: إعادة الـ UAT ومقارنة الأرقام | 2026-12-15 | UAT-2 | - | planned | [spec](v1/T-092-re-run-uat-and-compare/spec.md) |
+| T-092 | UAT-2: إعادة الـ UAT ومقارنة الأرقام | 2026-12-15 | UAT-2 | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/72 | shipped | [spec](done/T-092-re-run-uat-and-compare/spec.md) |
 | T-093 | قالب الـ task (task-template.md)، وقاعدة بيانات Notion «System Design Tasks» (Board وجدول)، ومزامنة T-074..T-092 معاها | 2026-12-15 | - | commit مباشر على `main` | shipped | DS: لا · [template](task-template.md) |
 | T-094 | قالب الـ task بالترتيب الجديد (من غير Commit/Legacy ID/Docs touched/Version/Spec)، وskills جديدة: implement-task وgroom-task | 2026-12-15 | - | commit مباشر على `main` | shipped | [template](task-template.md) |
 | T-095 | Architecture doc (UI / components / core) وTDR-0008، والـ rules والـ skills بتقرأه | 2026-12-15 | - | commit مباشر على `main` | shipped | TDR-0008 |
