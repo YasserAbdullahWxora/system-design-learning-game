@@ -3,17 +3,17 @@
 | Field | Value |
 |---|---|
 | Task | T-092 |
-| Status | To Do |
+| Status | Shipped |
 | Reporter | Yasser Abdullah |
 | Assignee | Yasser Abdullah |
 | Priority | Measure |
 | Type | Measure |
-| PR | - (commit مباشر على main) |
+| PR | https://github.com/YasserAbdullahWxora/system-design-learning-game/pull/72 |
 | Summary | نعيد الـ UAT على نفس السيناريو (chat، 16 node) ونقارن، ونتحقق من T-074..T-076. |
 | Created | 2026-12-15 |
-| Last updated | 2026-12-15 |
+| Last updated | 2026-12-17 |
 
-PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · Notion: https://app.notion.com/p/43753313d7b1817382ddcf5850197ab3
+PRD: [PRD-0003](../../prd/PRD-0003-version-1-uat-fixes.md) · TDR: none (قياس UAT، مفيش قرار تقني) · Notion: https://app.notion.com/p/43753313d7b1817382ddcf5850197ab3
 
 ## What / Why / How
 **What:** محتاجين نعرف هل الإصلاحات حرّكت الأرقام، وهل T-074/T-075/T-076 اللي اتبنت بتحقق معايير القبول بتاعتها.
@@ -29,10 +29,12 @@ Files:
 - `docs/uat-*.md`
 
 ## Acceptance criteria
-- [ ] [UAT] **B** 16 node متوصّل في أقل من 2 دقيقة
-- [ ] [UAT] **B** 0 edges ضايعة
-- [ ] [UAT] **B** كل slide fit
-- [ ] [UAT] صفحة الـ scorecard محدّثة
+- [x] [UAT] **B** 16 node متوصّل في أقل من 2 دقيقة (e2e `uat-rerun-chat-16`: 55 action + 9 أرقام، KLM ≈ 108s)
+- [x] [UAT] **B** 0 edges ضايعة (e2e: 0 من 18 ؛ يدوي: الرقم «1» لسه بيقلب الأداة لـ select، finding #1 في التقرير)
+- [x] [UAT] **B** كل slide fit (e2e: 4/4 جوه الشاشة، fill 60–93%)
+- [x] [UAT] صفحة الـ scorecard محدّثة ([uat-scorecard.md](../../../uat-scorecard.md)، التقرير [uat-chat-2026-12-16.md](../../../uat-chat-2026-12-16.md))
+
+Follow-up: findings #1 و#2 (الرقم «1» مع connect، والكارت تحت الـ bars) اتصلحوا في [T-099](../T-099-uat2-connect-digit-and-bottom-bars/spec.md)، والـ e2e `uat-rerun-chat-16` نزل معاها من غير `test.fail`.
 
 (**B** = blocker. Done = كل الـ B تعدّي و≥ 80% من الباقي.)
 
@@ -46,7 +48,7 @@ Files:
 - pane hidden
 
 ## Open questions
-- نقارن بـ PaperDraw تاني؟ مقترح: بأرقامنا القديمة بس (PaperDraw اتغيّر). (يحسمها Yasser)
+- نقارن بـ PaperDraw تاني؟ Assumed: بأرقامنا القديمة بس، من غير إعادة PaperDraw (PaperDraw اتغيّر) (2026-12-16)
 
 ## Competitors
 | Tool | Has it? | How | Source + date |
@@ -67,7 +69,7 @@ e2e في `e2e/specs/uat-*.spec.ts`، وunit في `web/test/`، وإعادة ال
 
 ## Review after a month
 (بيتملى بعد 30 يوم من الـ Shipped: الـ outcome الفعلي، هل المقياس اتحرك، وهل نحتاج task تانية.)
-- Review date: -
+- Review date: 2027-01-16
 - Outcome: -
 
 `mockups/` (POC وmock-ups) و`notes/` جنب الملف ده لو احتجتهم.
