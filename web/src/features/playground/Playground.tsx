@@ -197,7 +197,16 @@ export function Playground() {
       sh.style.setProperty('--simH', '-16px')
       // on a small tablet the results are a sheet under the bars, so the design fits below it instead of beside it
       const sheet = narrow && scoreW ? score.current!.offsetTop + score.current!.offsetHeight : 0
-      b.fitPad = { top: Math.max(sh.clientWidth < COMPACT_BELOW ? bars + 12 : 64, sheet + 12), right, left: narrow ? 20 : scoreW ? scoreW + 30 : 64, bottom: dock.current!.offsetHeight + 30 }
+      // the bottom: the dock and what floats over it (the folded «قبل ما تشغّل» / «ملاحظة» bars, the traffic legend), so a
+      // new card or a fit never lands under them (T-099)
+      const shB = sh.getBoundingClientRect().bottom
+      let dockTop = dock.current!.getBoundingClientRect().top
+      dock.current!.querySelectorAll<HTMLElement>('.pg-valid-stack, .t-legend').forEach((el) => {
+        ro.observe(el)
+        dockTop = Math.min(dockTop, el.getBoundingClientRect().top)
+      })
+      const bottom = dock.current!.offsetParent ? Math.max(0, Math.round(shB - dockTop)) + 30 : 30
+      b.fitPad = { top: Math.max(sh.clientWidth < COMPACT_BELOW ? bars + 12 : 64, sheet + 12), right, left: narrow ? 20 : scoreW ? scoreW + 30 : 64, bottom }
       // the side panel coming or going never moves the user's view (zoom and pan stay as they set them)
       // the dock centers in the free area, never under the drawer
       sh.style.setProperty('--freeR', right + 'px')
@@ -206,15 +215,19 @@ export function Playground() {
       b.hint.style.padding = `0 ${right}px 0 ${64 + 200}px`
       b.sizeCanvas()
     }
-    layout()
     // the side panel shows / hides with live traffic and grows with its notes; the dock grows while traffic runs
-    const ro = new ResizeObserver(layout)
+    const ro = new ResizeObserver(() => layout())
+    layout()
+    // the bars over the dock come and go with the design's issues (T-099)
+    const mo = new MutationObserver(() => layout())
+    mo.observe(dock.current!, { childList: true })
     ro.observe(score.current!)
     ro.observe(dock.current!)
     shell.current!.querySelectorAll('.pg-filebar, .pg-view').forEach((el) => ro.observe(el))
     window.addEventListener('resize', layout)
     return () => {
       ro.disconnect()
+      mo.disconnect()
       window.removeEventListener('resize', layout)
     }
   }, [ready, libOpen, full])

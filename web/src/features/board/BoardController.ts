@@ -10,7 +10,7 @@
  * .snote[data-nid], .edge-hit[data-i]...), exactly like the legacy board, so behavior and CSS stay identical.
  */
 import type { CloudId, Evaluation, Analysis, Graph, Traffic } from '@/core'
-import { defaultFrameName, cloudName, parseCloud, cleanConfig, configToSave, type NodeConfig, withConfig, chooseEdge, connectedToast, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, setCarries, layeredLayout, type EdgeChoice, type EdgeTraffic } from '@/core'
+import { defaultFrameName, cloudName, parseCloud, cleanConfig, configToSave, type NodeConfig, withConfig, chooseEdge, connectedToast, edgeInfo, edgeToSave, edgeWithChoice, optionsFor, resetEdge, setCarries, layeredLayout, toolKeyBlocked, type EdgeChoice, type EdgeTraffic } from '@/core'
 import { CARD, NODE_MAX, NODE_MIN, TILE, ZOOM_MAX, ZOOM_MIN, applyTidyHints, center, clamp, edgePaths, labelPoint, nearestSide, resizeBox, sideAt, sizeOf, snap, type Corner, type EdgePaths, type Handle, type Side, type Size } from './geometry'
 import { sfx } from './legacyHelpers'
 import { LiveTraffic } from './liveTraffic'
@@ -411,6 +411,8 @@ export class BoardController implements BoardApi {
     const W = this.el.clientWidth || 700, H = this.el.clientHeight || 500
     const { x: px, y: py } = this.pan, z = this.z, fp = this.fitPad
     const top = fp?.top || 30, right = fp?.right || 0, left = fp?.left || 0
+    // never under the bars at the bottom (the dock and what floats over it, T-099)
+    const bot = fp?.bottom || 70
     const { w: NW, h: NH } = this.size
     // scan rows nearest to the user (client) first, so new components land on its row, to its right
     const cl = this.nodes.find((n) => n.type === 'client')
@@ -419,14 +421,14 @@ export class BoardController implements BoardApi {
     for (let col = 0; col < 8; col++) {
       for (const vy of rows) {
         const vx = (cl ? Math.max(left, px + cl.x * z) : left) + (this.cards ? 240 : 170) * z + col * (this.cards ? 220 : 125) * z
-        if (vx + NW * z > W - right - 10 || vy + NH * z > H - 70) continue
+        if (vx + NW * z > W - right - 10 || vy + NH * z > H - bot) continue
         const x = snap((vx - px) / z), y = snap((vy - py) / z)
         if (!this.nodes.some((n) => Math.abs(n.x - x) < NW + 8 && Math.abs(n.y - y) < NH + 8)) return { x, y }
       }
     }
     // the roomy spots are taken: pack the open screen tighter, row by row
     const free = (x: number, y: number) => !this.nodes.some((n) => Math.abs(n.x - x) < NW + 8 && Math.abs(n.y - y) < NH + 8)
-    const x1 = W - right - 10 - NW * z, y1 = H - 70 - NH * z
+    const x1 = W - right - 10 - NW * z, y1 = H - bot - NH * z
     for (let vy = top; vy <= y1; vy += (NH + 14) * z) {
       for (let vx = left + 10; vx <= x1; vx += (NW + 16) * z) {
         const x = snap((vx - px) / z), y = snap((vy - py) / z)
@@ -977,6 +979,8 @@ export class BoardController implements BoardApi {
     if (full && e.shiftKey && e.code === 'KeyL') { e.preventDefault(); this.tidy(); return }
     if (full && (e.key === '?' || (e.shiftKey && e.code === 'Slash'))) { e.preventDefault(); this.toggleKeys(); return }
     if (e.shiftKey) return
+    // the digits belong to the connect picker: with none open they keep the connect tool (T-074, T-099)
+    if (full && toolKeyBlocked(e.code, this.tool)) return
     const t = TOOLS.find((x) => x[4].includes(e.code))
     if (!t || (!full && t[0] !== 'select' && t[0] !== 'hand')) return
     if (full && t[0] !== this.tool && t[0] !== 'select') this.opts.onToast?.('الأداة اتغيّرت: ' + t[2] + '. دوس Esc ترجع للتحديد.')
