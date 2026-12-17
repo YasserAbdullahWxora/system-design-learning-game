@@ -145,17 +145,21 @@ gh pr merge <n> --rebase      # or the method the repo allows; try --squash, the
   git worktree prune                                   # drops records of worktrees whose folder is gone
   git worktree list --porcelain                        # then, for each one under .claude/worktrees:
   ```
-  Remove a worktree with `git worktree remove <path>` (never `--force`) **only if** its branch's PR is `MERGED` (or it has no commits ahead of `origin/main`) and `git -C <path> status --porcelain` is empty. Anything dirty, ahead, or that may belong to a running session: leave it and list it in the final message.
-- **Delete dead worktree folders** (same place, right after the prune). A folder under `.claude/worktrees/` is dead when git no longer knows it: it is not in `git worktree list` **and** the `gitdir:` in its `.git` file points to a path that does not exist (left behind when the repo moved, or by a crash). Git cannot track or recover anything in it, so delete it; the user's words to finalize authorize this.
+  Remove a worktree with `git worktree remove <path>` (never `--force`) **only if** its branch's PR is `MERGED` (or it has no commits ahead of `origin/main`) and `git -C <path> status --porcelain` is empty **and** no process has a file open in it (the `in_use` check below). Anything dirty, ahead, or in use by a running session: leave it and list it in the final message.
+- **Delete dead worktree folders** (same place, right after the prune). A folder under `.claude/worktrees/` is dead when git no longer knows it: it is not in `git worktree list` **and** the `gitdir:` in its `.git` file points to a path that does not exist (left behind when the repo moved, or by a crash) **and** no process has a file open in it. Git cannot track or recover anything in it, so delete it; the user's words to finalize authorize this. A folder git lost can still host a live Claude session or dev server (it happened: T-101), so the in-use check is not optional: without `lsof`, delete nothing.
   ```bash
   ROOT=$(git rev-parse --show-toplevel)
   LIVE=$(git worktree list --porcelain | awk '/^worktree /{print $2}')
+  command -v lsof >/dev/null || { echo "no lsof: cannot tell which folders are in use, deleting none"; exit 0; }
+  OPEN=$(lsof -n -Fn 2>/dev/null | sed -n 's/^n//p' | grep -F "$ROOT/.claude/worktrees/")   # files and cwds open by any process
+  in_use() { printf '%s\n' "$OPEN" | awk -v d="$1" '$0==d || index($0, d"/")==1 {f=1} END {exit !f}'; }  # exact folder, not a name prefix
   for d in "$ROOT"/.claude/worktrees/*/; do
     d=${d%/}
     echo "$LIVE" | grep -qxF "$d" && continue                       # git still tracks it: not dead
-    [ -f "$d/.git" ] || continue                                    # no .git file: not a worktree, leave it
+    [ -f "$d/.git" ] || { echo "kept (no .git file): $d"; continue; }
     g=$(sed -n 's/^gitdir: //p' "$d/.git")
-    [ -n "$g" ] && [ ! -e "$g" ] || continue                        # its gitdir still exists: leave it
+    [ -n "$g" ] && [ ! -e "$g" ] || { echo "kept (gitdir still exists): $d"; continue; }
+    in_use "$d" && { echo "kept (in use by a running process): $d"; continue; }
     echo "dead: $d ($(du -sh "$d" | cut -f1))" && rm -rf -- "$d"
   done
   ```
