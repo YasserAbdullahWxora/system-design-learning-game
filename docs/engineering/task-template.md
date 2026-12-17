@@ -19,7 +19,7 @@
 | Created | تاريخ إنشاء الـ task (YYYY-MM-DD) | Created at (تلقائي) |
 | Last updated | تاريخ آخر تعديل في الـ spec أو الـ status (YYYY-MM-DD). **اتحدّث مع أي تعديل** | Last updated (تلقائي) |
 
-تحت الجدول سطر واحد: `PRD: [..] · Notion: <url الصف>`.
+تحت الجدول سطر واحد: `PRD: [..] · TDR: [..] · Notion: <url الصف>`. **`TDR` إجباري:** لينك لـ TDR (`record-tdr` skill)، أو `none (<السبب>)` لو الـ task ما خدتش قرار تقني. الـ PR check بيرفض الـ PR لو الحقل ناقص أو لسه placeholder ([TDR-0009](decisions/TDR-0009-ci-gates-review-and-collision-free-ids.md)).
 
 **في صفحة Notion كل الحقول دي ظاهرة تحت العنوان** (Task ID، Status، Reporter، Assignee، Priority، Type، PR، Created at، Last updated)، وSummary في الـ sidebar. أي تعديل في الـ spec أو الـ status لازم يحدّث `Last updated` محليًا (Notion بيحدّثه لوحده).
 
@@ -58,7 +58,7 @@
 | Created | YYYY-MM-DD |
 | Last updated | YYYY-MM-DD |
 
-PRD: [PRD-NNNN](../../prd/PRD-NNNN-slug.md) · Notion: <url الصف>
+PRD: [PRD-NNNN](../../prd/PRD-NNNN-slug.md) · TDR: [TDR-NNNN](../../decisions/TDR-NNNN-slug.md) أو none (<السبب>) · Notion: <url الصف>
 
 ## What / Why / How
 **What:** ...

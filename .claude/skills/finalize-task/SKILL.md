@@ -52,6 +52,7 @@ git switch -c claude/T-NNN-<slug>   # skip if already on the task's branch or in
 
 Stage **only this task's files by name** (code, tests and its docs: tracker, design system, TDR/PRD) (no `git add -A`). Never commit `.env`, credentials, `test-results/`, `playwright-report/`.
 One commit per logical change (the way the task was done), each message: a short title, a blank line, why in 2–4 lines.
+**UI task** (any `web/src/**/*.tsx|css`, `web/index.html`, `legacy/css/` changed): the screenshots in the task folder's `screenshots/` (made by implement-task; missing = take them now with `preview_start`, the after state of every changed screen) go in their **own first commit** (`T-NNN: screenshots`), before the code commits. Step 5b amends only the last commit, so this commit's sha stays the same and the PR can link to it.
 End the message with the attribution line from the session's system reminder when there is one.
 If the work is already committed, skip this.
 
@@ -87,8 +88,15 @@ git push --force-with-lease
 gh pr create --base main --head <branch> --title "<short title>" --body "<body>"
 ```
 
-Body: what changed and why (3–6 bullets), how it was tested (commands and counts, real numbers), anything not in the PR,
-any pre-existing failure. Write GitHub handles in backticks. Base is `main` unless the branch is deliberately stacked (then say so in the body).
+Title: `T-NNN: <short title>`. Body: **fill `.github/PULL_REQUEST_TEMPLATE.md`**, nothing left as a placeholder; the PR metadata check (`.github/workflows/pr-metadata.yml`) fails otherwise:
+- `Task: T-NNN` (same number as the title and the branch), `## Summary` (1–2 lines), `## What` (3–6 bullets), `## Why`, `## Testing` (commands and counts, real numbers; any pre-existing failure).
+- **UI task:** `## Screenshots` with every image from the screenshots commit, linked at that commit's sha so the link survives the merge and the branch deletion:
+  ```bash
+  SHA=$(git log -1 --format=%H -- docs/engineering/*/T-NNN-*/screenshots)
+  # one line per image: ![<screen, light/dark>](https://raw.githubusercontent.com/<owner>/<repo>/$SHA/<path to png>)
+  ```
+- The task spec's header must have `TDR: [TDR-NNNN](..)` or `TDR: none (<reason>)`; the check reads it. Missing = decide it now (`record-tdr`), before the PR.
+Anything not in the PR goes under `## Why` or `## Testing`. Write GitHub handles in backticks. Base is `main` unless the branch is deliberately stacked (then say so in the body).
 Then bind it: `mcp__ccd_pr__get_status`; if it does not report this PR, `mcp__ccd_pr__bind_pr` with its URL.
 
 ### 5b. PR link and Notion (one pass)
@@ -106,7 +114,7 @@ Then Notion: `Status` = `Shipped`, `PR` = the URL (moment **finish** in `docs/en
 
 Read CI with `mcp__ccd_pr__get_status` (never poll with `gh pr checks`, a loop or a scheduler).
 
-- The repo runs `.github/workflows/checks.yml` on every PR (docs gate, tsc, lint, unit tests). **No checks reported** means CI did not start: say so and stop and ask, do not merge blind.
+- The repo runs `.github/workflows/pr-metadata.yml` on every PR (task number, template sections, screenshots for UI, the spec's TDR field). It reruns when the title or body is edited, so a metadata failure is fixed with `gh pr edit`, not a new commit. **No checks reported** means CI did not start: say so and stop and ask, do not merge blind.
 - **Pending:** wait. Do not guess; if the status shows it is pending, tell the user it is waiting and end the turn; the app wakes you when CI finishes. If Auto-fix is available, offer it.
 - **Failing:** read the failing check's log (`gh run view --log-failed`), fix real problems on this branch (new commit, then push), re-check. If the failure is unrelated to the task, say so and **stop and ask** before merging.
 - **Green:** step 7.
