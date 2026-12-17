@@ -2,7 +2,7 @@
 // Docs gate (TDR-0007): fails when a change to the product is not recorded in the docs.
 //   1. UI files changed        -> docs/design-system/CHANGELOG.md must change too
 //   2. any product code changed -> docs/engineering/release-tracker.md must get a new `| T-NNN |` row
-//   3. the tracker itself       -> T numbers are 001.. consecutive, no gaps, no duplicates
+//   3. the tracker itself       -> no duplicate T numbers (gaps only warn: tasks merge out of order)
 // "Changed" = everything on this branch since it left origin/main (or main), committed or not.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -39,7 +39,11 @@ if (product.length) {
 
 const rows = readFileSync(TRACKER, 'utf8').split('\n').map((l) => l.match(/^\| T-(\d{3}) \|/)).filter(Boolean).map((m) => Number(m[1]));
 const sorted = [...rows].sort((a, b) => a - b);
-sorted.forEach((n, i) => { if (n !== i + 1 && !problems.some((p) => p.startsWith('Tracker'))) problems.push(`Tracker numbering: expected T-${String(i + 1).padStart(3, '0')} but found T-${String(n).padStart(3, '0')} (gap or duplicate).`); });
+// Duplicates fail. Gaps only warn: tasks merge out of order (T-100 can land while T-099 is still on its branch).
+const dup = sorted.find((n, i) => i && n === sorted[i - 1]);
+if (dup) problems.push(`Tracker numbering: T-${String(dup).padStart(3, '0')} appears twice (reserve ids with \`npm run task -- new\`).`);
+const gaps = []; for (let n = 1; n <= (sorted.at(-1) ?? 0); n++) if (!sorted.includes(n)) gaps.push(`T-${String(n).padStart(3, '0')}`);
+if (gaps.length) console.warn(`check:docs note: ${gaps.join(', ')} not on this branch yet (still on another branch?).`);
 
 if (problems.length) {
   console.error('check:docs FAILED\n\n' + problems.map((p) => '• ' + p).join('\n') + '\n\nSee AGENTS.md and docs/engineering/README.md.');
